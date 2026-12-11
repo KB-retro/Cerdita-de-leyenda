@@ -21,3 +21,4 @@ android/local.properties
 !android/signing/*.jks.enc
 *.apk
 *.zip
+__pycache__/
