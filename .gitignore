@@ -1,0 +1,23 @@
+# Nada del juego en el repositorio
+*.sfc
+*.smc
+*.ips
+*.bps
+*.pcm
+*.opuz
+*.dat
+/roms/
+/msu/
+/work/
+/out/
+/third_party/
+android/app/src/main/assets/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+*.jks
+!android/signing/*.jks.enc
+*.apk
+*.zip

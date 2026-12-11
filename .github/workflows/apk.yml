@@ -1,0 +1,130 @@
+# Compila el APK de Cerdita de Leyenda con TUS ROMs (y tu pack MSU-1, si quieres) desde Dropbox.
+#
+# Secretos (Settings → Secrets and variables → Actions → New repository secret):
+#   CERDITA_ROMS_URL       enlace de Dropbox a la carpeta (o ZIP) con la ROM USA y, si quieres, la
+#                          traducción al español (ROM parcheada o parche .ips/.bps). Vale el enlace normal:
+#                          el workflow cambia dl=0 por dl=1.
+#   CERDITA_MSU_URL        (opcional) enlace de Dropbox a la carpeta (o ZIP) con el pack MSU-1 en .pcm
+#   CERDITA_SIGN_PASSWORD  contraseña de la clave de firma cifrada en android/signing/cerdita.jks.enc
+#   CERDITA_ZIP_PASSWORD   contraseña del ZIP con el APK (la eliges tú; la escribes al abrirlo en el móvil)
+# Variable opcional (Settings → Secrets and variables → Actions → Variables):
+#   CERDITA_MSU_FORMATO    opuz (por defecto, ~10 % del tamaño) o pcm (el pack tal cual, APK de >1 GB)
+#
+# El APK lleva datos sacados de tus ROMs (y tu música), así que es para ti: en un repositorio público
+# cualquiera puede descargar los artefactos, por eso se sube dentro de un ZIP cifrado (AES-256) y no se
+# guarda nada del juego en la caché de Actions.
+name: APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+    paths:
+      - "android/**"
+      - "tools/**"
+      - ".github/workflows/apk.yml"
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ANDROID_SDK: /usr/local/lib/android/sdk
+    steps:
+      - name: Comprobar secretos
+        env:
+          CERDITA_ROMS_URL: ${{ secrets.CERDITA_ROMS_URL }}
+          CERDITA_SIGN_PASSWORD: ${{ secrets.CERDITA_SIGN_PASSWORD }}
+          CERDITA_ZIP_PASSWORD: ${{ secrets.CERDITA_ZIP_PASSWORD }}
+        run: |
+          [ -n "$CERDITA_ROMS_URL" ] || { echo "::error::Falta el secreto CERDITA_ROMS_URL"; exit 1; }
+          [ -n "$CERDITA_SIGN_PASSWORD" ] || { echo "::error::Falta el secreto CERDITA_SIGN_PASSWORD"; exit 1; }
+          [ -n "$CERDITA_ZIP_PASSWORD" ] || { echo "::error::Falta el secreto CERDITA_ZIP_PASSWORD"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Herramientas
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ninja-build libopus0 p7zip-full
+          echo "PIP_EXTRA=--break-system-packages" >> "$GITHUB_ENV"
+          yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;27.3.13750724" "cmake;3.31.6" > /dev/null
+          echo "sdk.dir=$ANDROID_SDK" > android/local.properties
+
+      - name: Dependencias (zelda3 y SDL2)
+        run: sh tools/fetch_deps.sh
+
+      - name: Descargar tus archivos de Dropbox
+        env:
+          CERDITA_ROMS_URL: ${{ secrets.CERDITA_ROMS_URL }}
+          CERDITA_MSU_URL: ${{ secrets.CERDITA_MSU_URL }}
+        run: |
+          bajar() { # url destino
+            url=$(printf '%s' "$1" | sed -e 's/dl=0/dl=1/')
+            case "$url" in *dropbox.com*) case "$url" in *dl=1*) ;; *\?*) url="$url&dl=1" ;; *) url="$url?dl=1" ;; esac ;; esac
+            curl -fsSL --retry 4 -o "$2" "$url"
+            ls -l "$2"
+          }
+          mkdir -p "$RUNNER_TEMP/dl"
+          bajar "$CERDITA_ROMS_URL" "$RUNNER_TEMP/dl/roms.bin"
+          if [ -n "$CERDITA_MSU_URL" ]; then
+            bajar "$CERDITA_MSU_URL" "$RUNNER_TEMP/dl/msu.zip"
+            [ "$(head -c 2 "$RUNNER_TEMP/dl/msu.zip")" = "PK" ] || { echo "::error::El enlace del MSU no da una carpeta/ZIP"; exit 1; }
+          fi
+
+      - name: Generar los datos del juego
+        env:
+          MSU_FORMATO: ${{ vars.CERDITA_MSU_FORMATO }}
+        run: |
+          msu=""; [ -f "$RUNNER_TEMP/dl/msu.zip" ] && msu="$RUNNER_TEMP/dl/msu.zip"
+          sh tools/make_assets.sh "$RUNNER_TEMP/dl/roms.bin" "$msu" "${MSU_FORMATO:-opuz}"
+
+      - name: Clave de firma
+        env:
+          CERDITA_SIGN_PASSWORD: ${{ secrets.CERDITA_SIGN_PASSWORD }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/signing/cerdita.jks.enc \
+            -out "$RUNNER_TEMP/cerdita.jks" -pass env:CERDITA_SIGN_PASSWORD \
+            || { echo "::error::CERDITA_SIGN_PASSWORD no abre la clave de firma"; exit 1; }
+
+      - name: Compilar APK
+        env:
+          CERDITA_KEYSTORE: ${{ runner.temp }}/cerdita.jks
+          CERDITA_KEYSTORE_PASSWORD: ${{ secrets.CERDITA_SIGN_PASSWORD }}
+          CERDITA_KEY_ALIAS: cerdita
+        run: |
+          cd android
+          ./gradlew --no-daemon assembleRelease
+          v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/CerditaDeLeyenda-$v.apk"
+          ls -l ../out
+
+      - name: ZIP cifrado con el APK
+        env:
+          CERDITA_ZIP_PASSWORD: ${{ secrets.CERDITA_ZIP_PASSWORD }}
+        run: |
+          cd out && 7z a -tzip -mem=AES256 -mx=1 -p"$CERDITA_ZIP_PASSWORD" CerditaDeLeyenda-APK.zip *.apk > /dev/null && rm -f *.apk && ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CerditaDeLeyenda-APK-cifrado
+          path: out/CerditaDeLeyenda-APK.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Limpiar
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cerdita.jks" "$RUNNER_TEMP/dl" work third_party android/app/src/main/assets android/app/build

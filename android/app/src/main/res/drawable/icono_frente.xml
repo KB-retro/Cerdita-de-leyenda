@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- corona -->
+    <path android:fillColor="#E8C25A" android:pathData="M36,34 L42,22 L48,31 L54,18 L60,31 L66,22 L72,34 Z" />
+    <!-- orejas -->
+    <path android:fillColor="#F2A0B4" android:pathData="M33,44 L30,30 L44,37 Z M75,44 L78,30 L64,37 Z" />
+    <!-- cara -->
+    <path android:fillColor="#F7B7C6" android:pathData="M54,36 C70,36 80,46 80,60 C80,74 69,82 54,82 C39,82 28,74 28,60 C28,46 38,36 54,36 Z" />
+    <!-- ojos -->
+    <path android:fillColor="#2B1B22" android:pathData="M43,54 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 M65,54 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <!-- hocico -->
+    <path android:fillColor="#E88CA2" android:pathData="M54,60 C62,60 66,64 66,68 C66,72 62,75 54,75 C46,75 42,72 42,68 C42,64 46,60 54,60 Z" />
+    <path android:fillColor="#9C4A5E" android:pathData="M49,68 m-2.2,0 a2.2,2.5 0 1,0 4.4,0 a2.2,2.5 0 1,0 -4.4,0 M59,68 m-2.2,0 a2.2,2.5 0 1,0 4.4,0 a2.2,2.5 0 1,0 -4.4,0" />
+</vector>

@@ -1,0 +1,113 @@
+# Cerdita de Leyenda – A Link to the Past para Android (compílalo tú mismo)
+
+Port para Android (arm64) de **The Legend of Zelda: A Link to the Past**, basado en
+[zelda3](https://github.com/snesrev/zelda3): una reimplementación en C del juego de SNES que funciona
+de forma nativa, sin emulador. Con traducción al español y música **MSU-1** opcionales, un lanzador en
+español, botones en pantalla, mando y un menú rápido.
+
+**Aquí no hay APK precompilado ni nada del juego.** Los gráficos, mapas, textos y música salen de **tu
+propia ROM**, que se usa al compilar el APK. El APK que compiles lleva esos datos, así que es para ti,
+no para compartir. The Legend of Zelda es © Nintendo; este proyecto no está afiliado ni respaldado por
+Nintendo ni por los autores de zelda3.
+
+## Qué necesitas
+
+| Archivo | ¿Hace falta? | Cómo se reconoce |
+|---|---|---|
+| ROM **USA** de *A Link to the Past* (`.sfc` / `.smc`, con o sin cabecera) | Sí | SHA-1 `6D4F10A8B10E10DBE624CB23CF03B88BB8252973` (sin cabecera, 1 MB) |
+| Traducción al español: la ROM ya traducida **o** el parche `.ips` / `.bps` | No | ROM traducida con SHA-1 `461FCBD700D1332009C0E85A7A136E2A8E4B111E` ([romhacking.net, traducción 2195](https://www.romhacking.net/translations/2195/)) |
+| Pack **MSU-1** de A Link to the Past en `.pcm` (normal o *Deluxe*) | No | Pistas `<lo-que-sea>-N.pcm`, p. ej. `alttp_msu-1.pcm` |
+
+- Los nombres de los archivos dan igual: se identifican por el hash.
+- Si pones el parche, se aplica a tu ROM USA y se comprueba que el resultado sea la traducción
+  admitida. Si da otro hash, el juego se compila solo en inglés y el registro lo avisa.
+- Del pack MSU solo hacen falta los `.pcm`: el `.msu` y el parche MSU de la consola no se usan.
+
+## Compilar con GitHub Actions (recomendado)
+
+1. Sube tus archivos a **Dropbox**, en dos carpetas:
+   - `Cerdita`: la ROM USA y la traducción (ROM o parche).
+   - `Cerdita-MSU` (opcional): las pistas `.pcm` del pack MSU-1.
+2. Copia el enlace para compartir de cada carpeta (Compartir → Copiar enlace). Vale el enlace normal.
+3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
+
+   | Secreto | Valor |
+   |---|---|
+   | `CERDITA_ROMS_URL` | enlace de la carpeta `Cerdita` |
+   | `CERDITA_MSU_URL` | enlace de la carpeta `Cerdita-MSU` (opcional) |
+   | `CERDITA_SIGN_PASSWORD` | contraseña de la clave de firma (`android/signing/cerdita.jks.enc`) |
+   | `CERDITA_ZIP_PASSWORD` | una contraseña que elijas tú para el ZIP del APK |
+
+   Opcional, en la pestaña **Variables**: `CERDITA_MSU_FORMATO` = `opuz` (por defecto; el pack ocupa
+   ~10 %) o `pcm` (el pack tal cual; el APK pasa de 1 GB).
+4. **Actions → APK → Run workflow**. También se lanza solo con cada cambio de código en `main` o al
+   crear una etiqueta `v*`.
+5. Descarga el artefacto **CerditaDeLeyenda-APK-cifrado**, ábrelo con tu `CERDITA_ZIP_PASSWORD` e
+   instala el APK.
+
+Todas las compilaciones se firman con la misma clave, así que cada APK nuevo **se instala encima del
+anterior** y conserva tus partidas y opciones.
+
+El repositorio es público: cualquiera puede descargar los artefactos de Actions. Por eso el APK va
+dentro de un ZIP cifrado (AES-256) y no se guarda nada del juego en la caché de Actions. Tus enlaces de
+Dropbox solo están en los secretos.
+
+## Compilar en tu ordenador (Linux)
+
+Necesitas el SDK de Android con el NDK 27.3.13750724 y CMake 3.31.6, JDK 17, Python 3 y `libopus0`.
+
+```sh
+sh tools/fetch_deps.sh                                  # zelda3 y SDL2, en versiones fijas
+sh tools/make_assets.sh /ruta/a/roms [/ruta/a/msu] [opuz|pcm]
+cd android && echo "sdk.dir=$ANDROID_HOME" > local.properties && ./gradlew assembleRelease
+```
+
+Sin `CERDITA_KEYSTORE` el APK se firma con la clave de depuración del SDK: se instala bien, pero no
+puede actualizar a uno firmado con la clave del repositorio (ni al revés).
+
+También puedes compilar el APK **sin datos** (sin `make_assets.sh`) y, en el móvil, usar
+**Importar datos** del lanzador con un `zelda3_assets.dat` generado con `make_assets.sh`, y **Música
+MSU** con la carpeta del pack.
+
+## En el móvil
+
+- **Lanzador**: Jugar, Opciones, Música MSU, Importar datos, Ayuda y Salir. La primera vez (y tras cada
+  actualización) copia los datos y la música del APK a `Android/data/es.kbretro.cerdita/files/`.
+- **Opciones**:
+  - **Juego**: idioma (español o inglés), autoguardado al salir y al cambiar de app, saltar la intro,
+    quitar el pitido de vida baja.
+  - **Pantalla**: formato 4:3 o panorámico (16:10, 16:9, 18:9), 240 líneas, suavizado, estirar, sin
+    límite de sprites, mapa en alta resolución, menos destellos.
+  - **Música**: original, MSU-1 o MSU-1 Deluxe; volumen; retomar la pista.
+  - **Controles**: botones en pantalla, vibración, opacidad y tamaño.
+  - **Mejoras de zelda3**: cambiar de objeto con L/R, girar corriendo, más bombas, arreglos de fallos…
+- **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
+  Start abajo. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve
+  a mostrar.
+- **Menú rápido** (botón Atrás o botón Guía del mando): pausa de verdad, guardar y cargar estado,
+  mostrar u ocultar los botones, reiniciar y volver al lanzador.
+- **Partidas**: se guardan como en la consola, en `files/saves/`.
+
+Requisitos: Android 7.0 o superior, arm64.
+
+## Cómo está hecho
+
+| Ruta | Qué es |
+|---|---|
+| `tools/fetch_deps.sh` | Descarga zelda3 y SDL2 en commits fijos y aplica `tools/patches/zelda3-android.patch` |
+| `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir) y autoguardado al pasar a segundo plano |
+| `tools/preparar_roms.py` | Busca tus ROMs por SHA-1 en una carpeta o ZIP y aplica el parche de traducción |
+| `tools/aplicar_parche.py` | Aplica parches IPS y BPS |
+| `tools/make_assets.sh` | Genera `zelda3_assets.dat` (con español si está) y el pack MSU para el APK |
+| `tools/msu_to_opuz.py` | Convierte el pack MSU-1 `.pcm` a OPUZ con el codificador de zelda3 |
+| `android/app/src/main/cpp` | `libmain.so`: zelda3 y el arranque en Android; `libSDL2.so` |
+| `android/app/src/main/java/es/kbretro/cerdita` | Lanzador, opciones, partida, botones en pantalla y gestión de datos |
+| `.github/workflows/apk.yml` | Compilación en GitHub Actions desde Dropbox |
+
+## Créditos
+
+- [zelda3](https://github.com/snesrev/zelda3) de snesrev y colaboradores (MIT): la reimplementación del
+  juego, la extracción de datos de la ROM, MSU-1 y OPUZ.
+- [SDL2](https://libsdl.org) (zlib).
+- La traducción al español es obra de sus autores (romhacking.net, traducción 2195). No se incluye aquí.
+- Inspirado en el flujo de [Mewgatitos](https://github.com/KB-retro/Mewgatitos).
