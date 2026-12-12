@@ -145,4 +145,4 @@ Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hac
 - [arcadematicas/zelda3](https://github.com/arcadematicas/zelda3), rama `linux-hd` (MIT): versión de
   Linux, mejoras en español, selector de shaders y CRT MIT.
 - [SDL2](https://libsdl.org) (zlib).
-- La traducción al español es obra de sus autores (romhacking.net, traducción 2195). No se incluye aquí.
+- La traducción al español es obra de sus autores (romhacking.net, traducción 2195).
