@@ -13,7 +13,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Órdenes Java → juego: `Juego.nativeCommand` → `Zelda3Port_PostCommand` (1 pausa, 2 seguir, 3 reiniciar,
   4 salir, 0x100+n guardar estado, 0x200+n cargar estado).
 - Los botones en pantalla mandan teclas a SDL (`SDLActivity.onNativeKeyDown`) según el `[KeyMap]` que fija
-  `Ajustes.prepararIni` (MENÚ = Escape = HdMenu, ⟲ = m = Rewind).
+  `Ajustes.prepararIni` (⟲ = m = Rewind; el ☰ flotante manda Escape = HdMenu).
 - zelda3.ini lo comparten el lanzador y el menú del juego de Zelda3 HD: editar con `Ini` (por clave), nunca
   reescribirlo entero. La plantilla y `shaders/` salen de third_party/zelda3 (tarea Gradle `copiarZelda3Hd`).
 - `tools/new_messages_es.txt`: mensajes 398-405 de Zelda3 HD en español (alfabeto de la ROM ES: sin X, w, ; - ').
@@ -23,7 +23,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   proporción); si no hay, pixel art en código (`Fondo.java`). Encima (sin texto): aura de la espada, hojas, luciérnagas.
 - `arte/` (icono.jpg, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las ROMs (Dropbox manda).
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
-  Lanzador: Jugar, Opciones, Copia, Restaurar partida, Por defecto, Salir. Atrás en el juego = Escape (HdMenu);
-  mantenerlo = pausa del lanzador. ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`.
+  Lanzador: Jugar, Opciones, Copia, Restaurar partida, Por defecto, Salir. Menú del juego SOLO con Atrás (= Escape/HdMenu;
+  GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰; mantener = pausa del lanzador. ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`.
+- De serie (`Ajustes.defectosPort`): Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
+  pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
+  del formato de los archivos (parche, `MsuFilesAreOpuz`).
 - GLES: arreglos Mali en el parche.
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).

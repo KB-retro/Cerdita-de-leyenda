@@ -14,8 +14,8 @@ import org.libsdl.app.SDLActivity;
 
 /**
  * Botones en pantalla. Cada botón manda a SDL la tecla que el zelda3.ini asigna a ese botón de SNES
- * (Ajustes.prepararIni: Up, Down, Left, Right, Right Shift, Return, x, z, s, a, c, v), más MENÚ
- * (Escape = menú de opciones de Zelda3 HD) y ⟲ (m = rebobinar mientras se mantiene).
+ * (Ajustes.prepararIni: Up, Down, Left, Right, Right Shift, Return, x, z, s, a, c, v), más ⟲ (m = rebobinar
+ * mientras se mantiene). El menú del juego va en el botón flotante de Juego.
  */
 final class Mando extends View {
     private static final int ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, SELECT = 4, START = 5, A = 6, B = 7, X = 8, Y = 9, L = 10, R = 11, MENU = 12, REBOBINAR = 13, N = 14;
@@ -66,9 +66,9 @@ final class Mando extends View {
         float sw = 74 * d, sh = 28 * d, g = 12 * d;
         zona[SELECT] = new RectF(w / 2f - g / 2 - sw, h - m - sh, w / 2f - g / 2, h - m);
         zona[START] = new RectF(w / 2f + g / 2, h - m - sh, w / 2f + g / 2 + sw, h - m);
-        // MENÚ y rebobinar arriba en el centro
-        zona[MENU] = new RectF(w / 2f - g / 2 - sw, m, w / 2f - g / 2, m + sh);
-        zona[REBOBINAR] = new RectF(w / 2f + g / 2, m, w / 2f + g / 2 + sh * 1.6f, m + sh);
+        // rebobinar arriba en el centro (el menú va en el botón flotante de Juego)
+        zona[MENU] = null;
+        zona[REBOBINAR] = new RectF(w / 2f - sh * 0.8f, m, w / 2f + sh * 0.8f, m + sh);
     }
 
     private static RectF circ(float x, float y, float r) { return new RectF(x - r, y - r, x + r, y + r); }

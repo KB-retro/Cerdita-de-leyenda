@@ -88,8 +88,8 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   valores por defecto) y Salir. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
   música del APK a `Android/data/es.kbretro.cerdita/files/`.
-- **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): botón **Atrás** (o Guía) de la
-  consola, botón **MENÚ** en pantalla o clic del stick derecho del mando.
+- **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): solo con el botón o gesto
+  **Atrás**; en el móvil sin mando, también con el botón flotante **☰** (arriba a la izquierda).
 - **Opciones del lanzador**: solo las del menú del juego, con sus secciones y textos (General,
   Gráficos, Interfaz, Juego, Objetos, Audio, Controles), cada sección con **Restablecer esta sección**,
   y **Créditos**. Lo que en Android no tiene sentido (modo de ventana, rendimiento en el título) no sale. Leen y escriben el mismo
@@ -101,8 +101,7 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   funciona igual con **Snapdragon/Adreno** que con **MediaTek/Mali** (el parche ajusta los shaders y las
   texturas de OpenGL ES a lo que exige Mali).
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
-  Start abajo; **MENÚ** y **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en
-  el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
+  Start abajo; **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
   mostrar.
 - **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado, mostrar u ocultar los
   botones, reiniciar y volver al lanzador.

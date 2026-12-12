@@ -25,7 +25,9 @@ final class Ajustes {
     static Ini plantilla(Context c) throws IOException {
         File f = new File(c.getCacheDir(), "zelda3_defecto.ini");
         Datos.copiar(c.getAssets().open("zelda3/zelda3.ini"), f);
-        return new Ini(f);
+        Ini ini = new Ini(f);
+        defectosPort(ini);
+        return ini;
     }
 
     // ---- opciones del port (no van al ini) ----
@@ -114,6 +116,14 @@ final class Ajustes {
         prefs(c).edit().putInt("botones_modo", 0).apply();
     }
 
+    /**
+     * Opciones del juego que el port pone de serie: Mundo continuo, para que en panorámico el paso de una zona
+     * a otra no deje bandas negras ni trozos de otra zona (Zelda3 HD lo hace en un solo fotograma).
+     */
+    static void defectosPort(Ini ini) {
+        ini.set("Features", "ContinuousWorld", true);
+    }
+
     /** Música de serie: el pack MSU que trae el APK (Deluxe si lo es, como Zelda Deluxe Orchestral). */
     static int musicaPorDefecto(Context c) {
         if (Datos.formatoMsu(c) == null) return 0;
@@ -151,6 +161,12 @@ final class Ajustes {
             ini.set("General", "Autosave", true);          // Android puede cerrar la app en segundo plano
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
             setMusica(c, ini, musicaPorDefecto(c));
+            defectosPort(ini);
+        }
+        // Una vez (también al actualizar): lo que el port pone de serie
+        if (!prefs(c).getBoolean("defectos_port", false)) {
+            defectosPort(ini);
+            prefs(c).edit().putBoolean("defectos_port", true).apply();
         }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
@@ -183,7 +199,7 @@ final class Ajustes {
         ini.set("KeyMap", "Controls", "Up, Down, Left, Right, Right Shift, Return, x, z, s, a, c, v");
         ini.set("KeyMap", "HdMenu", "Escape");
         ini.set("KeyMap", "Rewind", "m");
-        ini.set("GamepadMap", "HdMenu", "R3");
+        ini.set("GamepadMap", "HdMenu", "");   // el menú solo con Atrás (Juego.java), no con R3
         ini.guardar();
     }
 

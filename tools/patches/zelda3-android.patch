@@ -119,6 +119,62 @@ index 0281e9a..ebeb2f8 100644
    }
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
+diff --git a/src/hd_menu.c b/src/hd_menu.c
+index d2b8fb4..ebdfe0b 100644
+--- a/src/hd_menu.c
++++ b/src/hd_menu.c
+@@ -1456,6 +1456,22 @@ static void BuildItemsRaw(void) {
+   }
+ }
+ 
++#ifdef __ANDROID__
++// Pack MSU in the app: .opuz files (otherwise .pcm)
++static bool MsuFilesAreOpuz(void) {
++  char buf[512];
++  for (int i = 1; i < 120; i++) {
++    snprintf(buf, sizeof(buf), "%s%d.opuz", g_config.msu_path ? g_config.msu_path : "", i);
++    FILE *f = fopen(buf, "rb");
++    if (f) {
++      fclose(f);
++      return true;
++    }
++  }
++  return false;
++}
++#endif
++
+ // dir: -1/+1 per sinistra/destra, 0 per conferma
+ static void Activate(int id, int dir) {
+   if (id == kHeaderId)
+@@ -1633,12 +1649,28 @@ static void Activate(int id, int dir) {
+       // MSU on/off or another version, at once: the sound at the frequency
+       // of its files (48000 for OPUZ, 44100 for PCM)
+       if (id == 4) {
++#ifdef __ANDROID__
++        // Android: only the two versions of the pack in the app (normal or Deluxe)
++        g_msu_version = (g_msu_version & kMsuEnabled_MsuDeluxe) ? kMsuEnabled_Msu : kMsuEnabled_MsuDeluxe;
++#else
+         int ver = 0;
+         for (int i = 0; i < 4; i++)
+           if (kMsuVersions[i] == g_msu_version)
+             ver = i;
+         g_msu_version = kMsuVersions[(ver + (dir < 0 ? 3 : 1)) % 4];
++#endif
++      }
++#ifdef __ANDROID__
++      // the format is that of the files in the app (.opuz or .pcm): OPUZ is
++      // kMsuEnabled_Opuz alone, OPUZ Deluxe adds kMsuEnabled_MsuDeluxe
++      {
++        bool deluxe = (g_msu_version & kMsuEnabled_MsuDeluxe) != 0;
++        if (MsuFilesAreOpuz())
++          g_msu_version = kMsuEnabled_Opuz | (deluxe ? kMsuEnabled_MsuDeluxe : 0);
++        else
++          g_msu_version = deluxe ? kMsuEnabled_MsuDeluxe : kMsuEnabled_Msu;
+       }
++#endif
+       uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
+       if (msu)
+         Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
 diff --git a/src/main.c b/src/main.c
 index 2b786da..5d8a7fe 100644
 --- a/src/main.c

@@ -19,6 +19,7 @@ public class Juego extends SDLActivity {
     static native void nativeCommand(int cmd);
 
     private Mando mando;
+    private android.widget.TextView flotante;
     private boolean menuAbierto;
 
     @Override protected String[] getLibraries() { return new String[] { "SDL2", "main" }; }
@@ -33,6 +34,15 @@ public class Juego extends SDLActivity {
             mando = new Mando(this);
             mando.setVisibility(Ajustes.botonesAlEmpezar(this) ? Mando.VISIBLE : Mando.GONE);
             mLayout.addView(mando, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            flotante = botonFlotante();
+            flotante.setVisibility(Consola.hayMando() ? android.view.View.GONE : android.view.View.VISIBLE);
+            int lado = Ui.dp(this, 40);
+            android.widget.RelativeLayout.LayoutParams lf = new android.widget.RelativeLayout.LayoutParams(lado, lado);
+            lf.addRule(android.widget.RelativeLayout.ALIGN_PARENT_TOP);
+            lf.addRule(android.widget.RelativeLayout.ALIGN_PARENT_LEFT);
+            lf.topMargin = Ui.dp(this, 10);
+            lf.leftMargin = Ui.dp(this, 10);
+            mLayout.addView(flotante, lf);
         }
         Consola.maximaFrecuencia(this);   // 120 Hz en la Odin 2 Portal (con "Fluidez por encima de 60 Hz")
         Ui.pantallaCompleta(this);
@@ -51,6 +61,25 @@ public class Juego extends SDLActivity {
 
     private void usandoMando() {
         if (mando != null && mando.getVisibility() == Mando.VISIBLE) mando.setVisibility(Mando.GONE);
+        if (flotante != null && flotante.getVisibility() == android.view.View.VISIBLE) flotante.setVisibility(android.view.View.GONE);
+    }
+
+    /** Botón flotante del menú del juego, para jugar en el móvil sin mando (toque = menú, mantener = pausa). */
+    private android.widget.TextView botonFlotante() {
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText("☰");
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22);
+        t.setTextColor(Ui.CREMA);
+        t.setGravity(android.view.Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(0x99101C44);
+        g.setStroke(Ui.dp(this, 2), Ui.ORO);
+        t.setBackground(g);
+        t.setAlpha(0.7f);
+        t.setOnClickListener(v -> { if (!menuAbierto) Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
+        t.setOnLongClickListener(v -> { menuRapido(); return true; });
+        return t;
     }
 
     private long atrasDesde;
@@ -58,10 +87,10 @@ public class Juego extends SDLActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         boolean deMando = esMando(e.getDevice(), e.getSource());
-        // Atrás (o Guía/Modo) = menú rápido del juego, como Esc en el port de PC (abre y cierra el menú HD).
+        // Solo Atrás (botón o gesto) = menú rápido del juego, como Esc en el port de PC (abre y cierra el menú HD).
         // Mantenerlo pulsado abre la pausa del lanzador (estados, botones, volver al lanzador).
         int k = e.getKeyCode();
-        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_ESCAPE) {
+        if (k == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
                 if (e.getRepeatCount() == 0) { atrasLargo = false; atrasDesde = e.getEventTime(); }
                 else if (!atrasLargo && e.getEventTime() - atrasDesde >= 600) { atrasLargo = true; menuRapido(); }
@@ -86,6 +115,7 @@ public class Juego extends SDLActivity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         // Tocar la pantalla vuelve a mostrar los botones si estaban ocultos por usar un mando
+        if (flotante != null && e.getActionMasked() == MotionEvent.ACTION_DOWN) flotante.setVisibility(android.view.View.VISIBLE);
         if (mando != null && mando.getVisibility() != Mando.VISIBLE && Ajustes.botones(this)
                 && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             mando.setVisibility(Mando.VISIBLE);
