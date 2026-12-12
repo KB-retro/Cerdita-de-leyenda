@@ -26,7 +26,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
   Lanzador: Jugar, Opciones, Copia, Restaurar partida, Por defecto, Salir. Menú del juego SOLO con Atrás (= Escape/HdMenu;
   GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰; mantener = pausa del lanzador. ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px).
-- De serie (`Ajustes.defectosPort`): Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
+- De serie (`Ajustes.defectosPort`): interfaz de GBA (GbaHud=1, ModernHud=0; una vez también al actualizar), Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
   del formato de los archivos (parche, `MsuFilesAreOpuz`).
 - Melodía del lanzador: `tools/melodia.sh` saca la pista 11 (Fuente de las hadas) del pack MSU → assets/arte/melodia.flac

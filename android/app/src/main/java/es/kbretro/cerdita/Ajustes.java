@@ -122,6 +122,13 @@ final class Ajustes {
      */
     static void defectosPort(Ini ini) {
         ini.set("Features", "ContinuousWorld", true);
+        interfazGba(ini);
+    }
+
+    /** Interfaz de GBA (va en todos los formatos; no junto con la moderna). */
+    static void interfazGba(Ini ini) {
+        ini.set("Features", "ModernHud", false);
+        ini.set("Features", "GbaHud", true);
     }
 
     /** Música de serie: el pack MSU que trae el APK (Deluxe si lo es, como Zelda Deluxe Orchestral). */
@@ -168,6 +175,11 @@ final class Ajustes {
         if (!prefs(c).getBoolean("defectos_port", false)) {
             defectosPort(ini);
             prefs(c).edit().putBoolean("defectos_port", true).apply();
+        }
+        // Una vez (también al actualizar desde 0.6.1): la interfaz de GBA de serie
+        if (!prefs(c).getBoolean("gba_defecto", false)) {
+            interfazGba(ini);
+            prefs(c).edit().putBoolean("gba_defecto", true).apply();
         }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
