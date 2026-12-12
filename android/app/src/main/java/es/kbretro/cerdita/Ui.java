@@ -1,0 +1,161 @@
+package es.kbretro.cerdita;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.Button;
+import android.widget.TextView;
+
+/**
+ * Aspecto común del lanzador y las opciones: los marcos azul y oro del menú de opciones del juego,
+ * botones, iconos y el realce de la selección con mando.
+ */
+final class Ui {
+    private Ui() {}
+
+    static final int ORO = 0xFFE8C25A, ORO_CLARO = 0xFFFFE9A8, CREMA = 0xFFF5EBD0, GRIS = 0xFF9AA0B8;
+    static final int AZUL = 0xF0101C44, AZUL_OSCURO = 0xF0080E26, AZUL_SEL = 0xFF2A4A9A;
+
+    static int dp(Context c, float v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
+    }
+
+    static Typeface serif() { return Typeface.create(Typeface.SERIF, Typeface.BOLD); }
+
+    /** Marco como el de los menús del juego: borde oscuro, filete de oro y línea clara por dentro. */
+    static Drawable marco(Context c, int relleno, float radio) {
+        GradientDrawable fuera = new GradientDrawable();
+        fuera.setCornerRadius(dp(c, radio + 3));
+        fuera.setColor(0xFF04060F);
+        GradientDrawable oro = new GradientDrawable();
+        oro.setCornerRadius(dp(c, radio + 1.5f));
+        oro.setColor(ORO);
+        GradientDrawable dentro = new GradientDrawable();
+        dentro.setCornerRadius(dp(c, radio));
+        dentro.setColor(relleno);
+        dentro.setStroke(dp(c, 1), 0x66FFF1C8);
+        LayerDrawable l = new LayerDrawable(new Drawable[] { fuera, oro, dentro });
+        int a = dp(c, 1.5f), b = dp(c, 3.5f);
+        l.setLayerInset(1, a, a, a, a);
+        l.setLayerInset(2, b, b, b, b);
+        return l;
+    }
+
+    static TextView texto(Context c, String s, float sp, int color, boolean negrita) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        if (negrita) t.setTypeface(serif());
+        t.setShadowLayer(dp(c, 2), 0, dp(c, 1), Color.BLACK);
+        return t;
+    }
+
+    static Button boton(Context c, String s, boolean grande) {
+        Button b = new Button(c);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextColor(grande ? 0xFF2A1A04 : CREMA);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, grande ? 24 : 15);
+        b.setTypeface(serif());
+        b.setLetterSpacing(grande ? 0.08f : 0f);
+        b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
+        if (grande) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFFFFE9A8, ORO, 0xFFB8862E });
+            g.setCornerRadius(dp(c, 14));
+            g.setStroke(dp(c, 2.5f), 0xFF5A3A08);
+            b.setBackground(g);
+        } else {
+            b.setBackground(marco(c, AZUL, 10));
+        }
+        b.setStateListAnimator(null);
+        foco(b, grande ? 14 : 10);
+        return b;
+    }
+
+    /** Botón de la fila de abajo: icono grande y nombre debajo, como los accesos de Mewgatitos. */
+    static Button icono(Context c, String simbolo, String nombre) {
+        Button b = new Button(c);
+        b.setText(simbolo + "\n" + nombre);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(CREMA);
+        b.setLineSpacing(dp(c, 2), 1f);
+        b.setBackground(marco(c, 0xD0101C44, 12));
+        b.setPadding(dp(c, 2), dp(c, 6), dp(c, 2), dp(c, 4));
+        b.setStateListAnimator(null);
+        foco(b, 12);
+        return b;
+    }
+
+    /**
+     * Selección con mando o teclado: halo dorado y un pequeño aumento. Se dibuja encima (foreground) para
+     * no tapar el fondo propio de cada botón.
+     */
+    static void foco(View v, float radio) {
+        Context c = v.getContext();
+        v.setFocusable(true);
+        if (Build.VERSION.SDK_INT >= 26) v.setDefaultFocusHighlightEnabled(false);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setCornerRadius(dp(c, radio + 3));
+        halo.setStroke(dp(c, 4), 0x88FFD070);
+        GradientDrawable borde = new GradientDrawable();
+        borde.setCornerRadius(dp(c, radio));
+        borde.setStroke(dp(c, 2.5f), Color.WHITE);
+        LayerDrawable m = new LayerDrawable(new Drawable[] { halo, borde });
+        int in = dp(c, 3);
+        m.setLayerInset(1, in, in, in, in);
+        View.OnFocusChangeListener previo = v.getOnFocusChangeListener();
+        v.setOnFocusChangeListener((x, f) -> {
+            if (previo != null) previo.onFocusChange(x, f);
+            if (Build.VERSION.SDK_INT >= 23) x.setForeground(f ? m : null);
+            x.animate().scaleX(f ? 1.06f : 1f).scaleY(f ? 1.06f : 1f).setDuration(110).start();
+        });
+    }
+
+    static boolean esAceptar(int k) {
+        return k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+            || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_SPACE;
+    }
+
+    static boolean esAtras(int k) {
+        return k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE;
+    }
+
+    /** Texto de ayuda de los botones al pie, como las ayudas de botones del juego. */
+    static TextView ayudaBotones(Context c, String s) {
+        TextView t = texto(c, s, 13, CREMA, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(c, 12), dp(c, 4), dp(c, 12), dp(c, 4));
+        t.setBackground(marco(c, 0xC0080E26, 8));
+        return t;
+    }
+
+    static void pantallaCompleta(Activity a) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            a.getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = a.getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            a.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+}

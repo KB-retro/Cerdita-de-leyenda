@@ -1,21 +1,124 @@
 diff --git a/src/glsl_shader.c b/src/glsl_shader.c
-index 0281e9a..1927675 100644
+index 0281e9a..ebeb2f8 100644
 --- a/src/glsl_shader.c
 +++ b/src/glsl_shader.c
-@@ -712,11 +712,11 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+@@ -86,6 +86,12 @@ static uint8 ParseScaleType(const char *s) {
+          StringEqualsNoCase(s, "integer") ? GLSL_INTEGER : GLSL_NONE;
+ }
+ 
++// OpenGL ES 3.0 has no GL_CLAMP nor GL_CLAMP_TO_BORDER (Mali refuses them, Adreno ignores them)
++static bool g_glsl_es;
++static uint WrapModeForGl(uint m) {
++  return g_glsl_es && m != GL_REPEAT && m != GL_CLAMP_TO_EDGE ? GL_CLAMP_TO_EDGE : m;
++}
++
+ static uint ParseWrapMode(const char *s) {
+   return StringEqualsNoCase(s, "repeat") ? GL_REPEAT :
+          StringEqualsNoCase(s, "clamp_to_edge") ? GL_CLAMP_TO_EDGE :
+@@ -296,7 +302,7 @@ static bool GlslPass_Compile(GlslPass *p, uint type, const uint8 *data, size_t s
+   static const char kVertexPrefix[] =   "#define VERTEX\n#define PARAMETER_UNIFORM\n";
+   static const char kFragmentPrefixCore[] = "#define FRAGMENT\n#define PARAMETER_UNIFORM\n";
+   static const char kFragmentPrefixEs[] = "#define FRAGMENT\n#define PARAMETER_UNIFORM\n" \
+-					"precision mediump float;";
++					"precision highp float;\nprecision highp int;\n";
+   const GLchar *strings[3];
+   GLint lengths[3];
+   char buffer[256];
+@@ -306,7 +312,19 @@ static bool GlslPass_Compile(GlslPass *p, uint type, const uint8 *data, size_t s
+   size_t commsize = LengthOfInitialComments(data, size);
+   data += commsize, size -= commsize;
+ 
+-  if (size < 8 || memcmp(data, "#version", 8) != 0) {
++  // GL ES: a desktop version ("#version 130") becomes 300 es: Adreno accepts it, Mali does not
++  bool desktop_version = false;
++  if (use_opengl_es && size >= 8 && memcmp(data, "#version", 8) == 0) {
++    size_t e = 0;
++    while (e < size && data[e] != '\n') e++;
++    desktop_version = true;
++    for (size_t k = 8; k + 2 < e + 1 && k + 2 <= size; k++)
++      if (data[k] == 'e' && data[k + 1] == 's')
++        desktop_version = false;
++    if (desktop_version)
++      skip = e < size ? e + 1 : e;
++  }
++  if (size < 8 || memcmp(data, "#version", 8) != 0 || desktop_version) {
+     if (!use_opengl_es) {
+       strings[0] = "#version 330\n";
+       lengths[0] = sizeof("#version 330\n") - 1;
+@@ -422,6 +440,7 @@ GlslShader *GlslShader_CreateFromFile(const char *filename, bool opengl_es) {
+   GlslShader *gs = (GlslShader *)calloc(sizeof(GlslShader), 1);
+   if (!gs)
+     return gs;
++  g_glsl_es = opengl_es;
+ 
+   if (IsGlslFilename(filename)) {
+     GlslShader_InitializePasses(gs, 1);
+@@ -470,8 +489,8 @@ GlslShader *GlslShader_CreateFromFile(const char *filename, bool opengl_es) {
+   for (GlslTexture *t = gs->first_texture; t; t = t->next) {
+     glGenTextures(1, &t->gl_texture);
+     glBindTexture(GL_TEXTURE_2D, t->gl_texture);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, t->wrap_mode);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, t->wrap_mode);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, WrapModeForGl(t->wrap_mode));
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, WrapModeForGl(t->wrap_mode));
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, t->filter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t->mipmap ? 
+                     (t->filter == GL_LINEAR ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST) : t->filter);
+@@ -482,8 +501,11 @@ GlslShader *GlslShader_CreateFromFile(const char *filename, bool opengl_es) {
+       if (!data) {
+         fprintf(stderr, "Unable to read PNG '%s'\n", new_filename);
+       } else {
+-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, imw, imh, 0, 
+-                     (imn == 4) ? GL_RGBA : (imn == 3) ? GL_RGB : GL_LUMINANCE, GL_UNSIGNED_BYTE, data);
++        // GL ES wants the same internal format as the pixels (Mali refuses RGBA from RGB)
++        GLenum fmt = (imn == 4) ? GL_RGBA : (imn == 3) ? GL_RGB : GL_LUMINANCE;
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
++        glTexImage2D(GL_TEXTURE_2D, 0, g_glsl_es ? fmt : GL_RGBA, imw, imh, 0, fmt, GL_UNSIGNED_BYTE, data);
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+       }
+       free(data);
+       free(new_filename);
+@@ -711,12 +733,15 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+       // output to a texture
        glBindTexture(GL_TEXTURE_2D, p->gl_texture);
        if (p->srgb_framebuffer) {
-         glEnable(GL_FRAMEBUFFER_SRGB);
+-        glEnable(GL_FRAMEBUFFER_SRGB);
 -        glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, p->width, p->height, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8, NULL);
++        if (!g_glsl_es)  // GL ES converts to sRGB by itself (and has no GL_FRAMEBUFFER_SRGB)
++          glEnable(GL_FRAMEBUFFER_SRGB);
 +        glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, p->width, p->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
        } else {
-         glTexImage2D(GL_TEXTURE_2D, 0, p->float_framebuffer ? GL_RGBA32F : GL_RGBA,
+-        glTexImage2D(GL_TEXTURE_2D, 0, p->float_framebuffer ? GL_RGBA32F : GL_RGBA,
++        // GL ES: 32-bit float textures cannot be filtered without OES_texture_float_linear (missing on
++        // Mali, present on Adreno); 16-bit ones always can
++        glTexImage2D(GL_TEXTURE_2D, 0, p->float_framebuffer ? (g_glsl_es ? GL_RGBA16F : GL_RGBA32F) : GL_RGBA,
                       p->width, p->height, 0, GL_RGBA,
 -                     p->float_framebuffer ? GL_FLOAT : GL_UNSIGNED_INT_8_8_8_8, NULL);
 +                     p->float_framebuffer ? GL_FLOAT : GL_UNSIGNED_BYTE, NULL);  // (no data: valid in GL and GL ES)
        }
        glViewport(0, 0, p->width, p->height);
        glBindFramebuffer(GL_FRAMEBUFFER, p->gl_fbo);
+@@ -733,8 +758,8 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, p->mipmap_input ? 
+                     (filter == GL_LINEAR ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST) : filter);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, p->wrap_mode);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, p->wrap_mode);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, WrapModeForGl(p->wrap_mode));
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, WrapModeForGl(p->wrap_mode));
+     if (p->mipmap_input)
+       glGenerateMipmap(GL_TEXTURE_2D);
+     glUseProgram(p->gl_program);
+@@ -747,7 +772,8 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+     for(int i = 0; i < ctx.num_vaos; i++)
+       glDisableVertexAttribArray(ctx.vaos[i]);
+     if (p->srgb_framebuffer)
+-      glDisable(GL_FRAMEBUFFER_SRGB);
++      if (!g_glsl_es)
++        glDisable(GL_FRAMEBUFFER_SRGB);
+   }
+ 
+   glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/main.c b/src/main.c
 index 2b786da..5d8a7fe 100644
 --- a/src/main.c
@@ -74,7 +177,7 @@ index 2b786da..5d8a7fe 100644
  
      bool menu_open = HdMenu_IsOpen();
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..c0ad2b3 100644
+index 2d30fc8..57f1d96 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -20,6 +20,17 @@ static unsigned int g_program, g_VAO, g_VBO;
@@ -95,7 +198,18 @@ index 2d30fc8..c0ad2b3 100644
  static unsigned int g_overlay_texture, g_tri_texture;
  
  static void GL_APIENTRY MessageCallback(GLenum source,
-@@ -501,8 +512,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -138,8 +149,9 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
+   }
+ );
+ 
++  // highp: with mediump (16 bits on Mali and Adreno) the texture coordinates of a wide picture lose pixels
+   const GLchar *fs_code_es = "#version 300 es\n" CODE(
+-  precision mediump float;
++  precision highp float;
+   out vec4 FragColor;
+   in vec2 TexCoord;
+   // texture samplers
+@@ -501,8 +513,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    if (!*tex)
      glGenTextures(1, tex);
    glBindTexture(GL_TEXTURE_2D, *tex);
@@ -106,7 +220,7 @@ index 2d30fc8..c0ad2b3 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -556,14 +568,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -556,14 +569,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else

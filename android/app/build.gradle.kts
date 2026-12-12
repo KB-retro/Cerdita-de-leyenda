@@ -9,8 +9,8 @@ android {
         applicationId = "es.kbretro.cerdita"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
@@ -25,6 +25,11 @@ android {
     // zelda3_assets.dat (generado desde TU ROM por tools/make_assets.sh) va en src/main/assets: no se versiona.
     // zelda3.ini y shaders/ de Zelda3 HD (sin datos del juego) se copian de third_party en cada compilación.
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/zelda3hd"))
+    // Icono hecho con TU imagen (tools/preparar_arte.py, no se versiona); si no hay, el de por defecto
+    val arteRes = file("../../work/arte/res")
+    val hayIcono = file("../../work/arte/res/mipmap-anydpi-v26/icono_juego.xml").isFile
+    if (hayIcono) sourceSets["main"].res.srcDir(arteRes)
+    defaultConfig.manifestPlaceholders["icono"] = if (hayIcono) "@mipmap/icono_juego" else "@mipmap/ic_launcher"
     androidResources { noCompress += listOf("dat", "opuz", "pcm") }
 
     // Firma: tu clave con CERDITA_KEYSTORE (+ _PASSWORD, CERDITA_KEY_ALIAS, CERDITA_KEY_PASSWORD);

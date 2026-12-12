@@ -31,15 +31,16 @@ public class Juego extends SDLActivity {
         super.onCreate(b);
         if (mLayout != null) {
             mando = new Mando(this);
-            mando.setVisibility(Ajustes.botones(this) ? Mando.VISIBLE : Mando.GONE);
+            mando.setVisibility(Ajustes.botonesAlEmpezar(this) ? Mando.VISIBLE : Mando.GONE);
             mLayout.addView(mando, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        Lanzador.pantallaCompleta(this);
+        Consola.maximaFrecuencia(this);   // 120 Hz en la Odin 2 Portal (con "Fluidez por encima de 60 Hz")
+        Ui.pantallaCompleta(this);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        Lanzador.pantallaCompleta(this);
+        Ui.pantallaCompleta(this);
     }
 
     private static boolean esMando(InputDevice d, int source) {
@@ -129,7 +130,7 @@ public class Juego extends SDLActivity {
     private void seguir() {
         menuAbierto = false;
         nativeCommand(SEGUIR);
-        Lanzador.pantallaCompleta(this);
+        Ui.pantallaCompleta(this);
     }
 
     private boolean autoguardado() {

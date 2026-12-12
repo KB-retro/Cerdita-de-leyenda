@@ -22,7 +22,14 @@ final class Ajustes {
     static Ini abrir(Context c) throws IOException { return new Ini(ini(c)); }
 
     // ---- opciones del port (no van al ini) ----
-    static boolean botones(Context c) { return prefs(c).getBoolean("botones", true); }
+    /** Botones en pantalla: 0 automático (ocultos con mando), 1 siempre, 2 nunca. */
+    static int botonesModo(Context c) { return prefs(c).getInt("botones_modo", 0); }
+    static boolean botones(Context c) { return botonesModo(c) != 2; }
+    /** Mostrar los botones al empezar la partida. */
+    static boolean botonesAlEmpezar(Context c) {
+        int m = botonesModo(c);
+        return m == 1 || (m == 0 && !Consola.hayMando() && !Consola.esPortatil());
+    }
     static boolean vibrar(Context c) { return prefs(c).getBoolean("vibrar", true); }
     static int opacidad(Context c) { return prefs(c).getInt("opacidad", 45); }
     static int tamano(Context c) { return prefs(c).getInt("tamano", 100); }
@@ -49,6 +56,55 @@ final class Ajustes {
             if (p.equals("unchanged_sprites") || p.equals("no_visual_fixes") || p.equals("extend_y")) s.append(", ").append(p);
         }
         ini.set("General", "ExtendedAspectRatio", s.toString());
+    }
+
+    static boolean extendY(Ini ini) {
+        for (String parte : ini.get("General", "ExtendedAspectRatio", "").split(","))
+            if (parte.trim().equals("extend_y")) return true;
+        return false;
+    }
+
+    static void setExtendY(Ini ini, boolean si) {
+        StringBuilder s = new StringBuilder();
+        for (String parte : ini.get("General", "ExtendedAspectRatio", "4:3").split(",")) {
+            String p = parte.trim();
+            if (p.isEmpty() || p.equals("extend_y")) continue;
+            if (s.length() > 0) s.append(", ");
+            s.append(p);
+        }
+        if (si) s.append(", extend_y");
+        ini.set("General", "ExtendedAspectRatio", s.toString());
+    }
+
+    static String nombreIdioma(String codigo) {
+        switch (codigo) {
+            case "us": return "Inglés (EE. UU.)";
+            case "es": return "Español";
+            case "en": return "Inglés (UE)";
+            case "redux": return "Inglés (Redux)";
+            case "fr": return "Francés (UE)";
+            case "fr-c": return "Francés (CA)";
+            case "de": return "Alemán";
+            case "it": return "Italiano";
+            case "nl": return "Neerlandés";
+            case "pl": return "Polaco";
+            case "pt": return "Portugués";
+            case "sv": return "Sueco";
+            default: return codigo;
+        }
+    }
+
+    /**
+     * Valores recomendados para este aparato: formato de la pantalla (4:3 en la RG477M, 16:9 en la Odin 2
+     * Portal…), fluidez a 120 Hz si la pantalla los tiene, VSync, OpenGL ES (va igual en Adreno y en Mali
+     * con los arreglos del parche) y botones en pantalla automáticos.
+     */
+    static void perfilConsola(Context c, Ini ini) {
+        setFormato(ini, Consola.formatoPantalla(c));
+        ini.set("Graphics", "OutputMethod", "OpenGL ES");
+        ini.set("General", "VSync", true);
+        ini.set("Graphics", "HighRefreshInterpolation", Consola.hz(c) >= 90f);
+        prefs(c).edit().putInt("botones_modo", 0).apply();
     }
 
     static int musica(Ini ini) {
@@ -83,6 +139,11 @@ final class Ajustes {
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
             if (Datos.formatoMsu(c) != null) setMusica(c, ini, 1);
         }
+        // Una vez (también al actualizar desde 0.2): formato, Hz y botones según la consola
+        if (!prefs(c).getBoolean("perfil_consola", false)) {
+            perfilConsola(c, ini);
+            prefs(c).edit().putBoolean("perfil_consola", true).apply();
+        }
         // Lo que el port necesita siempre
         ini.set("Graphics", "Fullscreen", "1");
         ini.set("Graphics", "WindowSize", "Auto");
@@ -109,7 +170,7 @@ final class Ajustes {
     /** Vuelve al zelda3.ini recomendado (borra los cambios del menú del juego). */
     static void restaurar(Context c) throws IOException {
         ini(c).delete();
-        prefs(c).edit().remove("botones").remove("vibrar").remove("opacidad").remove("tamano").apply();
+        prefs(c).edit().remove("botones_modo").remove("perfil_consola").remove("vibrar").remove("opacidad").remove("tamano").apply();
         prepararIni(c);
     }
 }

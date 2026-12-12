@@ -1,4 +1,4 @@
-# Compila el APK de Cerdita de Leyenda con TUS ROMs (y tu pack MSU-1, si quieres) desde Dropbox.
+# Compila el APK de Zelda HD (proyecto Cerdita de Leyenda) con TUS ROMs (y tu pack MSU-1, si quieres) desde Dropbox.
 #
 # Secretos (Settings → Secrets and variables → Actions → New repository secret):
 #   CERDITA_ROMS_URL       enlace de Dropbox a la carpeta (o ZIP) con la ROM USA y, si quieres, la
@@ -109,19 +109,19 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           mkdir -p ../out
-          cp app/build/outputs/apk/release/app-release.apk "../out/CerditaDeLeyenda-$v.apk"
+          cp app/build/outputs/apk/release/app-release.apk "../out/ZeldaHD-$v.apk"
           ls -l ../out
 
       - name: ZIP cifrado con el APK
         env:
           CERDITA_ZIP_PASSWORD: ${{ secrets.CERDITA_ZIP_PASSWORD }}
         run: |
-          cd out && 7z a -tzip -mem=AES256 -mx=1 -p"$CERDITA_ZIP_PASSWORD" CerditaDeLeyenda-APK.zip *.apk > /dev/null && rm -f *.apk && ls -l
+          cd out && 7z a -tzip -mem=AES256 -mx=1 -p"$CERDITA_ZIP_PASSWORD" ZeldaHD-APK.zip *.apk > /dev/null && rm -f *.apk && ls -l
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CerditaDeLeyenda-APK-cifrado
-          path: out/CerditaDeLeyenda-APK.zip
+          name: ZeldaHD-APK-cifrado
+          path: out/ZeldaHD-APK.zip
           retention-days: 14
           compression-level: 0
 

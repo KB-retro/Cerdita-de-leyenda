@@ -3,205 +3,498 @@ package es.kbretro.cerdita;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.widget.Button;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
- * Opciones del lanzador: lo propio del móvil (pantalla, música, botones en pantalla). Todo lo demás de
- * Zelda3 HD (efectos HD, mundo continuo, HUD moderno, shaders, mejoras GBA, trucos…) está en el menú
- * del juego, que escribe en el mismo zelda3.ini.
+ * Opciones con las mismas secciones, el mismo orden y los mismos textos que el menú de opciones del
+ * juego de Zelda3 HD (src/hd_menu.c, con sus traducciones al español). Leen y escriben el mismo
+ * zelda3.ini que el menú del juego, clave a clave: lo que se cambia en un sitio aparece en el otro.
+ * Con mando se usan como el menú del juego: cruceta arriba/abajo elige, izquierda/derecha o A cambia,
+ * L/R cambia de sección y B vuelve.
  */
 public class Opciones extends Activity {
-    private LinearLayout col;
-    private SharedPreferences sp;
+    private static final String[] SECCIONES = { "General", "Gráficos", "Interfaz", "Juego", "Objetos", "Audio", "Controles", "Consola" };
+    private static final String[] NO_SI = { "No", "Sí" };
+
     private Ini ini;
+    private int seccion;
+    private LinearLayout lista, pestanas;
+    private ScrollView scroll;
+    private Fondo fondo;
+
+    /** Una opción: nombre, valores que se muestran y cómo se lee y se guarda. */
+    private static final class Op {
+        final String nombre;
+        final String[] valores;
+        final IntSupplier leer;
+        final IntConsumer escribir;
+        Op(String n, String[] v, IntSupplier l, IntConsumer e) { nombre = n; valores = v; leer = l; escribir = e; }
+    }
+
+    /** Fila de acción (un botón dentro de la lista). */
+    private static final class Accion {
+        final String nombre;
+        final Runnable hacer;
+        Accion(String n, Runnable r) { nombre = n; hacer = r; }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        sp = Ajustes.prefs(this);
-        construir();
-        Lanzador.pantallaCompleta(this);
-    }
+        seccion = b != null ? b.getInt("seccion", 0) : getIntent().getIntExtra("seccion", 0);
+        FrameLayout raiz = new FrameLayout(this);
+        fondo = new Fondo(this);
+        raiz.addView(fondo);
+        View velo = new View(this);
+        velo.setBackgroundColor(0x88000010);
+        raiz.addView(velo);
 
-    private void construir() {
-        try {
-            Ajustes.prepararIni(this);
-            ini = Ajustes.abrir(this);
-        } catch (IOException e) {
-            Toast.makeText(this, "No se pudo leer zelda3.ini: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Lanzador.VERDE_OSCURO);
-        col = new LinearLayout(this);
+        LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(20);
-        col.setPadding(pad * 2, pad, pad * 2, pad);
-        sv.addView(col);
+        int m = dp(14);
+        col.setPadding(m * 2, m, m * 2, m);
 
-        TextView t = new TextView(this);
-        t.setText("Opciones");
-        t.setTextColor(Lanzador.ORO);
-        t.setTextSize(30);
-        t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
-        col.addView(t);
-        nota("Los efectos HD, el mundo continuo, el HUD y los menús modernos, los shaders, las mejoras "
-            + "de GBA, la vibración del mando, los trucos y los controles están en el menú del juego: "
-            + "botón MENÚ en pantalla, Atrás → «Opciones del juego» o clic del stick derecho del mando.");
+        // cabecera: L ◀ secciones ▶ R, como el cambio de página del menú del juego
+        LinearLayout cab = new LinearLayout(this);
+        cab.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = Ui.texto(this, "L ◀", 16, Ui.ORO, true);
+        l.setPadding(0, 0, dp(8), 0);
+        l.setOnClickListener(v -> cambiarSeccion(-1));
+        cab.addView(l);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        pestanas = new LinearLayout(this);
+        hs.addView(pestanas);
+        cab.addView(hs, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView r = Ui.texto(this, "▶ R", 16, Ui.ORO, true);
+        r.setPadding(dp(8), 0, 0, 0);
+        r.setOnClickListener(v -> cambiarSeccion(1));
+        cab.addView(r);
+        col.addView(cab);
 
-        seccion("Juego");
-        boolean es = Datos.tieneEspanol(this);
-        String[] ids = es ? new String[] { "es", "" } : new String[] { "" };
-        String[] txt = es ? new String[] { "Español", "Inglés" } : new String[] { "Inglés (tus datos no traen español)" };
-        String idioma = ini.get("General", "Language", "");
-        elegir("Idioma", txt, idioma.equalsIgnoreCase("es") || !es ? 0 : 1, i -> {
-            if (ids[i].isEmpty()) ini.quitar("General", "Language"); else ini.set("General", "Language", ids[i]);
-            guardar();
-        });
-        interruptorIni("Guardar el estado al salir o cambiar de app, y recuperarlo al volver", "General", "Autosave", true);
+        // panel con el marco del menú del juego
+        FrameLayout panel = new FrameLayout(this);
+        panel.setBackground(Ui.marco(this, Ui.AZUL, 10));
+        panel.setPadding(dp(6), dp(6), dp(6), dp(6));
+        scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+        lista = new LinearLayout(this);
+        lista.setOrientation(LinearLayout.VERTICAL);
+        lista.setPadding(dp(8), dp(4), dp(8), dp(8));
+        scroll.addView(lista);
+        panel.addView(scroll);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        lp.setMargins(0, dp(8), 0, dp(8));
+        col.addView(panel, lp);
 
-        seccion("Pantalla");
-        elegir("Formato", Ajustes.FORMATOS_TXT, Ajustes.formato(ini), i -> { Ajustes.setFormato(ini, i); guardar(); });
-        boolean y240 = ini.get("General", "ExtendedAspectRatio", "").contains("extend_y");
-        interruptor("Mostrar 240 líneas en vez de 224", y240, on -> {
-            String v = ini.get("General", "ExtendedAspectRatio", "4:3").replace(", extend_y", "").replace("extend_y, ", "").replace("extend_y", "").trim();
-            ini.set("General", "ExtendedAspectRatio", on ? v + ", extend_y" : v);
-            guardar();
-        });
-        elegir("Motor gráfico", Ajustes.MOTOR_TXT, Ajustes.motor(ini), i -> { ini.set("Graphics", "OutputMethod", Ajustes.MOTOR[i]); guardar(); });
-        interruptorIni("Sincronizar con la pantalla (VSync)", "General", "VSync", true);
-        interruptorIni("Movimiento suave en pantallas de 90/120 Hz", "Graphics", "HighRefreshInterpolation", false);
+        TextView ayuda = Ui.ayudaBotones(this, "✥ Elegir    ◀ ▶ / Ⓐ Cambiar    L / R Sección    Ⓑ Volver");
+        ayuda.setOnClickListener(v -> finish());
+        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        la.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(ayuda, la);
 
-        seccion("Música");
-        String fmt = Datos.formatoMsu(this);
-        nota(fmt == null ? "No hay pack MSU-1: se usa la música original. Añádelo con «Música MSU» en el lanzador "
-                         + "o compílalo dentro del APK."
-                         : Datos.pistasMsu(this) + " pistas MSU-1 en formato " + fmt.toUpperCase() + ".");
-        elegir("Música", Ajustes.MUSICA_TXT, Ajustes.musica(ini), i -> { Ajustes.setMusica(this, ini, fmt == null ? 0 : i); guardar(); });
-        interruptorIni("MSU: retomar la pista al volver a una zona", "Sound", "ResumeMSU", false);
-
-        seccion("Controles en pantalla");
-        interruptor("Botones en pantalla (se ocultan solos al usar un mando)", Ajustes.botones(this), on -> sp.edit().putBoolean("botones", on).apply());
-        interruptor("Vibrar al pulsar los botones en pantalla", Ajustes.vibrar(this), on -> sp.edit().putBoolean("vibrar", on).apply());
-        deslizador("Opacidad de los botones", 10, 100, Ajustes.opacidad(this), "%", v -> sp.edit().putInt("opacidad", v).apply());
-        deslizador("Tamaño de los botones", 60, 160, Ajustes.tamano(this), "%", v -> sp.edit().putInt("tamano", v).apply());
-
-        Button rest = new Button(this);
-        rest.setText("Restaurar valores recomendados");
-        rest.setAllCaps(false);
-        rest.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setMessage("¿Volver a las opciones recomendadas? También se pierden los cambios hechos en el menú del juego.")
-            .setPositiveButton("Sí", (d, w) -> {
-                try { Ajustes.restaurar(this); } catch (IOException e) { /* se recrea al jugar */ }
-                construir();
-            })
-            .setNegativeButton("No", null).show());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(24);
-        col.addView(rest, lp);
-
-        setContentView(sv);
+        raiz.addView(col);
+        setContentView(raiz);
+        Ui.pantallaCompleta(this);
     }
 
-    private void guardar() {
-        try {
-            ini.guardar();
-        } catch (IOException e) {
-            Toast.makeText(this, "No se pudo guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
-
-    private void seccion(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextColor(Lanzador.ORO);
-        t.setTextSize(20);
-        t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
-        t.setPadding(0, dp(22), 0, dp(6));
-        col.addView(t);
-    }
-
-    private void nota(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextColor(0xFFBFD8C8);
-        t.setTextSize(13);
-        t.setPadding(0, dp(4), 0, dp(6));
-        col.addView(t);
-    }
-
-    interface AlCambiar { void cambio(boolean on); }
-
-    private void interruptor(String texto, boolean valor, AlCambiar cb) {
-        Switch s = new Switch(this);
-        s.setText(texto);
-        s.setTextColor(Lanzador.CREMA);
-        s.setTextSize(16);
-        s.setPadding(0, dp(8), 0, dp(8));
-        s.setChecked(valor);
-        s.setOnCheckedChangeListener((v, on) -> cb.cambio(on));
-        col.addView(s);
-    }
-
-    private void interruptorIni(String texto, String seccion, String clave, boolean porDefecto) {
-        interruptor(texto, ini.getBool(seccion, clave, porDefecto), on -> { ini.set(seccion, clave, on); guardar(); });
-    }
-
-    interface AlElegir { void elegido(int i); }
-
-    private void elegir(String titulo, String[] opciones, int actual, AlElegir cb) {
-        TextView t = new TextView(this);
-        t.setTextColor(Lanzador.CREMA);
-        t.setTextSize(16);
-        t.setPadding(0, dp(10), 0, dp(10));
-        int[] sel = { Math.max(0, Math.min(actual, opciones.length - 1)) };
-        t.setText(titulo + ":  " + opciones[sel[0]] + "  ▾");
-        t.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(titulo)
-            .setSingleChoiceItems(opciones, sel[0], (d, i) -> {
-                sel[0] = i;
-                cb.elegido(i);
-                t.setText(titulo + ":  " + opciones[i] + "  ▾");
-                d.dismiss();
-            }).show());
-        col.addView(t);
-    }
-
-    private void deslizador(String titulo, int min, int max, int valor, String unidad, AlElegir cb) {
-        TextView t = new TextView(this);
-        t.setTextColor(Lanzador.CREMA);
-        t.setTextSize(16);
-        t.setPadding(0, dp(10), 0, 0);
-        t.setText(titulo + ": " + valor + unidad);
-        col.addView(t);
-        SeekBar s = new SeekBar(this);
-        s.setMax(max - min);
-        s.setProgress(valor - min);
-        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar b, int p, boolean u) {
-                t.setText(titulo + ": " + (p + min) + unidad);
-                cb.elegido(p + min);
-            }
-            @Override public void onStartTrackingTouch(SeekBar b) {}
-            @Override public void onStopTrackingTouch(SeekBar b) {}
-        });
-        col.addView(s);
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("seccion", seccion);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        Lanzador.pantallaCompleta(this);
+        Ui.pantallaCompleta(this);
+        fondo.setActivo(true);
+        // releer el ini: puede haberlo cambiado el menú del juego
+        try {
+            Ajustes.prepararIni(this);
+            ini = Ajustes.abrir(this);
+        } catch (Exception e) {
+            Toast.makeText(this, "No se pudo leer zelda3.ini: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        construir(true);
     }
+
+    @Override protected void onPause() {
+        super.onPause();
+        fondo.setActivo(false);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1
+                || k == KeyEvent.KEYCODE_PAGE_UP || k == KeyEvent.KEYCODE_PAGE_DOWN) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                cambiarSeccion(k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_PAGE_UP ? -1 : 1);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private void cambiarSeccion(int d) {
+        seccion = (seccion + d + SECCIONES.length) % SECCIONES.length;
+        construir(true);
+    }
+
+    // ------------------------------------------------------------------ construcción
+
+    private void construir(boolean enfocar) {
+        pestanas.removeAllViews();
+        for (int i = 0; i < SECCIONES.length; i++) {
+            TextView t = Ui.texto(this, SECCIONES[i], 15, i == seccion ? 0xFF2A1A04 : Ui.CREMA, true);
+            t.setPadding(dp(12), dp(5), dp(12), dp(5));
+            if (i == seccion) {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Ui.ORO_CLARO, Ui.ORO });
+                g.setCornerRadius(dp(8));
+                t.setBackground(g);
+                t.setShadowLayer(0, 0, 0, 0);
+            }
+            int idx = i;
+            t.setOnClickListener(v -> { seccion = idx; construir(true); });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(dp(2), 0, dp(2), 0);
+            pestanas.addView(t, p);
+        }
+        View sel = pestanas.getChildAt(seccion);
+        pestanas.post(() -> ((HorizontalScrollView) pestanas.getParent()).smoothScrollTo(Math.max(0, sel.getLeft() - dp(40)), 0));
+
+        lista.removeAllViews();
+        View primera = null;
+        for (Object o : opciones(seccion)) {
+            View v;
+            if (o instanceof String) v = cabecera((String) o);
+            else if (o instanceof Op) v = fila((Op) o);
+            else if (o instanceof Accion) v = accion((Accion) o);
+            else v = nota(((CharSequence) o).toString());
+            lista.addView(v);
+            if (primera == null && v.isFocusable()) primera = v;
+        }
+        scroll.scrollTo(0, 0);
+        if (enfocar && primera != null) primera.requestFocus();
+    }
+
+    private View cabecera(String s) {
+        TextView t = Ui.texto(this, s, 14, Ui.ORO, true);
+        t.setLetterSpacing(0.06f);
+        t.setPadding(dp(6), dp(12), dp(6), dp(3));
+        return t;
+    }
+
+    private View nota(String s) {
+        TextView t = Ui.texto(this, s, 13, Ui.GRIS, false);
+        t.setPadding(dp(8), dp(6), dp(8), dp(6));
+        return t;
+    }
+
+    private View fila(Op op) {
+        LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        f.setPadding(dp(10), 0, dp(4), 0);
+        f.setMinimumHeight(dp(42));
+        TextView nombre = Ui.texto(this, op.nombre, 16, Ui.CREMA, false);
+        f.addView(nombre, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView izq = Ui.texto(this, "◀", 15, Ui.ORO, true), der = Ui.texto(this, "▶", 15, Ui.ORO, true);
+        TextView valor = Ui.texto(this, "", 16, Ui.ORO_CLARO, true);
+        valor.setGravity(Gravity.CENTER);
+        valor.setMinWidth(dp(150));
+        izq.setPadding(dp(12), dp(8), dp(6), dp(8));
+        der.setPadding(dp(6), dp(8), dp(12), dp(8));
+        f.addView(izq); f.addView(valor); f.addView(der);
+        int[] i = { Math.max(0, Math.min(op.valores.length - 1, op.leer.getAsInt())) };
+        valor.setText(op.valores[i[0]]);
+        IntConsumer paso = d -> {
+            i[0] = (i[0] + d + op.valores.length) % op.valores.length;
+            op.escribir.accept(i[0]);
+            guardar();
+            // el valor puede haberse ajustado (p. ej. música sin pistas)
+            i[0] = Math.max(0, Math.min(op.valores.length - 1, op.leer.getAsInt()));
+            valor.setText(op.valores[i[0]]);
+            valor.setAlpha(0.3f);
+            valor.animate().alpha(1f).setDuration(140).start();
+        };
+        izq.setOnClickListener(v -> paso.accept(-1));
+        der.setOnClickListener(v -> paso.accept(1));
+        f.setOnClickListener(v -> paso.accept(1));
+        f.setOnKeyListener((v, k, e) -> {
+            if (k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) paso.accept(k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+            return true;
+        });
+        seleccionable(f);
+        return f;
+    }
+
+    private View accion(Accion a) {
+        TextView t = Ui.texto(this, "▸ " + a.nombre, 16, Ui.ORO_CLARO, true);
+        t.setPadding(dp(10), dp(10), dp(10), dp(10));
+        t.setMinimumHeight(dp(42));
+        t.setOnClickListener(v -> a.hacer.run());
+        seleccionable(t);
+        return t;
+    }
+
+    /** Fila seleccionable: banda azul clara como el cursor del menú del juego. */
+    private void seleccionable(View v) {
+        v.setFocusable(true);
+        v.setClickable(true);
+        if (android.os.Build.VERSION.SDK_INT >= 26) v.setDefaultFocusHighlightEnabled(false);
+        GradientDrawable sel = new GradientDrawable();
+        sel.setCornerRadius(dp(8));
+        sel.setColor(Ui.AZUL_SEL);
+        sel.setStroke(dp(2), Ui.ORO);
+        v.setOnFocusChangeListener((x, f) -> x.setBackground(f ? sel : null));
+    }
+
+    private void guardar() {
+        try { ini.guardar(); } catch (Exception e) {
+            Toast.makeText(this, "No se pudo guardar: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ------------------------------------------------------------------ opciones
+
+    private Op si(String sec, String clave, String nombre, boolean def) {
+        return new Op(nombre, NO_SI, () -> ini.getBool(sec, clave, def) ? 1 : 0, v -> ini.set(sec, clave, v == 1));
+    }
+
+    private Op lista(String sec, String clave, String nombre, String[] mostrados, String[] valoresIni, int def) {
+        return new Op(nombre, mostrados, () -> {
+            String v = ini.get(sec, clave, null);
+            if (v == null) return def;
+            for (int i = 0; i < valoresIni.length; i++) if (valoresIni[i].equalsIgnoreCase(v.trim())) return i;
+            return def;
+        }, i -> ini.set(sec, clave, valoresIni[i]));
+    }
+
+    private Op pref(String clave, String nombre, String[] mostrados, int[] valores, int def) {
+        SharedPreferences p = Ajustes.prefs(this);
+        return new Op(nombre, mostrados, () -> {
+            int v = p.getInt(clave, def);
+            for (int i = 0; i < valores.length; i++) if (valores[i] == v) return i;
+            return 0;
+        }, i -> p.edit().putInt(clave, valores[i]).apply());
+    }
+
+    private List<Object> opciones(int s) {
+        List<Object> o = new ArrayList<>();
+        final String G = "General", GR = "Graphics", F = "Features", S = "Sound";
+        switch (s) {
+            case 0: // General (como la página General del menú del juego, con la pantalla del móvil)
+                o.add("Pantalla");
+                o.add(new Op("Formato de imagen", Ajustes.FORMATOS_TXT, () -> Ajustes.formato(ini), v -> Ajustes.setFormato(ini, v)));
+                o.add(new Op("Pantalla de 240 líneas", NO_SI, () -> Ajustes.extendY(ini) ? 1 : 0, v -> Ajustes.setExtendY(ini, v == 1)));
+                o.add(new Op("Motor gráfico", Ajustes.MOTOR_TXT, () -> Ajustes.motor(ini), v -> ini.set(GR, "OutputMethod", Ajustes.MOTOR[v])));
+                o.add(lista(GR, "LinearFiltering", "Filtrado", new String[] { "Píxeles nítidos", "Suave", "Suave + página negra" }, new String[] { "0", "1", "2" }, 0));
+                o.add("Rendimiento");
+                o.add(si(G, "VSync", "VSync", true));
+                o.add(si(G, "DisableFrameDelay", "Sin espera entre fotogramas", false));
+                o.add("Idioma");
+                o.add(idioma());
+                o.add("Partidas");
+                o.add(si(G, "Autosave", "Continuar donde lo dejaste", true));
+                break;
+            case 1: // Gráficos
+                o.add("Aspecto HD");
+                o.add(si(GR, "HighRefreshInterpolation", "Fluidez por encima de 60 Hz", false));
+                o.add(si(GR, "DynamicLighting", "Iluminación dinámica", false));
+                o.add(si(GR, "EnhancedMode7", "Modo 7 mejorado", true));
+                o.add(si(GR, "SharpTriforce", "Trifuerza y cristales en 3D", true));
+                o.add("Shader");
+                o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "CRT MIT" },
+                    new String[] { "", "shaders/foursword/foursword.glslp", "shaders/crt-mit/crt-mit.glslp" }, 0));
+                o.add("Estilo y colores");
+                o.add(si(GR, "OfficialArtwork", "Aspecto de las ilustraciones oficiales", false));
+                o.add(si(GR, "BlondLink", "Link rubio", false));
+                o.add(si(GR, "TriforceTitle", "Título \"La Trifuerza de los Dioses\"", false));
+                o.add("Efectos");
+                o.add(si(GR, "FxHeatAndFlames", "Efecto de calor y llamas", false));
+                o.add(si(GR, "FxWindowRays", "Rayos de sol por las ventanas", false));
+                o.add(si(GR, "FxItemGlow", "Brillo de los objetos recibidos", false));
+                o.add(si(GR, "FxRain", "Lluvia y relámpagos mejorados", false));
+                o.add(si(GR, "FxForestFog", "Niebla mejorada", false));
+                o.add(si(GR, "FxWater", "Agua y cascadas realistas", false));
+                o.add(si(GR, "FxWhirlpoolGlow", "Distinguir remolinos de Zoras", false));
+                o.add(si(GR, "FxMenuBlur", "Desenfoque tras menús y diálogos", false));
+                o.add(si(GR, "FxSpriteShadows", "Sombras de personajes y enemigos", false));
+                o.add(si(GR, "FxPitDepth", "Habitación bajo los pozos", false));
+                o.add(si(GR, "DimFlashes", "Menos destellos (VC)", false));
+                o.add(si(GR, "DimFlashesGba", "Menos destellos (GBA)", false));
+                o.add("Los shaders y la Trifuerza en 3D necesitan el motor OpenGL ES.");
+                break;
+            case 2: // Interfaz
+                o.add("HUD");
+                o.add(si(F, "ModernHud", "HUD moderno", false));
+                o.add(si(F, "GbaHud", "HUD GBA", false));
+                o.add(si(F, "DungeonNames", "Nombres de las mazmorras", false));
+                o.add(si(GR, "FxButtonHints", "Ayudas de botones", false));
+                o.add(si(F, "ShowMaxItemsInYellow", "Indicar recursos al máximo", false));
+                o.add("Mapas");
+                o.add(si(F, "ImprovedWorldMap", "Mapa mejorado", false));
+                o.add(si(F, "ImprovedDungeonMap", "Mapa de mazmorras mejorado", false));
+                o.add(si(F, "ModernDungeonMap", "Mapa de mazmorras moderno", false));
+                o.add(si(F, "ProgressiveMap", "Mapa progresivo", false));
+                o.add(si(F, "LakeClearing", "Mapa como A Link Between Worlds", false));
+                o.add("Diálogos");
+                o.add(lista(F, "TextSpeed", "Velocidad", new String[] { "Original", "Rápida manteniendo A o B", "Instantáneo" }, new String[] { "0", "1", "2" }, 0));
+                o.add(si(GR, "HdText", "Texto de diálogo nítido", false));
+                o.add(si(GR, "ModernText", "Texto moderno", false));
+                break;
+            case 3: // Juego
+                o.add("Mundo y transiciones");
+                o.add(si(F, "FastTransitions", "Transiciones rápidas", false));
+                o.add(si(F, "ContinuousWorld", "Mundo continuo", false));
+                o.add(si(GR, "FxSoftIris", "Círculo de transición suave", false));
+                o.add("Movimiento y viaje");
+                o.add(si(F, "TurnWhileDashing", "Girar mientras se corre", false));
+                o.add(si(F, "MirrorToDarkworld", "Espejo al Mundo de las Tinieblas", false));
+                o.add(si(F, "BirdTravelPoint9", "Punto de viaje 9", false));
+                o.add("Mazmorras");
+                o.add(si(F, "IcePalaceGba", "Palacio 6 como en GBA", false));
+                o.add("Partidas e inicio");
+                o.add(si(G, "Autosave", "Continuar donde lo dejaste", true));
+                o.add(si(F, "SkipIntroOnKeypress", "Saltar la intro con un botón", true));
+                o.add(si(F, "SaveHeartsAndMagic", "Guardar corazones y magia", false));
+                o.add("Correcciones");
+                o.add(si(F, "MiscBugFixes", "Correcciones menores varias", false));
+                o.add(si(F, "GameChangingBugFixes", "Correcciones importantes", false));
+                o.add(si(F, "GbaMinorFixes", "Correcciones varias de GBA", false));
+                break;
+            case 4: // Objetos
+                o.add("Selección de objetos");
+                o.add(si(F, "ItemOnX", "Botón X para objetos", false));
+                o.add(si(F, "ItemSwitchLR", "Cambiar objetos con L y R", false));
+                o.add(si(F, "ItemOnLR", "Botones L y R para objetos", false));
+                o.add(si(F, "ItemSwitchLRLimit", "L/R solo en los 4 primeros objetos", false));
+                o.add(si(F, "ModernItemMenu", "Menú de objetos moderno", false));
+                o.add(si(F, "ExtendedInventory", "Inventario ampliado", false));
+                o.add("Interacción con el entorno");
+                o.add(si(F, "SwordAndItemsInteraction", "Espada y objetos como en GBA", false));
+                o.add(si(F, "FsaItems", "Objetos como en FSA", false));
+                o.add(si(F, "BurnAndFreezeInteraction", "Interacción de fuego y hielo", false));
+                o.add(si(F, "StuckArrows", "Flechas clavadas en las paredes", false));
+                o.add(si(F, "EnchantedRocks", "Rocas encantadas", false));
+                o.add("Objetos y combate");
+                o.add(si(F, "ItemsRefillResources", "Los objetos recargan recursos", false));
+                o.add(si(F, "GoldPotion", "Poción dorada", false));
+                o.add(si(F, "GbaEnemyDamage", "Daño de enemigos como en GBA", false));
+                o.add(si(F, "HurricaneSpin", "Giro huracán", false));
+                o.add(si(F, "MoreActiveBombs", "Más bombas activas", false));
+                o.add(si(F, "CarryMoreRupees", "Cartera más grande", false));
+                break;
+            case 5: // Audio
+                o.add("Salida");
+                o.add(si(S, "Mute", "Silencio", false));
+                o.add(si(S, "EnableAudio", "Activar audio", true));
+                o.add(lista(S, "Volume", "Volumen", porcentajes(), valores0a100(), 10));
+                o.add(lista(S, "AudioChannels", "Canales", new String[] { "Mono", "Estéreo" }, new String[] { "1", "2" }, 1));
+                o.add(lista(S, "AudioSamples", "Buffer", new String[] { "256", "512", "1024", "2048" }, new String[] { "256", "512", "1024", "2048" }, 1));
+                o.add("Música y sonidos");
+                o.add(si(S, "AlbwMusic", "Música como en A Link Between Worlds", true));
+                o.add(si(F, "DisableLowHealthBeep", "Sin pitido de vida baja", false));
+                o.add("Música MSU");
+                int pistas = Datos.pistasMsu(this);
+                if (pistas > 0) {
+                    o.add(new Op("Música", Ajustes.MUSICA_TXT, () -> Ajustes.musica(ini), v -> Ajustes.setMusica(this, ini, v)));
+                    o.add(si(S, "ResumeMSU", "Reanudar MSU", false));
+                    o.add(pistas + " pistas MSU (" + Datos.formatoMsu(this) + ") dentro de la app.");
+                } else {
+                    o.add("No hay pistas MSU. Puedes añadirlas con «Música» en la pantalla de inicio.");
+                }
+                break;
+            case 6: // Controles
+                o.add("Botones en pantalla");
+                o.add(pref("botones_modo", "Mostrar", new String[] { "Automático", "Siempre", "Nunca" }, new int[] { 0, 1, 2 }, 0));
+                o.add(pref("opacidad", "Opacidad", porcentajesDesde(20), pasos(20, 100, 10), 45));
+                o.add(pref("tamano", "Tamaño", porcentajesDesde(60), pasos(60, 150, 10), 100));
+                o.add(new Op("Vibrar al pulsar", NO_SI, () -> Ajustes.vibrar(this) ? 1 : 0,
+                    v -> Ajustes.prefs(this).edit().putBoolean("vibrar", v == 1).apply()));
+                o.add("Automático: se ocultan en consolas con mando integrado y al usar un mando; tocar la pantalla los vuelve a mostrar.");
+                o.add("Mando");
+                o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 0));
+                o.add("Menú de opciones del juego: R3 en el mando, MENÚ en pantalla. Los botones del mando y del teclado se cambian en "
+                    + "Controles, dentro de ese menú. Mantén ⟲ para rebobinar.");
+                break;
+            case 7: // Consola
+                o.add("Este aparato");
+                o.add(Consola.resumen(this));
+                o.add(new Accion("Ajustar a esta consola", this::ajustarConsola));
+                o.add("Pone el formato de imagen de la pantalla, 60/120 Hz, VSync, los botones en pantalla y el motor gráfico "
+                    + "recomendados para este aparato (Snapdragon/Adreno o Mali).");
+                o.add("Restaurar");
+                o.add(new Accion("Restaurar todas las opciones", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setMessage("¿Volver a las opciones recomendadas? Se pierden los cambios del menú del juego (no las partidas).")
+                    .setPositiveButton("Restaurar", (d, w) -> {
+                        try { Ajustes.restaurar(this); ini = Ajustes.abrir(this); construir(true); }
+                        catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show()));
+                break;
+        }
+        return o;
+    }
+
+    private void ajustarConsola() {
+        Ajustes.perfilConsola(this, ini);
+        guardar();
+        construir(false);
+        Toast.makeText(this, "Ajustado para " + Consola.nombre(), Toast.LENGTH_LONG).show();
+    }
+
+    private Op idioma() {
+        List<String> cod = Datos.idiomas(this);
+        String[] c = cod.toArray(new String[0]);
+        String[] n = new String[c.length];
+        for (int i = 0; i < c.length; i++) n[i] = Ajustes.nombreIdioma(c[i]);
+        return new Op("Idioma", n, () -> {
+            String v = ini.get("General", "Language", "us");
+            if (v.isEmpty()) v = "us";
+            for (int i = 0; i < c.length; i++) if (c[i].equalsIgnoreCase(v)) return i;
+            return 0;
+        }, i -> {
+            if (c[i].equals("us")) ini.quitar("General", "Language"); else ini.set("General", "Language", c[i]);
+        });
+    }
+
+    private static String[] porcentajes() { return porcentajesDesde(0); }
+
+    private static String[] porcentajesDesde(int desde) {
+        int[] v = pasos(desde, desde == 60 ? 150 : 100, 10);
+        String[] r = new String[v.length];
+        for (int i = 0; i < v.length; i++) r[i] = v[i] + " %";
+        return r;
+    }
+
+    private static int[] pasos(int a, int b, int p) {
+        int[] r = new int[(b - a) / p + 1];
+        for (int i = 0; i < r.length; i++) r[i] = a + i * p;
+        return r;
+    }
+
+    private static String[] valores0a100() {
+        String[] r = new String[11];
+        for (int i = 0; i <= 10; i++) r[i] = String.valueOf(i * 10);
+        return r;
+    }
+
+    private int dp(float v) { return Ui.dp(this, v); }
 }

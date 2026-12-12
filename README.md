@@ -39,7 +39,8 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
 ## Compilar con GitHub Actions (recomendado)
 
 1. Sube tus archivos a **Dropbox**, en dos carpetas:
-   - `Cerdita`: la ROM USA y la traducción (ROM o parche).
+   - `Cerdita`: la ROM USA y la traducción (ROM o parche). Opcional: una imagen cuadrada `icono.jpg`
+     (o `.png`) para el icono del APK; se convierte en icono adaptable (círculo, squircle, temático…).
    - `Cerdita-MSU` (opcional): las pistas `.pcm` del pack MSU-1.
 2. Copia el enlace para compartir de cada carpeta (Compartir → Copiar enlace). Vale el enlace normal.
 3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
@@ -55,7 +56,7 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
    ~10 %) o `pcm` (el pack tal cual; el APK pasa de 1 GB).
 4. **Actions → APK → Run workflow**. También se lanza solo con cada cambio de código en `main` o al
    crear una etiqueta `v*`.
-5. Descarga el artefacto **CerditaDeLeyenda-APK-cifrado**, ábrelo con tu `CERDITA_ZIP_PASSWORD` e
+5. Descarga el artefacto **ZeldaHD-APK-cifrado**, ábrelo con tu `CERDITA_ZIP_PASSWORD` e
    instala el APK.
 
 Todas las compilaciones se firman con la misma clave, así que cada APK nuevo **se instala encima del
@@ -84,17 +85,21 @@ MSU** con la carpeta del pack.
 
 ## En el móvil
 
-- **Lanzador**: Jugar, Opciones, Música MSU, Importar datos, Ayuda y Salir. La primera vez (y tras cada
-  actualización) copia los datos y la música del APK a `Android/data/es.kbretro.cerdita/files/`.
+- **Pantalla de inicio** («Zelda HD»): fondo animado en pixel art dibujado en código (claro del bosque,
+  rayos de luz, espada en el pedestal, luciérnagas), **JUGAR** y los iconos de abajo: Opciones,
+  Partidas (copia de seguridad en `.zip`), Música MSU, Datos, Ayuda y Salir. Todo se maneja con el
+  mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
+  música del APK a `Android/data/es.kbretro.cerdita/files/`.
 - **Opciones del juego** (menú de Zelda3 HD): botón **MENÚ** en pantalla, Atrás → «Opciones del juego»
-  o clic del stick derecho del mando. Ahí están las mejoras HD, los shaders, las mejoras de GBA y de
-  Four Swords, la vibración del mando, los trucos y los controles. Se guardan en `zelda3.ini`.
-- **Opciones del lanzador** (escriben en el mismo `zelda3.ini`, sin pisar lo del menú del juego):
-  - **Juego**: idioma (español o inglés) y autoguardado al salir y al cambiar de app.
-  - **Pantalla**: formato 4:3, 3:2, 16:10, 16:9 o 18:9; 240 líneas; motor gráfico (OpenGL ES para los
-    efectos HD y los shaders, o SDL si tu móvil da problemas); VSync; movimiento suave a 90/120 Hz.
-  - **Música**: original, MSU-1 o MSU-1 Deluxe; retomar la pista.
-  - **Controles en pantalla**: mostrar u ocultar, vibración, opacidad y tamaño.
+  o clic del stick derecho del mando.
+- **Opciones del lanzador**: las mismas secciones, opciones y textos que el menú del juego (General,
+  Gráficos, Interfaz, Juego, Objetos, Audio, Controles) más **Consola**. Leen y escriben el mismo
+  `zelda3.ini`, así que lo que cambias en un sitio aparece en el otro. Con mando funcionan como el
+  menú del juego: arriba/abajo elige, izquierda/derecha o A cambia, **L/R** cambia de sección, B vuelve.
+- **Consolas Android** (AYN Odin 2 Portal, Anbernic RG477M, Retroid…): detecta el mando integrado
+  (oculta los botones en pantalla), el formato de la pantalla (4:3, 16:9…) y los hercios (120 Hz), y
+  funciona igual con **Snapdragon/Adreno** que con **MediaTek/Mali** (el parche ajusta los shaders y las
+  texturas de OpenGL ES a lo que exige Mali). «Opciones › Consola › Ajustar a esta consola» lo repite.
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
   Start abajo; **MENÚ** y **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en
   el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
@@ -111,10 +116,11 @@ Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hac
 | Ruta | Qué es |
 |---|---|
 | `tools/fetch_deps.sh` | Descarga Zelda3 HD (arcadematicas/zelda3, rama `linux-hd`) y SDL2 en commits fijos y aplica `tools/patches/zelda3-android.patch` |
-| `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir) y autoguardado al pasar a segundo plano |
+| `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir), autoguardado al pasar a segundo plano y OpenGL ES válido en Adreno y Mali |
 | `tools/preparar_roms.py` | Busca tus ROMs por SHA-1 en una carpeta o ZIP y aplica el parche de traducción |
 | `tools/aplicar_parche.py` | Aplica parches IPS y BPS |
 | `tools/make_assets.sh` | Genera `zelda3_assets.dat` (con español si está) y el pack MSU para el APK |
+| `tools/preparar_arte.py` | Icono adaptable del APK a partir de tu imagen `icono.*` (no se versiona) |
 | `tools/new_messages_es.txt` | Mensajes nuevos de Zelda3 HD (poción dorada, objetos de Four Swords) en español |
 | `tools/msu_to_opuz.py` | Convierte el pack MSU-1 `.pcm` a OPUZ con el codificador de zelda3 |
 | `android/app/src/main/cpp` | `libmain.so`: Zelda3 HD y el arranque en Android; `libSDL2.so` |
