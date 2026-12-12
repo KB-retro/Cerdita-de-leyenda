@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Aplica un parche IPS o BPS a una ROM: aplicar_parche.py <rom> <parche> <salida>
+"""Aplica un parche IPS, BPS, UPS o xdelta a una ROM: aplicar_parche.py <rom> <parche> <salida>
 
 Si la ROM lleva cabecera SMC (512 bytes) y el parche es para la ROM sin cabecera (o al revés),
 prueba las dos variantes y se queda con la que el parche acepta (BPS comprueba el CRC).
 """
+import os
 import sys
 import zlib
 
@@ -90,10 +91,81 @@ def bps(rom, parche):
     return bytes(out)
 
 
+def ups(rom, parche):
+    if parche[:4] != b'UPS1':
+        raise ValueError('no es un UPS')
+    pos = [4]
+
+    def num():
+        d, s = 0, 1
+        while True:
+            x = parche[pos[0]]
+            pos[0] += 1
+            d += (x & 0x7f) * s
+            if x & 0x80:
+                return d
+            s <<= 7
+            d += s
+
+    a_size, b_size = num(), num()
+    src_crc = int.from_bytes(parche[-12:-8], 'little')
+    dst_crc = int.from_bytes(parche[-8:-4], 'little')
+    if zlib.crc32(rom) != src_crc:
+        raise ValueError('la ROM no es la que espera el parche UPS')
+    out = bytearray(rom[:b_size].ljust(b_size, b'\0'))
+    o = 0
+    fin = len(parche) - 12
+    while pos[0] < fin:
+        o += num()
+        while True:
+            x = parche[pos[0]]
+            pos[0] += 1
+            if x == 0:
+                o += 1
+                break
+            if o < b_size:
+                out[o] = (out[o] if o < len(rom) else 0) ^ x
+            o += 1
+    if zlib.crc32(out) != dst_crc:
+        raise ValueError('el resultado del parche UPS no es correcto')
+    return bytes(out)
+
+
+def xdelta(rom, parche):
+    """xdelta3 / VCDIFF con el programa xdelta3 (apt install xdelta3)."""
+    import shutil, subprocess, tempfile
+    if parche[:3] != b'\xd6\xc3\xc4':
+        raise ValueError('no es un xdelta')
+    if not shutil.which('xdelta3'):
+        raise ValueError('falta el programa xdelta3')
+    with tempfile.TemporaryDirectory() as d:
+        a, p, b = (os.path.join(d, n) for n in ('a', 'p', 'b'))
+        open(a, 'wb').write(rom)
+        open(p, 'wb').write(parche)
+        if subprocess.run(['xdelta3', '-d', '-f', '-s', a, p, b], capture_output=True).returncode != 0:
+            raise ValueError('xdelta3 no pudo aplicar el parche a esta ROM')
+        return open(b, 'rb').read()
+
+
+def aplicador(parche):
+    """La función que aplica este parche, según su cabecera."""
+    if parche[:4] == b'BPS1':
+        return bps
+    if parche[:4] == b'UPS1':
+        return ups
+    if parche[:3] == b'\xd6\xc3\xc4':
+        return xdelta
+    if parche[:5] == b'PATCH':
+        return ips
+    return None
+
+
 def main(rom_path, parche_path, salida):
     rom = open(rom_path, 'rb').read()
     parche = open(parche_path, 'rb').read()
-    fn = bps if parche[:4] == b'BPS1' else ips
+    fn = aplicador(parche)
+    if fn is None:
+        sys.exit('Formato de parche desconocido: %s' % parche_path)
     variantes = [rom]
     if len(rom) % 0x100000 == 0x200:
         variantes.append(rom[0x200:])

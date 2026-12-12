@@ -16,7 +16,8 @@ rm -rf "$W" "$OUT"
 mkdir -p "$W" "$OUT"
 sh tools/instalar_python.sh
 
-python3 tools/preparar_roms.py "$ROMS" "$W/roms"
+python3 tools/extraer.py "$ROMS" "$W/roms_in"
+python3 tools/preparar_roms.py "$W/roms_in" "$W/roms"
 
 Z3=third_party/zelda3
 rm -f $Z3/zelda3_assets.dat
@@ -36,10 +37,9 @@ mv $Z3/zelda3_assets.dat "$OUT/"
 ls -l "$OUT/zelda3_assets.dat"
 
 if [ -n "$MSU" ]; then
-  mkdir -p "$W/msu_in" "$OUT/msu"
-  if [ -d "$MSU" ]; then src=$MSU; else
-    python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MSU" "$W/msu_in"; src=$W/msu_in
-  fi
+  mkdir -p "$OUT/msu"
+  python3 tools/extraer.py "$MSU" "$W/msu_in"
+  src=$W/msu_in
   # Las pistas pueden estar en una subcarpeta
   dir=$(find "$src" -iname '*.pcm' -printf '%h\n' | sort | uniq -c | sort -rn | head -1 | awk '{ $1=""; sub(/^ /,""); print }')
   [ -n "$dir" ] || { echo "ERROR: el pack MSU no tiene archivos .pcm"; exit 1; }

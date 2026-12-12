@@ -18,7 +18,7 @@ import aplicar_parche  # noqa: E402
 SHA1_US = '6D4F10A8B10E10DBE624CB23CF03B88BB8252973'
 SHA1_ES = '461FCBD700D1332009C0E85A7A136E2A8E4B111E'
 EXT_ROM = ('.sfc', '.smc', '.bin', '.rom')
-EXT_PARCHE = ('.ips', '.bps')
+EXT_PARCHE = ('.ips', '.bps', '.ups', '.xdelta', '.vcdiff', '.delta')
 
 
 def sin_cabecera(b):
@@ -82,12 +82,16 @@ def main(entrada, salida):
         # Probar cada parche sobre la ROM USA, con y sin cabecera, y sobre las demás ROMs encontradas
         bases = [us, b'\0' * 0x200 + us] + [r for h, (_, r) in roms.items() if h != SHA1_US]
         for nombre, p in parches:
-            fn = aplicar_parche.bps if p[:4] == b'BPS1' else aplicar_parche.ips
+            fn = aplicar_parche.aplicador(p)
+            if fn is None:
+                print('AVISO: formato de parche desconocido: %s' % nombre)
+                continue
             for base in bases:
                 try:
                     r = fn(base, p)
                 except (ValueError, IndexError):
                     continue
+                print('  parche %s → SHA-1 %s' % (nombre, sha1(r)))
                 if sha1(r) == SHA1_ES:
                     es = sin_cabecera(r)
                     print('Traducción al español (parche): %s' % nombre)
