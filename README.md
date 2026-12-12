@@ -39,10 +39,9 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
 ## Compilar con GitHub Actions (recomendado)
 
 1. Sube tus archivos a **Dropbox**, en dos carpetas:
-   - `Cerdita`: la ROM USA y la traducción (ROM o parche). Opcional: una imagen cuadrada `icono.jpg`
-     (o `.png`) para el icono del APK; se convierte en icono adaptable (círculo, squircle, temático…).
-     Y tus fondos del lanzador: `fondo_panoramico.jpg` (16:9) y `fondo_cuadrado.jpg` (4:3); el lanzador
-     usa el que encaje con la pantalla. Sin ellos dibuja su propia escena en pixel art.
+   - `Cerdita`: la ROM USA y la traducción (ROM o parche). El icono y los fondos del lanzador ya van en
+     `arte/` del repositorio (arte de @Cerebrosolido); si pones aquí `icono.jpg`, `fondo_panoramico.jpg`
+     (16:9) o `fondo_cuadrado.jpg` (4:3), mandan los tuyos.
    - `Cerdita-MSU` (opcional): las pistas `.pcm` del pack MSU-1.
 2. Copia el enlace para compartir de cada carpeta (Compartir → Copiar enlace). Vale el enlace normal.
 3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:

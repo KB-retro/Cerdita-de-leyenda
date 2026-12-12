@@ -21,6 +21,10 @@ python3 tools/extraer.py "$ROMS" "$W/roms_in"
 python3 tools/preparar_roms.py "$W/roms_in" "$W/roms"
 # Tus imágenes junto a las ROMs: icono.* → icono adaptable (work/arte/res); fondo*.* → fondos del lanzador
 rm -rf work/arte
+# Arte del repositorio (arte/: icono y fondos de @Cerebrosolido); los de Dropbox mandan si se repiten
+for f in arte/*; do
+  if [ -f "$f" ] && [ ! -e "$W/roms_in/$(basename "$f")" ]; then cp "$f" "$W/roms_in/"; fi
+done
 python3 tools/preparar_arte.py "$W/roms_in" work/arte/res "$OUT"
 
 Z3=third_party/zelda3
