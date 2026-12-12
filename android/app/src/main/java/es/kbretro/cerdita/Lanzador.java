@@ -60,7 +60,7 @@ public class Lanzador extends Activity {
 
         // abajo: estado, JUGAR y accesos
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
-        int lado = estrecha ? 58 : 68;
+        int lado = estrecha ? 50 : 58;
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -70,9 +70,9 @@ public class Lanzador extends Activity {
 
         LinearLayout fila = new LinearLayout(this);
         fila.setGravity(Gravity.CENTER_VERTICAL);
-        jugar = Ui.boton(this, "▶  JUGAR", true);
+        jugar = Ui.boton(this, "▶", true);
         jugar.setOnClickListener(v -> jugar());
-        fila.addView(jugar, new LinearLayout.LayoutParams(dp(estrecha ? 170 : 210), dp(lado)));
+        fila.addView(jugar, new LinearLayout.LayoutParams(dp(lado + 40), dp(lado)));
         latido = ObjectAnimator.ofPropertyValuesHolder(jugar,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.05f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.05f));
         latido.setDuration(1100);
@@ -99,11 +99,12 @@ public class Lanzador extends Activity {
             Button bt = Ui.icono(this, iconos[i][0], iconos[i][1]);
             Runnable r = acciones[i];
             bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado + 18), dp(lado));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado + 16), dp(lado));
             lp.leftMargin = dp(estrecha ? 5 : 8);
             fila.addView(bt, lp);
         }
         abajo.addView(fila);
+        for (ViewGroup g : new ViewGroup[] { fila, abajo, raiz }) { g.setClipChildren(false); g.setClipToPadding(false); }
         raiz.addView(abajo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         if (Build.VERSION.SDK_INT >= 26) jugar.setFocusedByDefault(true);
 

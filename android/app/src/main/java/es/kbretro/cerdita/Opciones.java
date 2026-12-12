@@ -437,19 +437,13 @@ public class Opciones extends Activity {
         switch (s) {
             case 7: // Créditos
                 o.add("The Legend of Zelda: A Link to the Past");
-                o.add(normal("Juego original © 1991 Nintendo."));
-                o.add("zelda3");
-                o.add(normal("Reimplementación en C del juego: snesrev y colaboradores."));
-                o.add("Zelda3 HD");
-                o.add(normal("Mejoras HD, menú de opciones y efectos: ghost19880 y arcadematicas."));
-                o.add("SDL2");
-                o.add(normal("Biblioteca multimedia: Sam Lantinga y el equipo de SDL (libsdl.org)."));
-                o.add("Shaders");
-                o.add(normal("Four Swords y CRT MIT, de sus autores, incluidos en Zelda3 HD."));
-                o.add("Traducción y música MSU-1");
-                o.add(normal("Traducción al español y pistas MSU-1: de sus respectivos autores."));
-                o.add("Cerdita de Leyenda · port para Android");
-                o.add(normal("@Cerebrosolido (KB-retro): port para Android, lanzador y adaptación a Odin 2 Portal y RG477M. Programado con Claude (Anthropic)."));
+                o.add(normal("© 1991 Nintendo."));
+                o.add("Zelda3");
+                o.add(normal("snesrev y colaboradores."));
+                o.add("Zelda3 HD mod");
+                o.add(normal("ghost19880 y arcadematicas."));
+                o.add("Cerdita de Leyenda");
+                o.add(normal("@Cerebrosolido (KB-retro)"));
                 break;
         }
         return o;
