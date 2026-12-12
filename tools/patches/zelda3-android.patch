@@ -175,6 +175,35 @@ index d2b8fb4..ebdfe0b 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
+diff --git a/src/load_gfx.c b/src/load_gfx.c
+index d8f3afd..8062f9a 100644
+--- a/src/load_gfx.c
++++ b/src/load_gfx.c
+@@ -1486,9 +1486,13 @@ void IrisSpotlight_ConfigureTable() {  // 80f312
+   spotlight_y_upper = r14 + spotlight_var1;
+   spotlight_var3 = link_x_coord - BG2HOFS_copy2 + 8;
+   spotlight_var4 = spotlight_var1;
++  // with extend_y the circle also covers the 16 extra rows at the bottom:
++  // they were cleared to black, so the lower part of the picture appeared
++  // late when entering or leaving a building
++  uint16 h = g_config.extend_y ? 240 : 224;
+   uint16 r6 = r14 * 2;
+-  if (r6 < 224)
+-    r6 = 224;
++  if (r6 < h)
++    r6 = h;
+   uint16 r4 = r14 * 2 - r6;
+   for(;;) {
+     uint16 r8 = 0xff;
+@@ -1507,7 +1511,7 @@ void IrisSpotlight_ConfigureTable() {  // 80f312
+     r4++, r6--;
+   }
+ 
+-  for (int i = 224; i < 240; i++)
++  for (int i = h; i < 240; i++)
+     hdma_table_dynamic[i] = 0;
+ 
+   memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
 index 2b786da..5d8a7fe 100644
 --- a/src/main.c

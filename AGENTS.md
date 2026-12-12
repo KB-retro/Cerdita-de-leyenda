@@ -30,5 +30,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   del formato de los archivos (parche, `MsuFilesAreOpuz`).
 - Melodía del lanzador: `tools/melodia.sh` saca la pista 11 (Fuente de las hadas) del pack MSU → assets/arte/melodia.ogg
   (+ melodia.txt, bucle en ms; ffmpeg); `Melodia.java` la toca en Lanzador/Opciones. No se versiona.
+- Parche: el círculo de entrar/salir (IrisSpotlight_ConfigureTable) cubre las 16 filas de extend_y (antes negras).
 - GLES: arreglos Mali en el parche.
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
