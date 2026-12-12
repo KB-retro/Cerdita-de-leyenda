@@ -85,16 +85,9 @@ final class Datos {
         return n;
     }
 
-    /** ¿Hay que copiar los datos que trae el APK? (faltan, o el APK se ha actualizado) */
+    /** ¿Hay que copiar lo que trae el APK? (primera vez, o el APK se ha actualizado) */
     static boolean hayQuePreparar(Context c) {
-        try {
-            String[] lista = c.getAssets().list("");
-            boolean enApk = false;
-            if (lista != null) for (String s : lista) if (s.equals(ASSETS)) enApk = true;
-            return enApk && !(hayDatos(c) && Ajustes.prefs(c).getLong("datos_apk", -1) == versionApk(c));
-        } catch (IOException e) {
-            return false;
-        }
+        return Ajustes.prefs(c).getLong("datos_apk", -1) != versionApk(c);
     }
 
     private static long versionApk(Context c) {
@@ -104,16 +97,42 @@ final class Datos {
         } catch (Exception e) { return 0; }
     }
 
-    /** Copia los datos (y el pack MSU, si lo lleva) que trae el APK a la carpeta de datos. */
+    private static boolean enApk(Context c, String nombre) {
+        try {
+            String[] lista = c.getAssets().list("");
+            if (lista != null) for (String s : lista) if (s.equals(nombre)) return true;
+        } catch (IOException ignored) {}
+        return false;
+    }
+
+    /** Copia una carpeta de los assets del APK (recursiva). */
+    private static void copiarCarpeta(Context c, String origen, File destino) throws IOException {
+        String[] hijos = c.getAssets().list(origen);
+        if (hijos == null || hijos.length == 0) {
+            copiar(c.getAssets().open(origen), destino);
+            return;
+        }
+        destino.mkdirs();
+        for (String h : hijos) copiarCarpeta(c, origen + "/" + h, new File(destino, h));
+    }
+
+    /**
+     * Copia a la carpeta de datos lo que trae el APK: los shaders de Zelda3 HD y, si los lleva,
+     * los datos del juego y el pack MSU.
+     */
     static void prepararDesdeApk(Context c, Progreso p) throws IOException {
         if (!hayQuePreparar(c)) return;
         File dir = carpeta(c);
-        p.avance("Preparando los datos del juego…");
-        copiar(c.getAssets().open(ASSETS), new File(dir, ASSETS));
-        try {
-            copiar(c.getAssets().open("idiomas.txt"), new File(dir, "idiomas.txt"));
-        } catch (IOException e) {
-            new File(dir, "idiomas.txt").delete();
+        p.avance("Preparando los shaders…");
+        copiarCarpeta(c, "zelda3/shaders", new File(dir, "shaders"));
+        if (enApk(c, ASSETS)) {
+            p.avance("Preparando los datos del juego…");
+            copiar(c.getAssets().open(ASSETS), new File(dir, ASSETS));
+            try {
+                copiar(c.getAssets().open("idiomas.txt"), new File(dir, "idiomas.txt"));
+            } catch (IOException e) {
+                new File(dir, "idiomas.txt").delete();
+            }
         }
         String[] pistas = c.getAssets().list("msu");
         if (pistas != null && pistas.length > 0) {
@@ -126,9 +145,20 @@ final class Datos {
                 p.avance("Copiando la música MSU: " + (++i) + " de " + pistas.length + "…");
                 copiar(c.getAssets().open("msu/" + s), new File(m, s));
             }
-            if (!Ajustes.prefs(c).contains("musica")) Ajustes.prefs(c).edit().putInt("musica", 1).apply();
+            activarMsu(c);
         }
+        Ajustes.prepararIni(c);
         Ajustes.prefs(c).edit().putLong("datos_apk", versionApk(c)).apply();
+    }
+
+    /** Tras añadir un pack MSU: si la música estaba en «Original», pasa a MSU-1. */
+    static void activarMsu(Context c) throws IOException {
+        Ajustes.prepararIni(c);
+        Ini ini = Ajustes.abrir(c);
+        if (Ajustes.musica(ini) == 0) {
+            Ajustes.setMusica(c, ini, 1);
+            ini.guardar();
+        }
     }
 
     /** Importa un zelda3_assets.dat elegido por el usuario (generado en el PC con tools/make_assets.sh). */

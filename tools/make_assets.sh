@@ -24,6 +24,9 @@ python3 $Z3/assets/restool.py --extract-from-rom --no-build -r "$W/roms/us.sfc"
 echo us > "$OUT/idiomas.txt"
 if [ -f "$W/roms/es.sfc" ]; then
   python3 $Z3/assets/restool.py --extract-dialogue -r "$W/roms/es.sfc"
+  # Mensajes nuevos de Zelda3 HD en español (poción dorada, objetos de Four Swords)
+  cp tools/new_messages_es.txt $Z3/assets/new_messages_es.txt
+  (cd $Z3/assets && python3 check_dialogue_width.py new_messages_es.txt) || echo "AVISO: algún mensaje nuevo en español no cabe en el cuadro"
   python3 $Z3/assets/restool.py --languages=es -r "$W/roms/us.sfc"
   echo es >> "$OUT/idiomas.txt"
 else

@@ -1,14 +1,25 @@
 # Cerdita de Leyenda – A Link to the Past para Android (compílalo tú mismo)
 
 Port para Android (arm64) de **The Legend of Zelda: A Link to the Past**, basado en
-[zelda3](https://github.com/snesrev/zelda3): una reimplementación en C del juego de SNES que funciona
-de forma nativa, sin emulador. Con traducción al español y música **MSU-1** opcionales, un lanzador en
-español, botones en pantalla, mando y un menú rápido.
+**Zelda3 HD** en la versión de [arcadematicas/zelda3](https://github.com/arcadematicas/zelda3) (rama
+`linux-hd`). Esta versión parte del fork HD de [ghost19880/zelda3](https://github.com/ghost19880/zelda3),
+que a su vez se basa en [snesrev/zelda3](https://github.com/snesrev/zelda3), una reimplementación en C
+del juego de SNES que funciona de forma nativa, sin emulador. Es el mismo código que la versión de Linux,
+compilado para Android:
+
+- **Mejoras HD**: transiciones rápidas, mundo continuo, iluminación dinámica, efectos (lluvia, agua,
+  fuego, niebla…), HUD y menús modernos, mejoras de GBA y de *Four Swords*, rebobinar, vibración del
+  mando, trucos.
+- **Shaders**: Four Swords y CRT MIT.
+- **Menú de opciones** dentro del juego, en español.
+
+Además: traducción al español y música **MSU-1** opcionales, un lanzador en español, botones en
+pantalla, mando y un menú rápido.
 
 **Aquí no hay APK precompilado ni nada del juego.** Los gráficos, mapas, textos y música salen de **tu
 propia ROM**, que se usa al compilar el APK. El APK que compiles lleva esos datos, así que es para ti,
 no para compartir. The Legend of Zelda es © Nintendo; este proyecto no está afiliado ni respaldado por
-Nintendo ni por los autores de zelda3.
+Nintendo ni por los autores de zelda3 o de Zelda3 HD.
 
 ## Qué necesitas
 
@@ -73,34 +84,38 @@ MSU** con la carpeta del pack.
 
 - **Lanzador**: Jugar, Opciones, Música MSU, Importar datos, Ayuda y Salir. La primera vez (y tras cada
   actualización) copia los datos y la música del APK a `Android/data/es.kbretro.cerdita/files/`.
-- **Opciones**:
-  - **Juego**: idioma (español o inglés), autoguardado al salir y al cambiar de app, saltar la intro,
-    quitar el pitido de vida baja.
-  - **Pantalla**: formato 4:3 o panorámico (16:10, 16:9, 18:9), 240 líneas, suavizado, estirar, sin
-    límite de sprites, mapa en alta resolución, menos destellos.
-  - **Música**: original, MSU-1 o MSU-1 Deluxe; volumen; retomar la pista.
-  - **Controles**: botones en pantalla, vibración, opacidad y tamaño.
-  - **Mejoras de zelda3**: cambiar de objeto con L/R, girar corriendo, más bombas, arreglos de fallos…
+- **Opciones del juego** (menú de Zelda3 HD): botón **MENÚ** en pantalla, Atrás → «Opciones del juego»
+  o clic del stick derecho del mando. Ahí están las mejoras HD, los shaders, las mejoras de GBA y de
+  Four Swords, la vibración del mando, los trucos y los controles. Se guardan en `zelda3.ini`.
+- **Opciones del lanzador** (escriben en el mismo `zelda3.ini`, sin pisar lo del menú del juego):
+  - **Juego**: idioma (español o inglés) y autoguardado al salir y al cambiar de app.
+  - **Pantalla**: formato 4:3, 3:2, 16:10, 16:9 o 18:9; 240 líneas; motor gráfico (OpenGL ES para los
+    efectos HD y los shaders, o SDL si tu móvil da problemas); VSync; movimiento suave a 90/120 Hz.
+  - **Música**: original, MSU-1 o MSU-1 Deluxe; retomar la pista.
+  - **Controles en pantalla**: mostrar u ocultar, vibración, opacidad y tamaño.
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
-  Start abajo. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve
-  a mostrar.
-- **Menú rápido** (botón Atrás o botón Guía del mando): pausa de verdad, guardar y cargar estado,
-  mostrar u ocultar los botones, reiniciar y volver al lanzador.
+  Start abajo; **MENÚ** y **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en
+  el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
+  mostrar.
+- **Menú rápido** (botón Atrás o botón Guía del mando): pausa de verdad, opciones del juego, guardar y
+  cargar estado, mostrar u ocultar los botones, reiniciar y volver al lanzador.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 
-Requisitos: Android 7.0 o superior, arm64.
+Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hace falta OpenGL ES 3.0
+(lo tienen casi todos los móviles desde 2014).
 
 ## Cómo está hecho
 
 | Ruta | Qué es |
 |---|---|
-| `tools/fetch_deps.sh` | Descarga zelda3 y SDL2 en commits fijos y aplica `tools/patches/zelda3-android.patch` |
+| `tools/fetch_deps.sh` | Descarga Zelda3 HD (arcadematicas/zelda3, rama `linux-hd`) y SDL2 en commits fijos y aplica `tools/patches/zelda3-android.patch` |
 | `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir) y autoguardado al pasar a segundo plano |
 | `tools/preparar_roms.py` | Busca tus ROMs por SHA-1 en una carpeta o ZIP y aplica el parche de traducción |
 | `tools/aplicar_parche.py` | Aplica parches IPS y BPS |
 | `tools/make_assets.sh` | Genera `zelda3_assets.dat` (con español si está) y el pack MSU para el APK |
+| `tools/new_messages_es.txt` | Mensajes nuevos de Zelda3 HD (poción dorada, objetos de Four Swords) en español |
 | `tools/msu_to_opuz.py` | Convierte el pack MSU-1 `.pcm` a OPUZ con el codificador de zelda3 |
-| `android/app/src/main/cpp` | `libmain.so`: zelda3 y el arranque en Android; `libSDL2.so` |
+| `android/app/src/main/cpp` | `libmain.so`: Zelda3 HD y el arranque en Android; `libSDL2.so` |
 | `android/app/src/main/java/es/kbretro/cerdita` | Lanzador, opciones, partida, botones en pantalla y gestión de datos |
 | `.github/workflows/apk.yml` | Compilación en GitHub Actions desde Dropbox |
 
@@ -108,6 +123,10 @@ Requisitos: Android 7.0 o superior, arm64.
 
 - [zelda3](https://github.com/snesrev/zelda3) de snesrev y colaboradores (MIT): la reimplementación del
   juego, la extracción de datos de la ROM, MSU-1 y OPUZ.
+- [Zelda3 HD](https://github.com/ghost19880/zelda3) de ghost19880 (MIT): las mejoras HD, el menú de
+  opciones y los shaders.
+- [arcadematicas/zelda3](https://github.com/arcadematicas/zelda3), rama `linux-hd` (MIT): versión de
+  Linux, mejoras en español, selector de shaders y CRT MIT.
 - [SDL2](https://libsdl.org) (zlib).
 - La traducción al español es obra de sus autores (romhacking.net, traducción 2195). No se incluye aquí.
 - Inspirado en el flujo de [Mewgatitos](https://github.com/KB-retro/Mewgatitos).

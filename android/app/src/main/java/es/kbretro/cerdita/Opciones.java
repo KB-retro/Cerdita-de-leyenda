@@ -5,20 +5,25 @@ import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
-import java.util.List;
+import java.io.IOException;
 
-/** Opciones a pantalla completa, por secciones. Se guardan en el teléfono y van al zelda3.ini. */
+/**
+ * Opciones del lanzador: lo propio del móvil (pantalla, música, botones en pantalla). Todo lo demás de
+ * Zelda3 HD (efectos HD, mundo continuo, HUD moderno, shaders, mejoras GBA, trucos…) está en el menú
+ * del juego, que escribe en el mismo zelda3.ini.
+ */
 public class Opciones extends Activity {
     private LinearLayout col;
     private SharedPreferences sp;
+    private Ini ini;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -28,6 +33,14 @@ public class Opciones extends Activity {
     }
 
     private void construir() {
+        try {
+            Ajustes.prepararIni(this);
+            ini = Ajustes.abrir(this);
+        } catch (IOException e) {
+            Toast.makeText(this, "No se pudo leer zelda3.ini: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Lanzador.VERDE_OSCURO);
         col = new LinearLayout(this);
@@ -42,45 +55,54 @@ public class Opciones extends Activity {
         t.setTextSize(30);
         t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         col.addView(t);
+        nota("Los efectos HD, el mundo continuo, el HUD y los menús modernos, los shaders, las mejoras "
+            + "de GBA, la vibración del mando, los trucos y los controles están en el menú del juego: "
+            + "botón MENÚ en pantalla, Atrás → «Opciones del juego» o clic del stick derecho del mando.");
 
         seccion("Juego");
-        List<String> idiomas = Datos.idiomas(this);
-        String[] ids = idiomas.contains("es") ? new String[] { "es", "us" } : new String[] { "us" };
-        String[] txt = idiomas.contains("es") ? new String[] { "Español", "Inglés" } : new String[] { "Inglés" };
-        elegir("Idioma", txt, indice(ids, Ajustes.idioma(this)), i -> sp.edit().putString("idioma", ids[i]).apply());
-        interruptores(Ajustes.JUEGO);
+        boolean es = Datos.tieneEspanol(this);
+        String[] ids = es ? new String[] { "es", "" } : new String[] { "" };
+        String[] txt = es ? new String[] { "Español", "Inglés" } : new String[] { "Inglés (tus datos no traen español)" };
+        String idioma = ini.get("General", "Language", "");
+        elegir("Idioma", txt, idioma.equalsIgnoreCase("es") || !es ? 0 : 1, i -> {
+            if (ids[i].isEmpty()) ini.quitar("General", "Language"); else ini.set("General", "Language", ids[i]);
+            guardar();
+        });
+        interruptorIni("Guardar el estado al salir o cambiar de app, y recuperarlo al volver", "General", "Autosave", true);
 
         seccion("Pantalla");
-        elegir("Formato", Ajustes.FORMATOS_TXT, Ajustes.formato(this), i -> sp.edit().putInt("formato", i).apply());
-        interruptores(Ajustes.PANTALLA);
+        elegir("Formato", Ajustes.FORMATOS_TXT, Ajustes.formato(ini), i -> { Ajustes.setFormato(ini, i); guardar(); });
+        boolean y240 = ini.get("General", "ExtendedAspectRatio", "").contains("extend_y");
+        interruptor("Mostrar 240 líneas en vez de 224", y240, on -> {
+            String v = ini.get("General", "ExtendedAspectRatio", "4:3").replace(", extend_y", "").replace("extend_y, ", "").replace("extend_y", "").trim();
+            ini.set("General", "ExtendedAspectRatio", on ? v + ", extend_y" : v);
+            guardar();
+        });
+        elegir("Motor gráfico", Ajustes.MOTOR_TXT, Ajustes.motor(ini), i -> { ini.set("Graphics", "OutputMethod", Ajustes.MOTOR[i]); guardar(); });
+        interruptorIni("Sincronizar con la pantalla (VSync)", "General", "VSync", true);
+        interruptorIni("Movimiento suave en pantallas de 90/120 Hz", "Graphics", "HighRefreshInterpolation", false);
 
         seccion("Música");
         String fmt = Datos.formatoMsu(this);
-        nota(fmt == null ? "No hay pack MSU-1: se usa la música original. Añádelo con «Música MSU» en el lanzador."
+        nota(fmt == null ? "No hay pack MSU-1: se usa la música original. Añádelo con «Música MSU» en el lanzador "
+                         + "o compílalo dentro del APK."
                          : Datos.pistasMsu(this) + " pistas MSU-1 en formato " + fmt.toUpperCase() + ".");
-        elegir("Música", Ajustes.MUSICA_TXT, Ajustes.musica(this), i -> sp.edit().putInt("musica", i).apply());
-        deslizador("Volumen MSU", 0, 100, Ajustes.volumenMsu(this), "%", v -> sp.edit().putInt("volumen_msu", v).apply());
-        interruptor(Ajustes.CONTROLES[2]);
+        elegir("Música", Ajustes.MUSICA_TXT, Ajustes.musica(ini), i -> { Ajustes.setMusica(this, ini, fmt == null ? 0 : i); guardar(); });
+        interruptorIni("MSU: retomar la pista al volver a una zona", "Sound", "ResumeMSU", false);
 
-        seccion("Controles");
-        interruptor(Ajustes.CONTROLES[0]);
-        interruptor(Ajustes.CONTROLES[1]);
+        seccion("Controles en pantalla");
+        interruptor("Botones en pantalla (se ocultan solos al usar un mando)", Ajustes.botones(this), on -> sp.edit().putBoolean("botones", on).apply());
+        interruptor("Vibrar al pulsar los botones en pantalla", Ajustes.vibrar(this), on -> sp.edit().putBoolean("vibrar", on).apply());
         deslizador("Opacidad de los botones", 10, 100, Ajustes.opacidad(this), "%", v -> sp.edit().putInt("opacidad", v).apply());
         deslizador("Tamaño de los botones", 60, 160, Ajustes.tamano(this), "%", v -> sp.edit().putInt("tamano", v).apply());
-
-        seccion("Mejoras de zelda3");
-        nota("Opcionales; el juego original las tiene todas desactivadas.");
-        interruptores(Ajustes.MEJORAS);
 
         Button rest = new Button(this);
         rest.setText("Restaurar valores recomendados");
         rest.setAllCaps(false);
         rest.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setMessage("¿Volver a las opciones recomendadas?")
+            .setMessage("¿Volver a las opciones recomendadas? También se pierden los cambios hechos en el menú del juego.")
             .setPositiveButton("Sí", (d, w) -> {
-                long datos = sp.getLong("datos_apk", -1);
-                sp.edit().clear().putLong("datos_apk", datos)
-                  .putInt("musica", Datos.formatoMsu(this) != null ? 1 : 0).apply();
+                try { Ajustes.restaurar(this); } catch (IOException e) { /* se recrea al jugar */ }
                 construir();
             })
             .setNegativeButton("No", null).show());
@@ -91,9 +113,12 @@ public class Opciones extends Activity {
         setContentView(sv);
     }
 
-    private static int indice(String[] a, String v) {
-        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
-        return 0;
+    private void guardar() {
+        try {
+            ini.guardar();
+        } catch (IOException e) {
+            Toast.makeText(this, "No se pudo guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -113,21 +138,25 @@ public class Opciones extends Activity {
         t.setText(s);
         t.setTextColor(0xFFBFD8C8);
         t.setTextSize(13);
-        t.setPadding(0, 0, 0, dp(6));
+        t.setPadding(0, dp(4), 0, dp(6));
         col.addView(t);
     }
 
-    private void interruptores(Ajustes.Opcion[] os) { for (Ajustes.Opcion o : os) interruptor(o); }
+    interface AlCambiar { void cambio(boolean on); }
 
-    private void interruptor(Ajustes.Opcion o) {
+    private void interruptor(String texto, boolean valor, AlCambiar cb) {
         Switch s = new Switch(this);
-        s.setText(o.texto);
+        s.setText(texto);
         s.setTextColor(Lanzador.CREMA);
         s.setTextSize(16);
         s.setPadding(0, dp(8), 0, dp(8));
-        s.setChecked(Ajustes.b(this, o));
-        s.setOnCheckedChangeListener((v, on) -> sp.edit().putBoolean(o.clave, on).apply());
+        s.setChecked(valor);
+        s.setOnCheckedChangeListener((v, on) -> cb.cambio(on));
         col.addView(s);
+    }
+
+    private void interruptorIni(String texto, String seccion, String clave, boolean porDefecto) {
+        interruptor(texto, ini.getBool(seccion, clave, porDefecto), on -> { ini.set(seccion, clave, on); guardar(); });
     }
 
     interface AlElegir { void elegido(int i); }
@@ -137,7 +166,7 @@ public class Opciones extends Activity {
         t.setTextColor(Lanzador.CREMA);
         t.setTextSize(16);
         t.setPadding(0, dp(10), 0, dp(10));
-        int[] sel = { Math.min(actual, opciones.length - 1) };
+        int[] sel = { Math.max(0, Math.min(actual, opciones.length - 1)) };
         t.setText(titulo + ":  " + opciones[sel[0]] + "  ▾");
         t.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(titulo)

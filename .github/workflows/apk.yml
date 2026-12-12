@@ -63,7 +63,7 @@ jobs:
             "ndk;27.3.13750724" "cmake;3.31.6" > /dev/null
           echo "sdk.dir=$ANDROID_SDK" > android/local.properties
 
-      - name: Dependencias (zelda3 y SDL2)
+      - name: Dependencias (Zelda3 HD y SDL2)
         run: sh tools/fetch_deps.sh
 
       - name: Descargar tus archivos de Dropbox

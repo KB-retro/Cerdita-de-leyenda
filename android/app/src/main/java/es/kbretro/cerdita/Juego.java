@@ -10,7 +10,7 @@ import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
 
-/** La partida: SDL + zelda3 (libmain.so), con botones en pantalla y menú rápido en el botón Atrás. */
+/** La partida: SDL + Zelda3 HD (libmain.so), con botones en pantalla y menú rápido en el botón Atrás. */
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
     static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, GUARDAR = 0x100, CARGAR = 0x200;
@@ -31,7 +31,7 @@ public class Juego extends SDLActivity {
         super.onCreate(b);
         if (mLayout != null) {
             mando = new Mando(this);
-            mando.setVisibility(Ajustes.opcion(this, "botones") ? Mando.VISIBLE : Mando.GONE);
+            mando.setVisibility(Ajustes.botones(this) ? Mando.VISIBLE : Mando.GONE);
             mLayout.addView(mando, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         Lanzador.pantallaCompleta(this);
@@ -74,7 +74,7 @@ public class Juego extends SDLActivity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         // Tocar la pantalla vuelve a mostrar los botones si estaban ocultos por usar un mando
-        if (mando != null && mando.getVisibility() != Mando.VISIBLE && Ajustes.opcion(this, "botones")
+        if (mando != null && mando.getVisibility() != Mando.VISIBLE && Ajustes.botones(this)
                 && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             mando.setVisibility(Mando.VISIBLE);
             return true;
@@ -90,6 +90,7 @@ public class Juego extends SDLActivity {
         boolean botones = mando != null && mando.getVisibility() == Mando.VISIBLE;
         String[] items = {
             "Continuar",
+            "Opciones del juego (mejoras HD, shaders, controles…)",
             "Guardar estado",
             "Cargar estado",
             botones ? "Ocultar botones en pantalla" : "Mostrar botones en pantalla",
@@ -100,12 +101,13 @@ public class Juego extends SDLActivity {
             .setTitle("Pausa")
             .setItems(items, (dlg, i) -> {
                 switch (i) {
-                    case 1: nativeCommand(GUARDAR + RANURA); aviso("Estado guardado"); break;
-                    case 2: nativeCommand(CARGAR + RANURA); break;
-                    case 3: if (mando != null) mando.setVisibility(botones ? Mando.GONE : Mando.VISIBLE); break;
-                    case 4: confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR)); return;
-                    case 5: confirmar("¿Volver al lanzador? Se pierde lo no guardado"
-                            + (Ajustes.opcion(this, "autoguardado") ? " (el autoguardado lo guarda)." : "."),
+                    case 1: seguir(); Mando.pulsar(android.view.KeyEvent.KEYCODE_ESCAPE); return;
+                    case 2: nativeCommand(GUARDAR + RANURA); aviso("Estado guardado"); break;
+                    case 3: nativeCommand(CARGAR + RANURA); break;
+                    case 4: if (mando != null) mando.setVisibility(botones ? Mando.GONE : Mando.VISIBLE); break;
+                    case 5: confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR)); return;
+                    case 6: confirmar("¿Volver al lanzador? Se pierde lo no guardado"
+                            + (autoguardado() ? " (el autoguardado lo guarda)." : "."),
                             () -> nativeCommand(SALIR)); return;
                 }
                 seguir();
@@ -128,6 +130,10 @@ public class Juego extends SDLActivity {
         menuAbierto = false;
         nativeCommand(SEGUIR);
         Lanzador.pantallaCompleta(this);
+    }
+
+    private boolean autoguardado() {
+        try { return Ajustes.abrir(this).getBool("General", "Autosave", false); } catch (Exception e) { return false; }
     }
 
     private void aviso(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

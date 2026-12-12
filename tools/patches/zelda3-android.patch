@@ -1,8 +1,8 @@
 diff --git a/src/main.c b/src/main.c
-index 2b42744..2ea465f 100644
+index 2b786da..5d8a7fe 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -276,6 +276,13 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +590,13 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -16,12 +16,12 @@ index 2b42744..2ea465f 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -435,9 +442,38 @@ int main(int argc, char** argv) {
-         HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
+@@ -766,9 +773,38 @@ int main(int argc, char** argv) {
+           HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
 +      case SDL_APP_TERMINATING:
-         running = false;
+         g_running = false;
          break;
 +      case SDL_APP_WILLENTERBACKGROUND:
 +        // Android may kill the app in the background: save state if autosave is on
@@ -39,19 +39,19 @@ index 2b42744..2ea465f 100644
 +    if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +    else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
 +    else if (port_cmd == kPortCmd_Reset) HandleCommand(kKeys_Reset, true);
-+    else if (port_cmd == kPortCmd_Quit) running = false;
++    else if (port_cmd == kPortCmd_Quit) g_running = false;
 +    else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
 +    else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
-+    if (!running)
++    if (!g_running)
 +      break;
 +
 +    if (g_port_paused || g_port_background) {
-+      if (device && !audiopaused) {
++      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
-+        SDL_PauseAudioDevice(device, 1);
++        SDL_PauseAudioDevice(g_audio_device, 1);
        }
 +      SDL_Delay(16);
 +      continue;
      }
  
-     if (g_paused != audiopaused) {
+     bool menu_open = HdMenu_IsOpen();

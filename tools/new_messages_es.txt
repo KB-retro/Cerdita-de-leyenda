@@ -1,0 +1,12 @@
+# Mensajes nuevos de Zelda3 HD (398-405) en español, escritos para este port. El parche de
+# traducción solo trae los mensajes del juego original; sin esto, la poción dorada (GoldPotion) y
+# los objetos como en Four Swords (FsaItems) no tendrían texto en español.
+# Solo letras del alfabeto español de la ROM (sin X mayúscula, w, guion ni apóstrofo).
+398: Je, je, je[...]  ¡Gracias![2]Es una medicina muy potente.[3]¡Solo preparo una al día![Waitkey][Scroll]Te devuelve corazones y[Scroll]magia, y durante un rato tu[Scroll]espada se carga antes.
+399: La roja es la medicina de la[2]vida. La verde, de la magia.[3]La azul devuelve las dos.[Waitkey][Scroll]La dorada, solo una al día,[Scroll]devuelve las dos y además tu[Scroll]espada se carga antes.[Waitkey][Scroll]Toma, prueba un poco de la[Scroll]medicina roja[...]  ¡Je, je!
+400: ¡Tienes el bumerán![2]¡Pruébalo!  (Para elegir un[3]objeto, pulsa Start.)[Waitkey][Scroll]¡Mantén el botón [Y] y se[Scroll]quedará en el aire hasta[Scroll]que lo sueltes!
+401: ¡Tienes el bumerán mágico![2]¡Llega más rápido y más[3]lejos que el anterior![Waitkey][Scroll]¡Mantén el botón [Y] y se[Scroll]quedará en el aire hasta[Scroll]que lo sueltes!
+402: ¡Has encontrado el arco![2]¡Puedes disparar flechas[3]mientras te queden![Waitkey][Scroll]¡Mantén el botón [Y] para[Scroll]cargar el tiro y la flecha[Scroll]volará como el viento!
+403: ¡Has encontrado la vara de[2]hielo! ¡Su magia congela el[3]aire! Vigila tu magia.[Waitkey][Scroll]¡Mantén el botón [Y] para[Scroll]lanzar un chorro de hielo,[Scroll]incluso caminando!
+404: ¡Has encontrado la vara de[2]fuego! ¡Domina las llamas![3]Vigila tu magia.[Waitkey][Scroll]¡Mantén el botón [Y] para[Scroll]lanzar un chorro de fuego,[Scroll]incluso caminando!
+405: ¡Tienes el martillo mágico![2]¡Puedes clavar las estacas[3]de madera en el suelo![Waitkey][Scroll]¡También sirve para golpear[Scroll]otras cosas![Waitkey][Scroll]¡Mantén el botón [Y] para[Scroll]cargar un golpe que hace[Scroll]temblar el suelo! ¡BAM!

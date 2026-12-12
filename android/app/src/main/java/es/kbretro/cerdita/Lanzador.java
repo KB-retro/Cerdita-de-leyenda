@@ -141,7 +141,7 @@ public class Lanzador extends Activity {
             return;
         }
         try {
-            Ajustes.escribirIni(this);
+            Ajustes.prepararIni(this);
         } catch (Exception e) {
             Toast.makeText(this, "No se pudo escribir zelda3.ini: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
@@ -185,7 +185,7 @@ public class Lanzador extends Activity {
         if (req == PEDIR_MSU) {
             enSegundoPlano("Copiando la música…", () -> {
                 int n = Datos.importarMsu(this, uri, t -> ui.post(() -> estado.setText(t)));
-                if (Ajustes.musica(this) == 0) Ajustes.prefs(this).edit().putInt("musica", 1).apply();
+                Datos.activarMsu(this);
                 ui.post(() -> Toast.makeText(this, n + " pistas MSU copiadas", Toast.LENGTH_LONG).show());
             });
         } else if (req == PEDIR_DATOS) {
@@ -217,11 +217,15 @@ public class Lanzador extends Activity {
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Ayuda")
             .setMessage("Controles en pantalla: cruceta a la izquierda; A, B, X, Y a la derecha; L y R arriba; "
-                + "Select y Start abajo. Con un mando conectado los botones en pantalla se ocultan.\n\n"
-                + "Botón Atrás: menú rápido (pausa, guardar y cargar estado, reiniciar, volver al lanzador).\n\n"
+                + "Select y Start abajo; MENÚ (opciones del juego) y ⟲ (mantener para rebobinar) arriba en el centro. "
+                + "Con un mando conectado los botones en pantalla se ocultan.\n\n"
+                + "Botón Atrás: menú rápido (pausa, opciones del juego, guardar y cargar estado, reiniciar, volver al lanzador). "
+                + "Con mando: clic del stick derecho = opciones del juego.\n\n"
+                + "Las mejoras HD (efectos, mundo continuo, HUD moderno, shaders, mejoras de GBA, rebobinar…) se activan "
+                + "en las opciones del juego.\n\n"
                 + "Las partidas del juego se guardan como en la consola (al guardar en el juego). "
                 + "Además puedes guardar estados en cualquier momento desde el menú rápido.\n\n"
-                + "Este port usa zelda3 (github.com/snesrev/zelda3) y SDL. No contiene nada del juego: "
+                + "Este port usa Zelda3 HD (github.com/arcadematicas/zelda3, sobre ghost19880/zelda3 y snesrev/zelda3) y SDL. No contiene nada del juego: "
                 + "los datos salen de tu propia ROM. The Legend of Zelda es © Nintendo; este proyecto no "
                 + "está afiliado a Nintendo.")
             .setPositiveButton("Vale", null)

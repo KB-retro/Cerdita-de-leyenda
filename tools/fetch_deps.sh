@@ -1,11 +1,12 @@
 #!/bin/sh
 # Descarga las fuentes de terceros en commits fijos y aplica los parches del port.
-#   zelda3 (snesrev, MIT): reimplementación en C del juego; no contiene datos del juego.
+#   zelda3 HD (MIT): reimplementación en C del juego (snesrev/zelda3) con las mejoras HD de
+#   ghost19880 y la rama linux-hd de arcadematicas (español, shaders, menú Esc). Sin datos del juego.
 #   SDL2 (zlib): ventana, audio, mandos y táctil en Android.
 set -eu
 cd "$(dirname "$0")/.."
-ZELDA3_URL=https://github.com/snesrev/zelda3.git
-ZELDA3_REV=45a149d8b4bb8098f53d1009f76e76e7d8b79bbf
+ZELDA3_URL=https://github.com/arcadematicas/zelda3.git
+ZELDA3_REV=ee703ae6157de6c41fc55cecd6980a10cc11ac8f   # rama linux-hd
 SDL_URL=https://github.com/libsdl-org/SDL.git
 SDL_REV=release-2.32.8
 

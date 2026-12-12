@@ -14,21 +14,22 @@ import org.libsdl.app.SDLActivity;
 
 /**
  * Botones en pantalla. Cada botón manda a SDL la tecla que el zelda3.ini asigna a ese botón de SNES
- * (Ajustes.escribirIni: Up, Down, Left, Right, Right Shift, Return, x, z, s, a, c, v).
+ * (Ajustes.prepararIni: Up, Down, Left, Right, Right Shift, Return, x, z, s, a, c, v), más MENÚ
+ * (Escape = menú de opciones de Zelda3 HD) y ⟲ (m = rebobinar mientras se mantiene).
  */
 final class Mando extends View {
-    private static final int ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, SELECT = 4, START = 5, A = 6, B = 7, X = 8, Y = 9, L = 10, R = 11;
+    private static final int ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, SELECT = 4, START = 5, A = 6, B = 7, X = 8, Y = 9, L = 10, R = 11, MENU = 12, REBOBINAR = 13, N = 14;
     private static final int[] TECLA = {
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
         KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_ENTER,
         KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_A,
-        KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_V,
+        KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_M,
     };
-    private static final String[] NOMBRE = { "", "", "", "", "SELECT", "START", "A", "B", "X", "Y", "L", "R" };
-    private static final int[] COLOR = { 0, 0, 0, 0, 0, 0, 0xFFD94A4A, 0xFFE8C25A, 0xFF4A7BD9, 0xFF4AB06A, 0, 0 };
+    private static final String[] NOMBRE = { "", "", "", "", "SELECT", "START", "A", "B", "X", "Y", "L", "R", "MENÚ", "⟲" };
+    private static final int[] COLOR = { 0, 0, 0, 0, 0, 0, 0xFFD94A4A, 0xFFE8C25A, 0xFF4A7BD9, 0xFF4AB06A, 0, 0, 0, 0 };
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF[] zona = new RectF[12];
+    private final RectF[] zona = new RectF[N];
     private float cruzX, cruzY, cruzR;
     private int pulsados;          // máscara de botones pulsados ahora
     private final boolean vibrar;
@@ -36,7 +37,7 @@ final class Mando extends View {
 
     Mando(Context c) {
         super(c);
-        vibrar = Ajustes.opcion(c, "vibrar");
+        vibrar = Ajustes.vibrar(c);
         alfa = Ajustes.opacidad(c) / 100f;
         escala = Ajustes.tamano(c) / 100f;
         p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -65,6 +66,9 @@ final class Mando extends View {
         float sw = 74 * d, sh = 28 * d, g = 12 * d;
         zona[SELECT] = new RectF(w / 2f - g / 2 - sw, h - m - sh, w / 2f - g / 2, h - m);
         zona[START] = new RectF(w / 2f + g / 2, h - m - sh, w / 2f + g / 2 + sw, h - m);
+        // MENÚ y rebobinar arriba en el centro
+        zona[MENU] = new RectF(w / 2f - g / 2 - sw, m, w / 2f - g / 2, m + sh);
+        zona[REBOBINAR] = new RectF(w / 2f + g / 2, m, w / 2f + g / 2 + sh * 1.6f, m + sh);
     }
 
     private static RectF circ(float x, float y, float r) { return new RectF(x - r, y - r, x + r, y + r); }
@@ -96,7 +100,7 @@ final class Mando extends View {
         }
         int r = 0;
         float holgura = 10 * getResources().getDisplayMetrics().density;
-        for (int b = SELECT; b <= R; b++) {
+        for (int b = SELECT; b < N; b++) {
             RectF z = zona[b];
             if (z == null) continue;
             if (x >= z.left - holgura && x <= z.right + holgura && y >= z.top - holgura && y <= z.bottom + holgura) r |= 1 << b;
@@ -108,7 +112,7 @@ final class Mando extends View {
     private void aplicar(int nuevo) {
         int cambio = nuevo ^ pulsados;
         if (cambio == 0) return;
-        for (int b = 0; b < 12; b++) {
+        for (int b = 0; b < N; b++) {
             if ((cambio & (1 << b)) == 0) continue;
             if ((nuevo & (1 << b)) != 0) SDLActivity.onNativeKeyDown(TECLA[b]);
             else SDLActivity.onNativeKeyUp(TECLA[b]);
@@ -119,6 +123,12 @@ final class Mando extends View {
     }
 
     void soltarTodo() { aplicar(0); }
+
+    /** Pulsa y suelta una tecla (para el menú rápido). */
+    static void pulsar(int tecla) {
+        SDLActivity.onNativeKeyDown(tecla);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> SDLActivity.onNativeKeyUp(tecla), 80);
+    }
 
     @Override protected void onDraw(Canvas c) {
         float d = getResources().getDisplayMetrics().density * escala;
@@ -146,7 +156,7 @@ final class Mando extends View {
         p.setAlpha(a);
         c.drawRect(cruzX - bw / 2, cruzY - bw / 2, cruzX + bw / 2, cruzY + bw / 2, p);
         // botones
-        for (int b = SELECT; b <= R; b++) {
+        for (int b = SELECT; b < N; b++) {
             RectF z = zona[b];
             if (z == null) continue;
             boolean on = (pulsados & (1 << b)) != 0;
@@ -157,7 +167,7 @@ final class Mando extends View {
             else c.drawRoundRect(z, z.height() / 2, z.height() / 2, p);
             p.setColor(0xFF101010);
             p.setAlpha(Math.min(255, a + 60));
-            p.setTextSize((b >= A && b <= Y ? 22 : b >= L ? 18 : 12) * d);
+            p.setTextSize((b >= A && b <= Y ? 22 : b == L || b == R ? 18 : b == REBOBINAR ? 18 : 12) * d);
             c.drawText(NOMBRE[b], z.centerX(), z.centerY() - (p.descent() + p.ascent()) / 2, p);
         }
     }

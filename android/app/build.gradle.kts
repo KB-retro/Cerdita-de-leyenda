@@ -9,8 +9,8 @@ android {
         applicationId = "es.kbretro.cerdita"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
@@ -22,7 +22,9 @@ android {
     }
     // Clases Java de SDL2 directamente desde third_party/SDL (tools/fetch_deps.sh)
     sourceSets["main"].java.srcDir("../../third_party/SDL/android-project/app/src/main/java")
-    // zelda3_assets.dat (generado desde TU ROM por tools/make_assets.sh) va en src/main/assets: no se versiona
+    // zelda3_assets.dat (generado desde TU ROM por tools/make_assets.sh) va en src/main/assets: no se versiona.
+    // zelda3.ini y shaders/ de Zelda3 HD (sin datos del juego) se copian de third_party en cada compilación.
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/zelda3hd"))
     androidResources { noCompress += listOf("dat", "opuz", "pcm") }
 
     // Firma: tu clave con CERDITA_KEYSTORE (+ _PASSWORD, CERDITA_KEY_ALIAS, CERDITA_KEY_PASSWORD);
@@ -48,3 +50,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+// zelda3.ini (plantilla) y shaders/ de third_party/zelda3 → assets/zelda3/
+val copiarZelda3Hd by tasks.registering(Sync::class) {
+    from("../../third_party/zelda3") {
+        include("zelda3.ini", "shaders/**")
+    }
+    into(layout.buildDirectory.dir("generated/zelda3hd/zelda3"))
+}
+tasks.named("preBuild") { dependsOn(copiarZelda3Hd) }
