@@ -406,7 +406,7 @@ public class Opciones extends Activity {
                 if (Datos.pistasMsu(this) > 0) {
                     o.add("Música MSU");
                     o.add(new Op("Activar MSU", NO_SI, () -> Ajustes.musica(ini) != 0 ? 1 : 0, v -> {
-                        Ajustes.setMusica(this, ini, v == 0 ? 0 : 1);
+                        Ajustes.setMusica(this, ini, v == 0 ? 0 : Math.max(1, Ajustes.musicaPorDefecto(this)));
                         ui.post(() -> construir(false));
                     }));
                     if (Ajustes.musica(ini) != 0) {
@@ -459,7 +459,7 @@ public class Opciones extends Activity {
             if (sec == 0) { // idioma: el de los datos
                 if (Datos.tieneEspanol(this)) ini.set("General", "Language", "es"); else ini.quitar("General", "Language");
             } else if (sec == 5) { // música: MSU si la app trae pistas
-                Ajustes.setMusica(this, ini, Datos.pistasMsu(this) > 0 ? 1 : 0);
+                Ajustes.setMusica(this, ini, Ajustes.musicaPorDefecto(this));
                 String r = def.get("Sound", "ResumeMSU", null);
                 if (r != null) ini.set("Sound", "ResumeMSU", r);
             } else if (sec == 6) {

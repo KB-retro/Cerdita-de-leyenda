@@ -114,6 +114,12 @@ final class Ajustes {
         prefs(c).edit().putInt("botones_modo", 0).apply();
     }
 
+    /** Música de serie: el pack MSU que trae el APK (Deluxe si lo es, como Zelda Deluxe Orchestral). */
+    static int musicaPorDefecto(Context c) {
+        if (Datos.formatoMsu(c) == null) return 0;
+        return Datos.msuDeluxe(c) ? 2 : 1;
+    }
+
     static int musica(Ini ini) {
         String v = ini.get("Sound", "EnableMSU", "false").toLowerCase();
         if (v.startsWith("deluxe")) return 2;
@@ -144,7 +150,12 @@ final class Ajustes {
             // Valores de partida para el móvil
             ini.set("General", "Autosave", true);          // Android puede cerrar la app en segundo plano
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
-            if (Datos.formatoMsu(c) != null) setMusica(c, ini, 1);
+            setMusica(c, ini, musicaPorDefecto(c));
+        }
+        // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
+        if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
+            setMusica(c, ini, musicaPorDefecto(c));
+            prefs(c).edit().putBoolean("msu_defecto", true).apply();
         }
         // Siempre al formato de esta pantalla (4:3 en la RG477M, 16:9 en la Odin 2 Portal…)
         setFormato(ini, Consola.formatoPantalla(c));

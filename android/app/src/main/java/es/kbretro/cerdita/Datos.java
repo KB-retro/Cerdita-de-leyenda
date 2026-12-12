@@ -85,6 +85,19 @@ final class Datos {
         return n;
     }
 
+    /** Pack MSU Deluxe (como Zelda Deluxe Orchestral): trae pistas extra, numeradas por encima de 61. */
+    static boolean msuDeluxe(Context c) {
+        File[] fs = msu(c).listFiles();
+        if (fs != null) for (File f : fs) {
+            String n = f.getName();
+            if (!n.startsWith("alttp_msu-")) continue;
+            int punto = n.indexOf('.');
+            try { if (Integer.parseInt(n.substring(10, punto < 0 ? n.length() : punto)) > 61) return true; }
+            catch (NumberFormatException ignored) { }
+        }
+        return false;
+    }
+
     /** ¿Hay que copiar lo que trae el APK? (primera vez, o el APK se ha actualizado) */
     static boolean hayQuePreparar(Context c) {
         return Ajustes.prefs(c).getLong("datos_apk", -1) != versionApk(c);
@@ -156,7 +169,7 @@ final class Datos {
         Ajustes.prepararIni(c);
         Ini ini = Ajustes.abrir(c);
         if (Ajustes.musica(ini) == 0) {
-            Ajustes.setMusica(c, ini, 1);
+            Ajustes.setMusica(c, ini, Ajustes.musicaPorDefecto(c));
             ini.guardar();
         }
     }
