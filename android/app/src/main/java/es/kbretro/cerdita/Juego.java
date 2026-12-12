@@ -19,6 +19,7 @@ public class Juego extends SDLActivity {
     static native void nativeCommand(int cmd);
 
     private Mando mando;
+    private Mapa.Control mapa;
     private android.widget.TextView flotante;
     private boolean menuAbierto;
 
@@ -44,6 +45,7 @@ public class Juego extends SDLActivity {
             lf.leftMargin = Ui.dp(this, 10);
             mLayout.addView(flotante, lf);
         }
+        mapa = new Mapa.Control(this);   // mapa en la segunda pantalla (AYN Thor…), si la hay
         Consola.maximaFrecuencia(this);   // 120 Hz en la Odin 2 Portal (con "Fluidez por encima de 60 Hz")
         Ui.pantallaCompleta(this);
     }
@@ -51,6 +53,12 @@ public class Juego extends SDLActivity {
     @Override protected void onResume() {
         super.onResume();
         Ui.pantallaCompleta(this);
+        if (mapa != null) mapa.empezar();
+    }
+
+    @Override protected void onPause() {
+        if (mapa != null) mapa.parar();
+        super.onPause();
     }
 
     private static boolean esMando(InputDevice d, int source) {

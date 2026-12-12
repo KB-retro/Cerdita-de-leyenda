@@ -28,3 +28,75 @@ int SDL_main(int argc, char **argv) {
 JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Juego_nativeCommand(JNIEnv *env, jclass cls, jint cmd) {
   Zelda3Port_PostCommand(cmd);
 }
+
+// ---------------------------------------------------------------- segunda pantalla (mapa)
+// Mapa para consolas de dos pantallas (AYN Thor…), hecho con los datos que salen de tu ROM.
+// Idea de samyost1/zelda3-android; código propio. Solo lee: la partida no se toca.
+#include "src/types.h"
+#include "src/variables.h"
+#include "src/assets.h"
+
+static bool MapaDatosListos(void) {
+  return kOverworldMapGfx && kOverworldMapGfx_SIZE >= 0x4000 &&
+         kLightOverworldTilemap && kLightOverworldTilemap_SIZE >= 4096 &&
+         kDarkOverworldTilemap && kDarkOverworldTilemap_SIZE >= 1024 &&
+         kOverworldMapPaletteData && kOverworldMapPaletteData_SIZE >= 512;
+}
+
+static uint32 Snes555(uint16 c) {
+  uint32 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+  return 0xff000000u | ((r << 3 | r >> 2) << 16) | ((g << 3 | g >> 2) << 8) | (b << 3 | b >> 2);
+}
+
+// El mapa del mundo del juego (modo 7, 64x64 piezas de 8x8) en 512x512: el mundo (4096x4096) ocupa el
+// centro, 256x256 (1 píxel = 16). En el Mundo Oscuro el centro es su propio mapa de 32x32 piezas.
+JNIEXPORT jboolean JNICALL Java_es_kbretro_cerdita_Mapa_nativeImagen(JNIEnv *env, jclass cls, jint oscuro, jintArray salida) {
+  if (!MapaDatosListos() || (*env)->GetArrayLength(env, salida) < 512 * 512)
+    return JNI_FALSE;
+  const uint8 *gfx = kOverworldMapGfx, *luz = kLightOverworldTilemap, *osc = kDarkOverworldTilemap;
+  const uint16 *pal = kOverworldMapPaletteData + (oscuro ? 128 : 0);
+  jint *px = (*env)->GetIntArrayElements(env, salida, NULL);
+  if (!px)
+    return JNI_FALSE;
+  for (int ty = 0; ty < 64; ty++) {
+    for (int tx = 0; tx < 64; tx++) {
+      int q = (ty >= 32 ? 2 : 0) + (tx >= 32 ? 1 : 0);
+      uint8 pieza = luz[q * 1024 + (ty & 31) * 32 + (tx & 31)];
+      if (oscuro && ty >= 16 && ty < 48 && tx >= 16 && tx < 48)
+        pieza = osc[(ty - 16) * 32 + (tx - 16)];
+      const uint8 *t = gfx + pieza * 64;
+      for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 8; x++)
+          px[(ty * 8 + y) * 512 + tx * 8 + x] = (jint)Snes555(pal[t[y * 8 + x] & 0x7f]);
+    }
+  }
+  (*env)->ReleaseIntArrayElements(env, salida, px, 0);
+  return JNI_TRUE;
+}
+
+// Estado para el mapa: {modo, x, y, mundo oscuro, zona, sala, mazmorra, piso, salida x, salida y}
+// modo: 0 sin partida (título, selección, final), 1 fuera, 2 dentro. Salida: dónde sale al exterior la
+// casa o cueva en la que está Link (tabla de salidas del juego), -1 si no se sabe.
+JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Mapa_nativeEstado(JNIEnv *env, jclass cls, jintArray salida) {
+  jint e[10] = { 0, 0, 0, 0, 0, 0, 0xff, 0, -1, -1 };
+  if ((*env)->GetArrayLength(env, salida) < 10)
+    return;
+  uint8 m = main_module_index;
+  bool jugando = MapaDatosListos() && m >= 6 && m != 0x13 && m != 0x14 && m != 0x19 && m != 0x1a;
+  if (jugando) {
+    e[0] = player_is_indoors ? 2 : 1;
+    e[1] = link_x_coord, e[2] = link_y_coord;
+    e[3] = (overworld_screen_index & 0x40) != 0;
+    e[4] = overworld_screen_index, e[5] = dungeon_room_index;
+    uint8 pal = (uint8)cur_palace_index_x2;
+    e[6] = pal == 0xff ? 0xff : pal >> 1;
+    e[7] = (int8)dung_cur_floor;
+    if (player_is_indoors && kExitDataRooms && kExitData_XCoord && kExitData_YCoord) {
+      int sala = dungeon_room_index, n = (int)(kExitDataRooms_SIZE / sizeof(uint16));
+      if (sala < 0x100 || sala == 0x104)
+        for (int k = 0; k < n; k++)
+          if (kExitDataRooms[k] == sala) { e[8] = kExitData_XCoord[k], e[9] = kExitData_YCoord[k]; break; }
+    }
+  }
+  (*env)->SetIntArrayRegion(env, salida, 0, 10, e);
+}

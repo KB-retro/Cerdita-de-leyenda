@@ -98,6 +98,9 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   y **Créditos**. Lo que en Android no tiene sentido (modo de ventana, rendimiento en el título) no sale. Leen y escriben el mismo
   `zelda3.ini`, así que lo que cambias en un sitio aparece en el otro. Con mando funcionan como el
   menú del juego: arriba/abajo elige, izquierda/derecha o A cambia, **L/R** cambia de sección, B vuelve.
+- **Doble pantalla** (AYN Thor y otras con segunda pantalla): el mapa del mundo (Luz u Oscuro) sale
+  en la pantalla de abajo con la posición de Link; dentro de casas y mazmorras marca la entrada.
+  El mando sigue en el juego. Idea de samyost1/zelda3-android (código propio).
 - **Consolas Android** (AYN Odin 2 Portal, Anbernic RG477M, Retroid…): detecta el mando integrado
   (oculta los botones en pantalla), el formato de la pantalla (4:3, 16:9…; se ajusta solo en cada
   partida) y los hercios (120 Hz), y
