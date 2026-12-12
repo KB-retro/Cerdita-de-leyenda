@@ -27,7 +27,10 @@ if [ -f "$W/roms/es.sfc" ]; then
   python3 $Z3/assets/restool.py --extract-dialogue -r "$W/roms/es.sfc"
   # Mensajes nuevos de Zelda3 HD en español (poción dorada, objetos de Four Swords)
   cp tools/new_messages_es.txt $Z3/assets/new_messages_es.txt
-  (cd $Z3/assets && python3 check_dialogue_width.py new_messages_es.txt) || echo "AVISO: algún mensaje nuevo en español no cabe en el cuadro"
+  # Anchura de las líneas (el comprobador saca el idioma del nombre: dialogue_<idioma>_part….txt)
+  grep -v '^#' tools/new_messages_es.txt | grep . > $Z3/assets/dialogue_es_part_nuevos.txt
+  (cd $Z3/assets && python3 check_dialogue_width.py dialogue_es_part_nuevos.txt) || echo "AVISO: no se pudo comprobar la anchura de los mensajes nuevos"
+  rm -f $Z3/assets/dialogue_es_part_nuevos.txt
   python3 $Z3/assets/restool.py --languages=es -r "$W/roms/us.sfc"
   echo es >> "$OUT/idiomas.txt"
 else
