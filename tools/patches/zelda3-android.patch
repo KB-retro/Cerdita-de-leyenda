@@ -1,13 +1,15 @@
 diff --git a/src/config.c b/src/config.c
-index 433b096..7550ea5 100644
+index 433b096..812b44b 100644
 --- a/src/config.c
 +++ b/src/config.c
-@@ -538,7 +538,11 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -538,7 +538,13 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
          else if (strcmp(s, "3:2") == 0)
            num = 3, den = 2;  // 336x224, 360x240 con extend_y
          else if (strcmp(s, "4:3") == 0)
 +#if defined(__ANDROID__)
 +          num = 4, den = 3;  // 4:3 de verdad sin estirar: 298x224, 320x240 con extend_y
++        else if (strcmp(s, "8:7") == 0)
++          num = 0;  // la imagen original (256x224), para pantallas cuadradas (1:1)
 +#else
            num = 0;
 +#endif

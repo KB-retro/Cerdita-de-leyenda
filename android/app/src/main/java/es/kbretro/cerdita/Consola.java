@@ -82,6 +82,7 @@ final class Consola {
     /** Formato de imagen (Ajustes.FORMATOS) que llena la pantalla sin estirar. */
     static int formatoPantalla(Context c) {
         float r = proporcion(c);
+        if (r < 1.22f) return 5;      // 1:1 (RG Rotate, RG Cube…): la imagen original 8:7, la más cuadrada
         if (r < 1.42f) return 0;      // 4:3 (RG477M, RG405M, Retroid Pocket Mini…)
         if (r < 1.56f) return 1;      // 3:2
         if (r < 1.70f) return 2;      // 16:10

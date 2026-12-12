@@ -44,8 +44,8 @@ final class Ajustes {
     static int tamano(Context c) { return prefs(c).getInt("tamano", 100); }
 
     // ---- opciones del juego que también se cambian desde el lanzador ----
-    static final String[] FORMATOS = { "4:3", "3:2", "16:10", "16:9", "18:9" };
-    static final String[] FORMATOS_TXT = { "4:3", "3:2", "16:10", "16:9", "18:9 (móviles)" };
+    static final String[] FORMATOS = { "4:3", "3:2", "16:10", "16:9", "18:9", "8:7" };
+    static final String[] FORMATOS_TXT = { "4:3", "3:2", "16:10", "16:9", "18:9 (móviles)", "8:7 (original, pantallas 1:1)" };
     static final String[] MUSICA_TXT = { "Original (SNES)", "MSU-1", "MSU-1 Deluxe" };
     static final String[] MOTOR = { "OpenGL ES", "SDL" };
     static final String[] MOTOR_TXT = { "OpenGL ES (efectos HD y shaders)", "SDL (más compatible, sin shaders)" };
