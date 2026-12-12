@@ -15,7 +15,7 @@ import java.util.Random;
 /**
  * Fondo del lanzador en pixel art, dibujado desde cero píxel a píxel (nada sale de imágenes): un claro del
  * bosque con rayos de luz que bajan entre las copas, ruinas con arcos, una espada clavada en un pedestal de
- * piedra, matorrales delante y el título con letras de píxel.
+ * piedra y matorrales delante.
  *
  * Se pinta a unos 180 píxeles de alto con una paleta corta y tramado ordenado, y se amplía a la pantalla
  * sin suavizar (píxeles enteros). Tres capas (fondo, medio, delante) se desplazan píxel a píxel a distinta
@@ -24,7 +24,7 @@ import java.util.Random;
  *
  * Si el APK trae tus fondos (assets/arte/fondo_panoramico.* y fondo_cuadrado.*, de tools/preparar_arte.py;
  * no se versionan), se usa el que mejor encaja con la pantalla, con una respiración lenta (zoom y paneo) y
- * por encima, en píxeles, destellos junto a la espada, luciérnagas, hojas y el título.
+ * por encima, en píxeles, destellos junto a la espada, luciérnagas y hojas que caen (el fondo se deja tal cual, sin texto).
  */
 final class Fondo extends View {
     private static final int ALTO = 180, MARGEN = 12;
@@ -44,8 +44,7 @@ final class Fondo extends View {
     private static final int ORO = 0xE8B43A, ORO_CLARO = 0xFFE27A, VERDE_PUNO = 0x3E8A5A;
 
     private int w, h, escala, lw;              // tamaño en píxeles de arte, escala y ancho de capa
-    private int[] lejos, medio, cerca, cuadro, titulo, espadaCapa;
-    private int tituloW, tituloH, tituloX, tituloY;
+    private int[] lejos, medio, cerca, cuadro, espadaCapa;
     private Bitmap bmp;
     private final Paint pinta = new Paint();
     private final Rect dst = new Rect();
@@ -134,7 +133,6 @@ final class Fondo extends View {
         bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         dst.set(0, 0, w * escala, h * escala);
         pantW = nw; pantH = nh;
-        prepararTitulo();
         imagen = cargarImagen(nw / (float) nh);
         Random p = new Random(5);
         for (int i = 0; i < lucX.length; i++) { lucX[i] = p.nextFloat(); lucY[i] = 0.25f + p.nextFloat() * 0.7f; lucF[i] = p.nextFloat() * 6.28f; }
@@ -148,10 +146,10 @@ final class Fondo extends View {
             return;
         }
         Random r = new Random(1991);
-        // espada en el centro, debajo del título
+        // espada en el centro
         int cx = MARGEN + w / 2;
         espX = cx;
-        int g = Math.max(Math.round(h * 0.25f), tituloY + tituloH + 27);
+        int g = Math.round(h * 0.25f);
         pedY = Math.min(Math.round(h * 0.86f), Math.max(Math.round(h * 0.70f), g + 75));
         int suelo = Math.round(h * 0.55f);
         capaLejos(r, cx, suelo);
@@ -356,7 +354,7 @@ final class Fondo extends View {
     private void espada(int cx) {
         int[] s = new int[lw * h];
         espAbajo = pedY - 19;
-        int g = Math.max(Math.round(h * 0.25f), tituloY + tituloH + 27);
+        int g = Math.round(h * 0.25f);
         espArriba = g;
         // hoja de 7 píxeles con bisel y acanaladura; más ancha junto a la guarda
         int[] cols = { 0, 1, 0, 2, 1, 2, 3 };
@@ -423,81 +421,6 @@ final class Fondo extends View {
                 pon(b, xx, h - 1 - k, k == alto - 1 ? HIERBA[4] : HIERBA[k < 2 ? 0 : 1]);
             }
         }
-    }
-
-    // ------------------------------------------------------------------ título con letras de píxel
-
-    private static final String LETRAS = "ADEFGHIKLNOPSTZ";
-    private static final String[][] GLIFOS = {
-        { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
-        { "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####." },
-        { "#####", "#....", "#....", "####.", "#....", "#....", "#####" },
-        { "#####", "#....", "#....", "####.", "#....", "#....", "#...." },
-        { ".####", "#....", "#....", "#.###", "#...#", "#...#", ".###." },
-        { "#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
-        { "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####" },
-        { "#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#" },
-        { "#....", "#....", "#....", "#....", "#....", "#....", "#####" },
-        { "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#" },
-        { ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." },
-        { "####.", "#...#", "#...#", "####.", "#....", "#....", "#...." },
-        { ".####", "#....", "#....", ".###.", "....#", "....#", "####." },
-        { "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.." },
-        { "#####", "....#", "...#.", "..#..", ".#...", "#....", "#####" },
-    };
-
-    private static int anchoTexto(String s, int e) { return s.length() * 6 * e - e; }
-
-    private void texto(int[] b, int bw, String s, int x0, int y0, int e, int arriba, int abajo) {
-        for (int n = 0; n < s.length(); n++) {
-            int g = LETRAS.indexOf(s.charAt(n));
-            if (g < 0) continue;
-            for (int fy = 0; fy < 7; fy++)
-                for (int fx = 0; fx < 5; fx++) {
-                    if (GLIFOS[g][fy].charAt(fx) != '#') continue;
-                    for (int yy = 0; yy < e; yy++)
-                        for (int xx = 0; xx < e; xx++) {
-                            int x = x0 + n * 6 * e + fx * e + xx, y = y0 + fy * e + yy;
-                            float t = (fy * e + yy) / (7f * e - 1);
-                            int c = (t < 0.5f && umbral(x, y, 1f - t * 2f)) || t < 0.2f ? arriba : abajo;
-                            if (t > 0.55f && umbral(x, y, (t - 0.55f) * 2f)) c = mezcla(abajo, 0x8A2A10, 0.55f) & 0xFFFFFF;
-                            b[y * bw + x] = 0xFF000000 | c;
-                        }
-                }
-        }
-    }
-
-    private void prepararTitulo() {
-        int grande = w >= 300 ? 4 : 3;
-        String l1 = "THE LEGEND OF", l2 = "ZELDA", l3 = "A LINK TO THE PAST";
-        int a1 = anchoTexto(l1, 1), a2 = anchoTexto(l2, grande), a3 = anchoTexto(l3, 1);
-        int ancho = Math.max(a1, Math.max(a2, a3));
-        tituloW = ancho + 4;
-        tituloH = 7 + 3 + 7 * grande + 3 + 7 + 4;
-        int[] t = new int[tituloW * tituloH];
-        texto(t, tituloW, l1, 2 + (ancho - a1) / 2, 2, 1, 0xFFF4D8, 0xE8C27A);
-        texto(t, tituloW, l2, 2 + (ancho - a2) / 2, 2 + 10, grande, ORO_CLARO, ORO);
-        texto(t, tituloW, l3, 2 + (ancho - a3) / 2, 2 + 10 + 7 * grande + 3, 1, 0xFFF4D8, 0xE8C27A);
-        // contorno oscuro y sombra abajo a la derecha
-        titulo = new int[tituloW * tituloH];
-        for (int y = 0; y < tituloH; y++)
-            for (int x = 0; x < tituloW; x++) {
-                int i = y * tituloW + x;
-                if (t[i] != 0) { titulo[i] = t[i]; continue; }
-                boolean borde = false, sombra = false;
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dx = -1; dx <= 1; dx++) {
-                        int xx = x + dx, yy = y + dy;
-                        if (xx < 0 || yy < 0 || xx >= tituloW || yy >= tituloH || t[yy * tituloW + xx] == 0) continue;
-                        borde = true;
-                    }
-                int sx = x - 2, sy = y - 2;
-                if (sx >= 0 && sy >= 0 && t[sy * tituloW + sx] != 0) sombra = true;
-                if (borde) titulo[i] = 0xFF2A1406;
-                else if (sombra) titulo[i] = 0xC0000000;
-            }
-        tituloX = (w - tituloW) / 2;   // arriba en el centro
-        tituloY = 4;
     }
 
     // ------------------------------------------------------------------ rayos
@@ -686,7 +609,7 @@ final class Fondo extends View {
         capa(cerca, lw, dc, cuadro, w, h, false);
     }
 
-    /** Lo que va encima de los dos fondos: luciérnagas, hojas y el título. */
+    /** Lo que va encima de los dos fondos: luciérnagas y hojas. */
     private void encima(float t) {
         // luciérnagas
         for (int k = 0; k < lucX.length; k++) {
@@ -711,15 +634,5 @@ final class Fondo extends View {
             int[] forma = formas[f], col = colores[k % colores.length];
             for (int q = 0; q < forma.length; q += 2) pixel(px + forma[q], py + forma[q + 1], q < 4 ? col[0] : col[1]);
         }
-        // título
-        for (int y = 0; y < tituloH; y++)
-            for (int x = 0; x < tituloW; x++) {
-                int v = titulo[y * tituloW + x];
-                if (v == 0) continue;
-                int xx = tituloX + x, yy = tituloY + y;
-                if (xx >= w || yy >= h) continue;
-                int fondo = cuadro[yy * w + xx];
-                cuadro[yy * w + xx] = (v >>> 24) == 0xFF ? v : fondo == 0 ? 0x8C000000 : mezcla(fondo, 0, 0.55f);
-            }
     }
 }
