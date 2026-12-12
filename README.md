@@ -100,7 +100,11 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   menú del juego: arriba/abajo elige, izquierda/derecha o A cambia, **L/R** cambia de sección, B vuelve.
 - **Doble pantalla** (AYN Thor y otras con segunda pantalla): el mapa del mundo (Luz u Oscuro) sale
   en la pantalla de abajo con la posición de Link; dentro de casas y mazmorras marca la entrada.
-  El mando sigue en el juego. Idea de samyost1/zelda3-android (código propio).
+  En una mazmorra sale su plano por pisos (salas vistas; con el mapa, las que faltan; con la brújula,
+  cofres y jefe; toca un piso para verlo) y en el mundo, los colgantes y cristales que faltan.
+  El mando sigue en el juego. Idea de samyost1/zelda3-android (código propio); mazmorras y objetivos
+  adaptados de [Dj0-ops/Zelda3-3dsport](https://github.com/Dj0-ops/Zelda3-3dsport) (MIT, © snesrev
+  y colaboradores; el aviso MIT es el mismo de zelda3).
 - **Consolas Android** (AYN Odin 2 Portal, Anbernic RG477M, Retroid…): detecta el mando integrado
   (oculta los botones en pantalla), el formato de la pantalla (4:3, 16:9…; se ajusta solo en cada
   partida) y los hercios (120 Hz), y

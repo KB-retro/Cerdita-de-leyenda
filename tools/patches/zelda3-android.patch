@@ -261,6 +261,122 @@ index 2b786da..5d8a7fe 100644
      }
  
      bool menu_open = HdMenu_IsOpen();
+diff --git a/src/messaging.c b/src/messaging.c
+index c1bb129..dbeab50 100644
+--- a/src/messaging.c
++++ b/src/messaging.c
+@@ -3945,3 +3945,111 @@ void DisplaySelectMenu() {
+   saved_module_for_menu = main_module_index;
+   main_module_index = 14;
+ }
++
++#if defined(__ANDROID__)
++// ---- Cerdita de Leyenda: datos para el mapa de la segunda pantalla (consolas duales) ----
++// Adaptado de WorldMap_GetObjectives y DungMap3ds_Fill de Dj0-ops/Zelda3-3dsport (MIT,
++// https://github.com/Dj0-ops/Zelda3-3dsport). Solo lee la RAM del juego.
++
++// Objetivos que el mapa del juego marcaría ahora (colgantes/cristales que faltan, Espada Maestra, torre),
++// en coordenadas del mundo. kind: 1-3 colgante (valor, poder, sabiduría), 4 espada, 5 cristal, 6 torre, 0 otro.
++int CerditaMapa_Objetivos(uint16 *xy, uint8 *kind, int max) {
++  static const uint16 *const xs[7] = { kOwMapCrystal0_x, kOwMapCrystal1_x, kOwMapCrystal2_x, kOwMapCrystal3_x, kOwMapCrystal4_x, kOwMapCrystal5_x, kOwMapCrystal6_x };
++  static const uint16 *const ys[7] = { kOwMapCrystal0_y, kOwMapCrystal1_y, kOwMapCrystal2_y, kOwMapCrystal3_y, kOwMapCrystal4_y, kOwMapCrystal5_y, kOwMapCrystal6_y };
++  static const uint16 *const ts[7] = { kOwMapCrystal0_tab, kOwMapCrystal1_tab, kOwMapCrystal2_tab, kOwMapCrystal3_tab, kOwMapCrystal4_tab, kOwMapCrystal5_tab, kOwMapCrystal6_tab };
++  if (save_ow_event_info[0x5b] & 0x20 || (((savegame_map_icons_indicator >= 6) ^ is_in_dark_world) & 1))
++    return 0;
++  int k = savegame_map_icons_indicator, n = 0;
++  if (k > 8)
++    return 0;
++  for (int i = 0; i < 7 && n < max; i++) {
++    if (i < 3 && OverworldMap_CheckForPendant(i)) continue;
++    if (OverworldMap_CheckForCrystal(i)) continue;
++    if (sign16(xs[i][k])) continue;
++    xy[n * 2] = xs[i][k], xy[n * 2 + 1] = ys[i][k];
++    int ch = ts[i][k] >> 8;
++    uint8 kd = 0;
++    if (ch == 0x60) kd = i == 1 ? 2 : i == 2 ? 3 : 1;
++    else if (ch == 0x62) kd = 4;
++    else if (ch == 0x64) kd = 5;
++    else if (ch == 0x66) kd = 6;
++    kind[n++] = kd;
++  }
++  return n;
++}
++
++// Mapa de la mazmorra actual con las reglas del mapa del juego.
++// cab[12]: mazmorra, pisos, sótanos, tiene mapa, tiene brújula, piso de Link, celda de Link, x e y de Link en
++// la sala (0-511), piso del jefe, celda del jefe, 0. Celda = fila * 5 + columna (rejilla de 5x5 por piso).
++// salas: 5 bloques de 8 pisos x 25 celdas: sala (0xf = nada), cuartos que existen, cuartos vistos (bits 0-3),
++// cofres cerrados, cofre grande cerrado. Devuelve 0 si Link no está en una mazmorra con mapa.
++static const uint16 kCerditaCofres[6] = { 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000 };
++static const uint8 kCerditaCuartos[4] = { 8, 4, 2, 1 };
++int CerditaMapa_Mazmorra(int *cab, uint8 *salas) {
++  memset(cab, 0, 12 * sizeof(int));
++  memset(salas, 0, 5 * 200);
++  int mod = main_module_index;
++  if (mod == 14) mod = saved_module_for_menu;
++  if (mod != 7 || cur_palace_index_x2 == 0xff || (cur_palace_index_x2 >> 1) >= 14)
++    return 0;
++  int d = cur_palace_index_x2 >> 1;
++  uint16 t5 = kDungMap_Tab5[d];
++  int low = t5 & 0xf, high = (uint8)t5 >> 4, n = low + high;
++  if (n < 1 || n > 8)
++    return 0;
++  const uint8 *lay = GetDungmapFloorLayout();
++  const uint8 *info = kDungMap_Tiles(d).ptr;
++  uint16 bit = kUpperBitmasks[d];
++  uint8 *room = salas, *quad = salas + 200, *vis = salas + 400, *cof = salas + 600, *gran = salas + 800;
++  cab[0] = d, cab[1] = n, cab[2] = low;
++  cab[3] = (link_dungeon_map & bit) != 0;
++  cab[4] = (link_compass & bit) != 0;
++  cab[9] = -1;
++  for (int f = 0; f < n; f++) {
++    for (int i = 0; i < 25; i++) {
++      int c = f * 25 + i;
++      uint8 v = lay[c];
++      room[c] = v;
++      if (v == 0xf) continue;
++      int count = 0;
++      for (int k = 0; k < n * 25 && lay[k] != v; k++)
++        count += (lay[k] != 0xf);
++      int yv = info[count];
++      uint8 visto = save_dung_info[v] & 0xf;
++      for (int q = 0; q < 4; q++) {
++        if (kDungMap_Tab23[yv * 4 + q] != 0xb00) quad[c] |= 1 << q;
++        if (visto & kCerditaCuartos[q]) vis[c] |= 1 << q;
++      }
++      int cc = 0;
++      for (int e = 0; e + 2 < (int)kDungeonRoomChests_SIZE; e += 3) {
++        uint16 cr = kDungeonRoomChests[e] | kDungeonRoomChests[e + 1] << 8;
++        if ((cr & 0x7fff) != v) continue;
++        if (cc < 6 && !(save_dung_info[v] & kCerditaCofres[cc])) {
++          cof[c]++;
++          if (cr & 0x8000) gran[c] = 1;
++        }
++        cc++;
++      }
++    }
++  }
++  uint16 r = dungeon_room_index;
++  for (int i = 0; i != 3; i++)
++    if (r == kDungMap_Tab21[i]) r = kDungMap_Tab22[i];
++  int lf = (int8)dung_cur_floor + low;
++  cab[5] = -1;
++  for (int pass = 0; pass < 2 && cab[5] < 0; pass++)
++    for (int f = 0; f < n && cab[5] < 0; f++) {
++      if (pass == 0 && f != lf) continue;
++      for (int i = 0; i < 25; i++)
++        if (room[f * 25 + i] == (uint8)r && room[f * 25 + i] != 0xf) { cab[5] = f, cab[6] = i; break; }
++    }
++  cab[7] = link_x_coord & 0x1ff, cab[8] = link_y_coord & 0x1ff;
++  if (kDungMap_Tab28[d] >= 0 && cab[4] && !(save_dung_info[(uint8)kDungMap_Tab25[d]] & 0x800)) {
++    int bf = (uint8)(low + kDungMap_Tab28[d]);
++    if (bf < n)
++      for (int i = 0; i < 25; i++)
++        if (room[bf * 25 + i] == (uint8)kDungMap_Tab25[d]) { cab[9] = bf, cab[10] = i; break; }
++  }
++  return 1;
++}
++#endif
 diff --git a/src/opengl.c b/src/opengl.c
 index 2d30fc8..57f1d96 100644
 --- a/src/opengl.c

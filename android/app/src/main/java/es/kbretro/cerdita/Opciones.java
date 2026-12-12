@@ -444,6 +444,8 @@ public class Opciones extends Activity {
                 o.add(normal("snesrev y colaboradores."));
                 o.add("Zelda3 HD mod");
                 o.add(normal("ghost19880 y arcadematicas."));
+                o.add("Mapa de doble pantalla");
+                o.add(normal("Mazmorras y objetivos: Dj0-ops (Zelda3-3dsport, MIT). Idea: samyost1."));
                 o.add("Cerdita de Leyenda");
                 o.add(normal("@Cerebrosolido (KB-retro)"));
                 break;

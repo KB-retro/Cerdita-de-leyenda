@@ -31,7 +31,7 @@ JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Juego_nativeCommand(JNIEnv *env, 
 
 // ---------------------------------------------------------------- segunda pantalla (mapa)
 // Mapa para consolas de dos pantallas (AYN Thor…), hecho con los datos que salen de tu ROM.
-// Idea de samyost1/zelda3-android; código propio. Solo lee: la partida no se toca.
+// Idea de samyost1/zelda3-android (código propio); mazmorras y objetivos, de Dj0-ops/Zelda3-3dsport (MIT). Solo lee: la partida no se toca.
 #include "src/types.h"
 #include "src/variables.h"
 #include "src/assets.h"
@@ -41,6 +41,11 @@ static bool MapaDatosListos(void) {
          kLightOverworldTilemap && kLightOverworldTilemap_SIZE >= 4096 &&
          kDarkOverworldTilemap && kDarkOverworldTilemap_SIZE >= 1024 &&
          kOverworldMapPaletteData && kOverworldMapPaletteData_SIZE >= 512;
+}
+
+static bool MapaJugando(void) {
+  uint8 m = main_module_index;
+  return MapaDatosListos() && m >= 6 && m != 0x13 && m != 0x14 && m != 0x19 && m != 0x1a;
 }
 
 static uint32 Snes555(uint16 c) {
@@ -81,9 +86,7 @@ JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Mapa_nativeEstado(JNIEnv *env, jc
   jint e[10] = { 0, 0, 0, 0, 0, 0, 0xff, 0, -1, -1 };
   if ((*env)->GetArrayLength(env, salida) < 10)
     return;
-  uint8 m = main_module_index;
-  bool jugando = MapaDatosListos() && m >= 6 && m != 0x13 && m != 0x14 && m != 0x19 && m != 0x1a;
-  if (jugando) {
+  if (MapaJugando()) {
     e[0] = player_is_indoors ? 2 : 1;
     e[1] = link_x_coord, e[2] = link_y_coord;
     e[3] = (overworld_screen_index & 0x40) != 0;
@@ -99,4 +102,39 @@ JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Mapa_nativeEstado(JNIEnv *env, jc
     }
   }
   (*env)->SetIntArrayRegion(env, salida, 0, 10, e);
+}
+
+// Colgantes/cristales que el mapa del juego marcaría ahora y mapa de la mazmorra actual (messaging.c del
+// parche; adaptado de Dj0-ops/Zelda3-3dsport, MIT).
+int CerditaMapa_Objetivos(uint16 *xy, uint8 *kind, int max);
+int CerditaMapa_Mazmorra(int *cab, uint8 *salas);
+
+// salida: x, y, tipo por objetivo (hasta 7). Devuelve cuántos hay.
+JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativeObjetivos(JNIEnv *env, jclass cls, jintArray salida) {
+  if ((*env)->GetArrayLength(env, salida) < 21 || !MapaJugando() || player_is_indoors)
+    return 0;
+  uint16 xy[14];
+  uint8 tipo[7];
+  int n = CerditaMapa_Objetivos(xy, tipo, 7);
+  jint o[21];
+  for (int i = 0; i < n; i++)
+    o[i * 3] = xy[i * 2], o[i * 3 + 1] = xy[i * 2 + 1], o[i * 3 + 2] = tipo[i];
+  if (n > 0)
+    (*env)->SetIntArrayRegion(env, salida, 0, n * 3, o);
+  return n;
+}
+
+// cab[12] y salas[1000]: ver CerditaMapa_Mazmorra. Falso si Link no está en una mazmorra.
+JNIEXPORT jboolean JNICALL Java_es_kbretro_cerdita_Mapa_nativeMazmorra(JNIEnv *env, jclass cls, jintArray cab, jbyteArray salas) {
+  if ((*env)->GetArrayLength(env, cab) < 12 || (*env)->GetArrayLength(env, salas) < 1000 || !MapaJugando())
+    return JNI_FALSE;
+  int c[12];
+  uint8 s[1000];
+  if (!CerditaMapa_Mazmorra(c, s))
+    return JNI_FALSE;
+  jint cj[12];
+  for (int i = 0; i < 12; i++) cj[i] = c[i];
+  (*env)->SetIntArrayRegion(env, cab, 0, 12, cj);
+  (*env)->SetByteArrayRegion(env, salas, 0, 1000, (const jbyte *)s);
+  return JNI_TRUE;
 }

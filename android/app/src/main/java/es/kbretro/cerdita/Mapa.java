@@ -25,13 +25,25 @@ import android.view.WindowManager;
  * Mapa en la segunda pantalla de las consolas de dos pantallas (AYN Thor…): si hay otra pantalla además
  * de la del juego, se abre en ella el mapa del mundo con Link en vivo, hecho con los datos de tu ROM
  * (port_main.c). Dentro de casas, cuevas y mazmorras se ve dónde está la entrada. La ventana no coge el
- * foco: el mando sigue yendo al juego. Idea de samyost1/zelda3-android (código propio).
+ * foco: el mando sigue yendo al juego. En el mundo marca los colgantes y cristales que faltan; en una
+ * mazmorra enseña su plano por pisos (salas vistas, con el mapa las que faltan, con la brújula cofres y
+ * jefe); tocando la lista de pisos se cambia de piso. Idea de samyost1/zelda3-android (código propio);
+ * los datos de mazmorras y objetivos, adaptados de Dj0-ops/Zelda3-3dsport (MIT).
  */
 final class Mapa {
     private Mapa() {}
 
     static native boolean nativeImagen(int oscuro, int[] pixeles);
     static native void nativeEstado(int[] estado);
+    static native int nativeObjetivos(int[] salida);
+    static native boolean nativeMazmorra(int[] cab, byte[] salas);
+
+    /** Nombres de las mazmorras (cur_palace_index_x2 / 2). */
+    private static final String[] MAZMORRA = {
+        "Alcantarillas del castillo", "Castillo de Hyrule", "Palacio del Este", "Palacio del Desierto",
+        "Torre de Agahnim", "Palacio del Pantano", "Palacio de la Oscuridad", "Ciénaga del Misterio",
+        "Bosque de las Calaveras", "Palacio de Hielo", "Torre de Hera", "Pueblo de los Ladrones",
+        "Roca Tortuga", "Torre de Ganon" };
 
     private static final String TAG = "cerdita-mapa";
 
@@ -131,6 +143,11 @@ final class Mapa {
         private final Drawable marco;
         private int ultX = -1, ultY = -1, ultOscuro;
         private final Rect src = new Rect(), dst = new Rect();
+        private final int[] objetivos = new int[21];
+        private final int[] cab = new int[12];
+        private final byte[] salas = new byte[1000];
+        private int pisoVisto = -1, ultMazmorra = -1;   // piso elegido tocando (-1: el de Link)
+        private final RectF[] botonPiso = new RectF[8];
 
         Vista(Context c) {
             super(c);
@@ -160,6 +177,16 @@ final class Mapa {
             float d = getResources().getDisplayMetrics().density;
             c.drawColor(0xFF04060F);
             int modo = estado[0];
+            boolean enMazmorra = false;
+            if (modo == 2) {
+                try { enMazmorra = nativeMazmorra(cab, salas); } catch (UnsatisfiedLinkError e) { enMazmorra = false; }
+            }
+            if (enMazmorra) {
+                dibujarMazmorra(c, w, h, d);
+                postInvalidateDelayed(100);
+                return;
+            }
+            ultMazmorra = -1;
             if (modo == 1 && estado[4] < 0x80) {
                 ultX = estado[1]; ultY = estado[2]; ultOscuro = estado[3];
             } else if (modo == 2 && estado[8] >= 0) {
@@ -199,12 +226,20 @@ final class Mapa {
                     p.setColor(0x99000000);
                     c.drawRect(dst, p);
                 }
+                float escala = lado / (float) bm.getWidth();
+                float t = (SystemClock.uptimeMillis() % 1200) / 1200f;
+                float lat = (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2));
+                // colgantes y cristales que faltan (como en el mapa del juego)
+                int n = 0;
+                if (modo == 1) {
+                    try { n = nativeObjetivos(objetivos); } catch (UnsatisfiedLinkError e) { n = 0; }
+                }
+                for (int i = 0; i < n; i++)
+                    objetivo(c, x0 + (8 + objetivos[i * 3] / 16f) * escala, y0 + (8 + objetivos[i * 3 + 1] / 16f) * escala,
+                        objetivos[i * 3 + 2], lat, d);
                 // Link (o la entrada por la que entró)
                 if (modo != 0 && ultX >= 0) {
-                    float escala = lado / (float) bm.getWidth();
                     float lx = x0 + (8 + ultX / 16f) * escala, ly = y0 + (8 + ultY / 16f) * escala;
-                    float t = (SystemClock.uptimeMillis() % 1200) / 1200f;
-                    float lat = (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2));
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(3 * d);
                     p.setColor(Ui.ORO_CLARO);
@@ -223,6 +258,153 @@ final class Mapa {
                 c.drawText("Cargando el mapa…", w / 2f, y0 + lado / 2f, p);
             }
             postInvalidateDelayed(66);   // ~15 veces por segundo
+        }
+
+        /** Marca de un objetivo: colgante (verde, azul, rojo), espada, cristal o torre. */
+        private void objetivo(Canvas c, float x, float y, int tipo, float lat, float d) {
+            int color;
+            switch (tipo) {
+                case 1: color = 0xFF3FBF4F; break;      // colgante del valor
+                case 2: color = 0xFF3F7FFF; break;      // del poder
+                case 3: color = 0xFFE04040; break;      // de la sabiduría
+                case 4: color = 0xFFE8E8F0; break;      // Espada Maestra
+                case 5: color = 0xFF7FD8FF; break;      // cristal
+                case 6: color = 0xFFB0A090; break;      // torre
+                default: color = Ui.ORO_CLARO;
+            }
+            float r = (5 + 1.5f * lat) * d;
+            android.graphics.Path f = new android.graphics.Path();
+            if (tipo == 5 || tipo == 4) {           // rombo
+                f.moveTo(x, y - r * 1.3f); f.lineTo(x + r, y); f.lineTo(x, y + r * 1.3f); f.lineTo(x - r, y); f.close();
+            } else if (tipo == 6) {                 // cuadrado
+                f.addRect(x - r * 0.8f, y - r, x + r * 0.8f, y + r, android.graphics.Path.Direction.CW);
+            } else {
+                f.addCircle(x, y, r, android.graphics.Path.Direction.CW);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(color);
+            c.drawPath(f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.5f * d);
+            p.setColor(Color.BLACK);
+            c.drawPath(f, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        /** Plano de la mazmorra: rejilla de 5x5 salas por piso, lista de pisos a la izquierda. */
+        private void dibujarMazmorra(Canvas c, int w, int h, float d) {
+            int maz = cab[0], pisos = cab[1], sotanos = cab[2];
+            boolean mapa = cab[3] != 0, brujula = cab[4] != 0;
+            int pisoLink = cab[5], celdaLink = cab[6];
+            if (maz != ultMazmorra) { ultMazmorra = maz; pisoVisto = -1; }
+            int f = pisoVisto >= 0 && pisoVisto < pisos ? pisoVisto : (pisoLink >= 0 ? pisoLink : 0);
+            float t = (SystemClock.uptimeMillis() % 1200) / 1200f;
+            float lat = (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2));
+
+            float m = 12 * d, cabeza = 44 * d;
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Ui.ORO);
+            p.setTextSize(20 * d);
+            p.setShadowLayer(2 * d, 0, d, Color.BLACK);
+            c.drawText(maz >= 0 && maz < MAZMORRA.length ? MAZMORRA[maz] : "Mazmorra", w / 2f, m + 20 * d, p);
+            p.setColor(Ui.CREMA);
+            p.setTextSize(13 * d);
+            String extra = (mapa ? "Mapa" : "Sin mapa") + " · " + (brujula ? "Brújula" : "Sin brújula");
+            c.drawText(nombrePiso(f, sotanos) + " · " + extra, w / 2f, m + 38 * d, p);
+            p.clearShadowLayer();
+
+            // lista de pisos (de arriba abajo, el más alto primero)
+            float anchoLista = 64 * d;
+            float altoFila = Math.min(36 * d, (h - cabeza - 2 * m) / Math.max(1, pisos));
+            float lista0 = cabeza + m + ((h - cabeza - 2 * m) - altoFila * pisos) / 2;
+            p.setTextSize(Math.min(14 * d, altoFila * 0.45f));
+            for (int i = 0; i < 8; i++) botonPiso[i] = null;
+            for (int k = 0; k < pisos; k++) {
+                int fl = pisos - 1 - k;
+                RectF r = new RectF(m, lista0 + k * altoFila + 2 * d, m + anchoLista, lista0 + (k + 1) * altoFila - 2 * d);
+                botonPiso[fl] = r;
+                p.setColor(fl == f ? 0xFF2A3C78 : 0xFF141C3A);
+                c.drawRoundRect(r, 6 * d, 6 * d, p);
+                p.setColor(fl == pisoLink ? Ui.ORO_CLARO : Ui.CREMA);
+                String et = fl < sotanos ? "S" + (sotanos - fl) : "P" + (fl - sotanos + 1);
+                c.drawText(et, r.centerX(), r.centerY() + p.getTextSize() * 0.35f, p);
+            }
+
+            // rejilla
+            float zonaX = m + anchoLista + m, zonaW = w - zonaX - m, zonaH = h - cabeza - 2 * m;
+            float lado = Math.min(zonaW, zonaH);
+            float gx = zonaX + (zonaW - lado) / 2, gy = cabeza + m + (zonaH - lado) / 2;
+            marco.setBounds((int) (gx - 6 * d), (int) (gy - 6 * d), (int) (gx + lado + 6 * d), (int) (gy + lado + 6 * d));
+            marco.draw(c);
+            float celda = lado / 5f, hueco = Math.max(1, 2 * d), cuarto = (celda - 3 * hueco) / 2;
+            for (int i = 0; i < 25; i++) {
+                int k = f * 25 + i;
+                int sala = salas[k] & 0xff;
+                if (sala == 0xf) continue;
+                float cx = gx + (i % 5) * celda + hueco, cy = gy + (i / 5) * celda + hueco;
+                boolean aqui = f == pisoLink && i == celdaLink;
+                for (int q = 0; q < 4; q++) {
+                    if ((salas[200 + k] & (1 << q)) == 0) continue;
+                    boolean visto = (salas[400 + k] & (1 << q)) != 0;
+                    if (!visto && !mapa) continue;
+                    p.setColor(visto ? (aqui ? 0xFF8CC0FF : 0xFF5A8CE0) : 0xFF2C3C60);
+                    float qx = cx + (q & 1) * (cuarto + hueco), qy = cy + (q >> 1) * (cuarto + hueco);
+                    c.drawRect(qx, qy, qx + cuarto, qy + cuarto, p);
+                }
+                int cofres = salas[600 + k];
+                if (brujula && cofres > 0) {
+                    float tam = Math.min(celda / 7f, 8 * d);
+                    for (int j = 0; j < Math.min(cofres, 6); j++) {
+                        float bx = cx + tam * 0.4f + (j % 3) * tam * 1.4f, by = cy + celda * 0.55f + (j / 3) * tam * 1.2f;
+                        p.setColor(salas[800 + k] != 0 && j == 0 ? Ui.ORO_CLARO : 0xFFB07830);
+                        c.drawRect(bx, by, bx + tam, by + tam * 0.8f, p);
+                    }
+                }
+            }
+            // jefe
+            if (cab[9] == f) {
+                int i = cab[10];
+                float bx = gx + (i % 5) * celda + celda / 2, by = gy + (i / 5) * celda + celda / 2;
+                p.setColor(lat > 0.5f ? 0xFFFF3030 : 0xFFFFFFFF);
+                c.drawCircle(bx, by, Math.min(celda / 6f, 9 * d), p);
+                p.setColor(Color.BLACK);
+                float o = Math.min(celda / 18f, 3 * d);
+                c.drawCircle(bx - o * 1.3f, by - o * 0.5f, o, p);
+                c.drawCircle(bx + o * 1.3f, by - o * 0.5f, o, p);
+            }
+            // Link
+            if (f == pisoLink && celdaLink >= 0) {
+                float lx = gx + (celdaLink % 5) * celda + hueco + cab[7] / 512f * (celda - 2 * hueco);
+                float ly = gy + (celdaLink / 5) * celda + hueco + cab[8] / 512f * (celda - 2 * hueco);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(3 * d);
+                p.setColor(Ui.ORO_CLARO);
+                p.setAlpha((int) (120 + 135 * lat));
+                c.drawCircle(lx, ly, (7 + 4 * lat) * d, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setAlpha(255);
+                p.setColor(Color.BLACK);
+                c.drawCircle(lx, ly, 5.5f * d, p);
+                p.setColor(0xFF3FBF4F);
+                c.drawCircle(lx, ly, 4 * d, p);
+            }
+        }
+
+        private static String nombrePiso(int f, int sotanos) {
+            return f < sotanos ? "Sótano " + (sotanos - f) : "Piso " + (f - sotanos + 1);
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (e.getAction() != android.view.MotionEvent.ACTION_DOWN) return true;
+            for (int i = 0; i < 8; i++) {
+                RectF r = botonPiso[i];
+                if (r != null && r.contains(e.getX(), e.getY())) {
+                    pisoVisto = i == cab[5] ? -1 : i;   // el de Link vuelve a seguirle
+                    invalidate();
+                    return true;
+                }
+            }
+            return true;
         }
 
         private static String piso(int f) {

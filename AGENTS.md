@@ -34,7 +34,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - GLES: arreglos Mali en el parche.
 - Doble pantalla: `Mapa.java` (Presentation en la 2.ª pantalla no privada, sin foco) + `Mapa_native*` en
   `port_main.c` (pinta el mapa modo 7 desde los assets del juego y lee la posición). Idea de samyost1/zelda3-android:
-  su código no tiene licencia, no copiarlo.
+  su código no tiene licencia, no copiarlo. Mazmorras/objetivos: `CerditaMapa_*` en messaging.c (parche),
+  adaptado de Dj0-ops/Zelda3-3dsport (MIT; mantener el crédito).
 - Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
   (límite diario de descarga de los enlaces de Dropbox).
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
