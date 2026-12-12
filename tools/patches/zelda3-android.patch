@@ -176,10 +176,10 @@ index d2b8fb4..ebdfe0b 100644
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
 diff --git a/src/hd_world.c b/src/hd_world.c
-index 3c28359..18557ed 100644
+index 3c28359..7a3c5ac 100644
 --- a/src/hd_world.c
 +++ b/src/hd_world.c
-@@ -4508,6 +4508,65 @@ static void DrawNeighborCanopy(uint8 *pixels, int pitch, int width, int height,
+@@ -4508,6 +4508,82 @@ static void DrawNeighborCanopy(uint8 *pixels, int pitch, int width, int height,
    }
  }
  
@@ -200,31 +200,46 @@ index 3c28359..18557ed 100644
 +  int ext = (width - 256) / 2;
 +  if (!ClassicBandsScene() || (ext <= 0 && height <= 224))
 +    return;
-+  if (submodule_index < 1 || submodule_index > 8) {
-+    if (submodule_index == 0)
-+      PrefetchNeighbors();
++  // 1-8: scroll to the next area; 0: playing (the view can still slide back
++  // inside the new area for a few frames: UpdateEdgeLock)
++  bool trans = submodule_index >= 1 && submodule_index <= 8;
++  if (!trans && submodule_index != 0)
 +    return;
++  Ppu *ppu = g_zenv.ppu;
++  int cam_x, cam_y;
++  FrameCam(width, &cam_x, &cam_y);
++  // where the game's own 256 x 224 screen is in the frame: not always in the
++  // middle (the edge lock moves the view, then a band can be twice as wide)
++  int gx0 = ext - ppu->bgBiasX, gy0 = -ppu->bgBiasY;
++  int ax, ay, as;
++  AreaRect(overworld_screen_index, &ax, &ay, &as);
++  int ay1 = ay + as - kHiddenRows;
++  // playing: only what is past the current area (the seam patch and the PPU
++  // draw the area itself); quick test first, most frames have nothing to do
++  if (!trans) {
++    if (cam_x >= ax && cam_x + width <= ax + as && cam_y >= ay && cam_y + height <= ay1) {
++      PrefetchNeighbors();
++      return;
++    }
 +  }
 +  UpdateBright();
 +  PreparePaletteMap();
-+  int cam_x, cam_y;
-+  FrameCam(width, &cam_x, &cam_y);
 +  OverlayCtx ov;
 +  OverlayBegin(&ov, ext);
 +  int last_head = -2;
 +  AreaImage *img = NULL;
 +  for (int y = 0; y < height; y++) {
 +    uint32 *row = (uint32 *)(pixels + y * pitch);
-+    bool whole = y >= 224;  // extra rows of extend_y: the whole row
 +    int wy = cam_y + y;
++    bool game_row = y >= gy0 && y < gy0 + 224;
 +    for (int x = 0; x < width; x++) {
-+      if (!whole && x == ext) {
-+        x = ext + 256 - 1;  // the game's 256 columns
-+        continue;
-+      }
++      int wx = cam_x + x;
++      if (trans ? (game_row && x >= gx0 && x < gx0 + 256)
++                : (wx >= ax && wx < ax + as && wy >= ay && wy < ay1))
++        continue;  // drawn right by the game
 +      if (HdFx_IsHudOrSprite(row[x]))
 +        continue;
-+      int wx = cam_x + x, head = HeadAt(wx, wy);
++      int head = HeadAt(wx, wy);
 +      if (head < 0)
 +        continue;
 +      if (head != last_head) {
@@ -240,12 +255,14 @@ index 3c28359..18557ed 100644
 +        row[x] = OverlayBlend(&ov, Dim(img->pix[iy * img->size + ix] & 0x7fffffff), x, y);
 +    }
 +  }
++  if (!trans)
++    PrefetchNeighbors();
 +}
 +
  void HdWorld_Composite(uint8 *pixels, int pitch, int width, int height) {
    g_renders_this_frame = 0;
    g_render_all = g_render_all_next;
-@@ -4518,6 +4577,7 @@ void HdWorld_Composite(uint8 *pixels, int pitch, int width, int height) {
+@@ -4518,6 +4594,7 @@ void HdWorld_Composite(uint8 *pixels, int pitch, int width, int height) {
    if (room != g_room_arrows_room)
      g_room_n_arrows = 0, g_room_arrows_room = room;
    if (!HdWorld_Active()) {
