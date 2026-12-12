@@ -9,8 +9,8 @@ android {
         applicationId = "es.kbretro.cerdita"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.4.3"
+        versionCode = 11
+        versionName = "0.4.4"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
@@ -30,7 +30,7 @@ android {
     val hayIcono = file("../../work/arte/res/mipmap-anydpi-v26/icono_juego.xml").isFile
     if (hayIcono) sourceSets["main"].res.srcDir(arteRes)
     defaultConfig.manifestPlaceholders["icono"] = if (hayIcono) "@mipmap/icono_juego" else "@mipmap/ic_launcher"
-    androidResources { noCompress += listOf("dat", "opuz", "pcm") }
+    androidResources { noCompress += listOf("dat", "opuz", "pcm", "ogg") }
 
     // Firma: tu clave con CERDITA_KEYSTORE (+ _PASSWORD, CERDITA_KEY_ALIAS, CERDITA_KEY_PASSWORD);
     // si no, la clave de depuración del SDK (vale para instalar a mano, pero no para actualizar

@@ -28,5 +28,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - De serie (`Ajustes.defectosPort`): Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
   del formato de los archivos (parche, `MsuFilesAreOpuz`).
+- Melodía del lanzador: `tools/melodia.sh` saca la pista 11 (Fuente de las hadas) del pack MSU → assets/arte/melodia.ogg
+  (+ melodia.txt, bucle en ms; ffmpeg); `Melodia.java` la toca en Lanzador/Opciones. No se versiona.
 - GLES: arreglos Mali en el parche.
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).

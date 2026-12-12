@@ -64,5 +64,7 @@ if [ -n "$MSU" ]; then
     python3 tools/msu_to_opuz.py "$dir" "$OUT/msu"
   fi
   du -sh "$OUT/msu"
+  # Melodía del lanzador: la Fuente de las hadas (pista 11) de tu pack
+  sh tools/melodia.sh "$dir" "$OUT/arte" 11
 fi
 echo "Datos listos en $OUT"

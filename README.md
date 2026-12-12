@@ -85,7 +85,7 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 - **Pantalla de inicio** («Zelda HD»): tu fondo (o uno en pixel art dibujado en código) con el aura de la
   espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: Opciones, **Copia** (copia de seguridad
   de las partidas en `.zip`), **Restaurar** partida, **Por defecto** (todas las opciones del juego a sus
-  valores por defecto) y Salir. Todo se maneja con el
+  valores por defecto) y Salir. Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
   música del APK a `Android/data/es.kbretro.cerdita/files/`.
 - **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): solo con el botón o gesto

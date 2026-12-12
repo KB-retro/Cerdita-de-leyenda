@@ -122,6 +122,7 @@ public class Opciones extends Activity {
         super.onResume();
         Ui.pantallaCompleta(this);
         fondo.setActivo(true);
+        Melodia.sonar(this);
         // releer el ini: puede haberlo cambiado el menú del juego
         try {
             Ajustes.prepararIni(this);
@@ -137,6 +138,7 @@ public class Opciones extends Activity {
     @Override protected void onPause() {
         super.onPause();
         fondo.setActivo(false);
+        Melodia.pausar();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {

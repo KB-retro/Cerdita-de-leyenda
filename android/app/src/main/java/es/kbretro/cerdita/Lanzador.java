@@ -117,6 +117,7 @@ public class Lanzador extends Activity {
         Ui.pantallaCompleta(this);
         fondo.setActivo(true);
         latido.start();
+        Melodia.sonar(this);
         String version = "";
         try { version = " " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
         consola.setText("Zelda HD" + version + "\n" + Consola.resumen(this));
@@ -132,6 +133,7 @@ public class Lanzador extends Activity {
         super.onPause();
         fondo.setActivo(false);
         latido.cancel();
+        Melodia.pausar();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -167,6 +169,7 @@ public class Lanzador extends Activity {
             Toast.makeText(this, "No se pudo escribir zelda3.ini: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
         }
+        Melodia.soltar();
         startActivity(new Intent(this, Juego.class));
     }
 
@@ -219,7 +222,7 @@ public class Lanzador extends Activity {
     private void salir() {
         dialogo()
             .setMessage("¿Salir de Zelda HD?")
-            .setPositiveButton("Salir", (d, w) -> finishAffinity())
+            .setPositiveButton("Salir", (d, w) -> { Melodia.soltar(); finishAffinity(); })
             .setNegativeButton("Cancelar", null)
             .show();
     }

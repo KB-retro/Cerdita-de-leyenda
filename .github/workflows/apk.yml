@@ -56,7 +56,7 @@ jobs:
       - name: Herramientas
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends ninja-build libopus0 p7zip-full xdelta3
+          sudo apt-get install -y -q --no-install-recommends ninja-build libopus0 p7zip-full xdelta3 ffmpeg
           echo "PIP_EXTRA=--break-system-packages" >> "$GITHUB_ENV"
           yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" \
