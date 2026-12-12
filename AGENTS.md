@@ -32,4 +32,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   (+ melodia.txt, bucle en ms; ffmpeg); `Melodia.java` la toca en Lanzador/Opciones. No se versiona.
 - Parche: el círculo de entrar/salir (IrisSpotlight_ConfigureTable) cubre las 16 filas de extend_y (antes negras).
 - GLES: arreglos Mali en el parche.
+- Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
+  (límite diario de descarga de los enlaces de Dropbox).
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).

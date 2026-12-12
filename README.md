@@ -55,8 +55,8 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
 
    Opcional, en la pestaña **Variables**: `CERDITA_MSU_FORMATO` = `opuz` (por defecto; el pack ocupa
    ~10 %) o `pcm` (el pack tal cual; el APK pasa de 1 GB).
-4. **Actions → APK → Run workflow**. También se lanza solo con cada cambio de código en `main` o al
-   crear una etiqueta `v*`.
+4. **Actions → APK → Run workflow**. Solo se compila a mano (o al crear una etiqueta `v*`): cada vez
+   baja de Dropbox el pack MSU, y los enlaces compartidos de Dropbox tienen un límite de descarga al día.
 5. Descarga el artefacto **ZeldaHD-APK-cifrado**, ábrelo con tu `CERDITA_ZIP_PASSWORD` e
    instala el APK.
 

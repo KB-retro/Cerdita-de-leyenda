@@ -15,15 +15,12 @@
 # guarda nada del juego en la caché de Actions.
 name: APK
 
+# Solo a mano (Actions → Run workflow) o con una etiqueta v*: cada compilación baja de Dropbox el pack MSU
+# (~1,8 GB) y los enlaces compartidos de Dropbox tienen un límite de descarga al día.
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/**"]
     tags: ["v*"]
-    paths:
-      - "android/**"
-      - "tools/**"
-      - ".github/workflows/apk.yml"
 
 concurrency:
   group: apk
