@@ -176,6 +176,9 @@ final class Ajustes {
         }
         // Siempre al formato de esta pantalla (4:3 en la RG477M, 16:9 en la Odin 2 Portal…)
         setFormato(ini, Consola.formatoPantalla(c));
+        // En 4:3 el juego (256x224, 8:7) se estira a lo ancho como en la tele de la SNES y llena la pantalla;
+        // en pantallas más cuadradas (1:1) se mantiene la proporción
+        ini.set("Graphics", "IgnoreAspectRatio", formato(ini) == 0 && Consola.proporcion(c) >= 1.25f);
         // Pantalla panorámica sin Mundo continuo: transiciones rápidas (con el paso clásico de zona los lados se
         // quedan un momento en negro)
         if (formato(ini) != 0 && !ini.getBool("Features", "ContinuousWorld", false))
