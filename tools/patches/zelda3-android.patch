@@ -1,3 +1,19 @@
+diff --git a/src/config.c b/src/config.c
+index 433b096..7550ea5 100644
+--- a/src/config.c
++++ b/src/config.c
+@@ -538,7 +538,11 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+         else if (strcmp(s, "3:2") == 0)
+           num = 3, den = 2;  // 336x224, 360x240 con extend_y
+         else if (strcmp(s, "4:3") == 0)
++#if defined(__ANDROID__)
++          num = 4, den = 3;  // 4:3 de verdad sin estirar: 298x224, 320x240 con extend_y
++#else
+           num = 0;
++#endif
+         else if (strcmp(s, "unchanged_sprites") == 0)
+           nospr = true;
+         else if (strcmp(s, "no_visual_fixes") == 0)
 diff --git a/src/glsl_shader.c b/src/glsl_shader.c
 index 0281e9a..ebeb2f8 100644
 --- a/src/glsl_shader.c
@@ -120,7 +136,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..21c0d5d 100644
+index d2b8fb4..26b3534 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -713,6 +713,16 @@ static const char *Tr(const char *it) {
@@ -168,7 +184,20 @@ index d2b8fb4..21c0d5d 100644
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1456,6 +1480,22 @@ static void BuildItemsRaw(void) {
+@@ -1154,7 +1178,11 @@ static bool GfxAvailable(int id) {
+     return false;  // Link biondo: non con un Link personalizzato
+   if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
+     return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
+-  if (id == 15 && g_zenv.ppu->extraLeftRight == 0)
++#if defined(__ANDROID__)
++  if (id == 15 && g_zenv.ppu->extraLeftRight <= 32)  // 4:3 real (21 o 32 px): sin sitio
++#else
++  if (id == 15 && g_zenv.ppu->extraLeftRight == 0)
++#endif
+     return false;  // suggerimenti dei tasti: solo schermo largo
+   return true;
+ }
+@@ -1456,6 +1484,22 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -191,7 +220,7 @@ index d2b8fb4..21c0d5d 100644
  // dir: -1/+1 per sinistra/destra, 0 per conferma
  static void Activate(int id, int dir) {
    if (id == kHeaderId)
-@@ -1621,6 +1661,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1665,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -205,7 +234,7 @@ index d2b8fb4..21c0d5d 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1680,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1684,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -234,6 +263,19 @@ index d2b8fb4..21c0d5d 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
+@@ -2139,7 +2206,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+ // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
+ // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
+ bool HdMenu_ButtonHintsOn(void) {
+-  return g_config.fx_button_hints && g_zenv.ppu->extraLeftRight > 0;
++#if defined(__ANDROID__)
++  return g_config.fx_button_hints && g_zenv.ppu->extraLeftRight > 32;  // no en 4:3 real
++#else
++  return g_config.fx_button_hints && g_zenv.ppu->extraLeftRight > 0;
++#endif
+ }
+ 
+ static void DrawButtonHints(Canvas *cv) {
 diff --git a/src/hd_world.c b/src/hd_world.c
 index 3c28359..7a3c5ac 100644
 --- a/src/hd_world.c

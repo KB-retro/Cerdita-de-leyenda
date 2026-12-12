@@ -25,7 +25,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - `arte/` (icono.jpg, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las ROMs (Dropbox manda).
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
   Lanzador: Jugar, Opciones, Copia, Restaurar partida, Por defecto, Salir. Menú del juego SOLO con Atrás (= Escape/HdMenu;
-  GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰; mantener = pausa del lanzador. ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en 4:3 (proporción ≥1,25) además IgnoreAspectRatio=1 (8:7 estirado a 4:3 como la tele de la SNES).
+  GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰; mantener = pausa del lanzador. ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px).
 - De serie (`Ajustes.defectosPort`): Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
   del formato de los archivos (parche, `MsuFilesAreOpuz`).
@@ -41,7 +41,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR, código propio, no el de AMD):
   Gradle los copia con los de Zelda3 HD; en el parche, `kShaders` de hd_menu.c y Opciones.java los listan.
   Textos del menú que salían en italiano: traducidos en kTrEs (parche).
-- Panorámico sin Mundo continuo: se activan las transiciones rápidas (prepararIni y, en el menú, al quitar el
+- Sin Mundo continuo (todos los formatos tienen bandas en Android): se activan las transiciones rápidas (prepararIni y, en el menú, al quitar el
   Mundo continuo): sin ellas el paso clásico deja los lados en negro un momento.
 - Doble pantalla: `Mapa.java` (Presentation en la 2.ª pantalla no privada, sin foco) + `Mapa_native*` en
   `port_main.c` (pinta el mapa modo 7 desde los assets del juego y lee la posición). Idea de samyost1/zelda3-android:

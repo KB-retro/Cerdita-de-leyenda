@@ -45,7 +45,7 @@ final class Ajustes {
 
     // ---- opciones del juego que también se cambian desde el lanzador ----
     static final String[] FORMATOS = { "4:3", "3:2", "16:10", "16:9", "18:9" };
-    static final String[] FORMATOS_TXT = { "4:3 (original)", "3:2", "16:10", "16:9", "18:9 (móviles)" };
+    static final String[] FORMATOS_TXT = { "4:3", "3:2", "16:10", "16:9", "18:9 (móviles)" };
     static final String[] MUSICA_TXT = { "Original (SNES)", "MSU-1", "MSU-1 Deluxe" };
     static final String[] MOTOR = { "OpenGL ES", "SDL" };
     static final String[] MOTOR_TXT = { "OpenGL ES (efectos HD y shaders)", "SDL (más compatible, sin shaders)" };
@@ -176,12 +176,10 @@ final class Ajustes {
         }
         // Siempre al formato de esta pantalla (4:3 en la RG477M, 16:9 en la Odin 2 Portal…)
         setFormato(ini, Consola.formatoPantalla(c));
-        // En 4:3 el juego (256x224, 8:7) se estira a lo ancho como en la tele de la SNES y llena la pantalla;
-        // en pantallas más cuadradas (1:1) se mantiene la proporción
-        ini.set("Graphics", "IgnoreAspectRatio", formato(ini) == 0 && Consola.proporcion(c) >= 1.25f);
-        // Pantalla panorámica sin Mundo continuo: transiciones rápidas (con el paso clásico de zona los lados se
-        // quedan un momento en negro)
-        if (formato(ini) != 0 && !ini.getBool("Features", "ContinuousWorld", false))
+        // En Android «4:3» es 4:3 de verdad (298x224, píxeles cuadrados; el parche amplía el 8:7 del juego)
+        // Sin Mundo continuo: transiciones rápidas (con el paso clásico de zona las bandas laterales se
+        // quedan un momento en negro; en Android todos los formatos tienen bandas)
+        if (!ini.getBool("Features", "ContinuousWorld", false))
             ini.set("Features", "FastTransitions", true);
         // Una vez (también al actualizar desde 0.2): Hz y botones según la consola
         if (!prefs(c).getBoolean("perfil_consola", false)) {
