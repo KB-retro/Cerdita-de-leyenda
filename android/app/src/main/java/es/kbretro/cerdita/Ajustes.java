@@ -131,7 +131,7 @@ final class Ajustes {
     }
 
     static int musica(Ini ini) {
-        String v = ini.get("Sound", "EnableMSU", "false").toLowerCase();
+        String v = ini.get("Sound", "EnableMSU", "false").toLowerCase(java.util.Locale.ROOT);
         if (v.startsWith("deluxe")) return 2;
         if (v.equals("true") || v.equals("1") || v.equals("opuz")) return 1;
         return 0;
@@ -162,6 +162,7 @@ final class Ajustes {
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
             setMusica(c, ini, musicaPorDefecto(c));
             defectosPort(ini);
+            perfilConsola(c, ini);                          // también tras «Por defecto»
         }
         // Una vez (también al actualizar): lo que el port pone de serie
         if (!prefs(c).getBoolean("defectos_port", false)) {

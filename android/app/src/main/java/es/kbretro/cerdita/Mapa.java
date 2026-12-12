@@ -148,6 +148,7 @@ final class Mapa {
         private final byte[] salas = new byte[1000];
         private int pisoVisto = -1, ultMazmorra = -1;   // piso elegido tocando (-1: el de Link)
         private final RectF[] botonPiso = new RectF[8];
+        private final android.graphics.Path forma = new android.graphics.Path();
 
         Vista(Context c) {
             super(c);
@@ -273,7 +274,8 @@ final class Mapa {
                 default: color = Ui.ORO_CLARO;
             }
             float r = (5 + 1.5f * lat) * d;
-            android.graphics.Path f = new android.graphics.Path();
+            android.graphics.Path f = forma;
+            f.reset();
             if (tipo == 5 || tipo == 4) {           // rombo
                 f.moveTo(x, y - r * 1.3f); f.lineTo(x + r, y); f.lineTo(x, y + r * 1.3f); f.lineTo(x - r, y); f.close();
             } else if (tipo == 6) {                 // cuadrado

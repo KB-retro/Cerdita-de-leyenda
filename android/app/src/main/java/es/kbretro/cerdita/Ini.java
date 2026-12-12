@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,9 +17,15 @@ final class Ini {
 
     Ini(File archivo) throws IOException {
         this.archivo = archivo;
-        if (archivo.isFile())
-            for (String l : new String(Files.readAllBytes(archivo.toPath()), StandardCharsets.UTF_8).split("\r?\n", -1))
+        if (archivo.isFile()) {
+            // sin java.nio.file (Android 8+): así también va en Android 7
+            byte[] b = new byte[(int) archivo.length()];
+            try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(archivo))) {
+                in.readFully(b);
+            }
+            for (String l : new String(b, StandardCharsets.UTF_8).split("\r?\n", -1))
                 lineas.add(l);
+        }
     }
 
     private static String seccionDe(String l) {

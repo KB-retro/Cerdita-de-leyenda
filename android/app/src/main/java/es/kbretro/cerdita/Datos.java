@@ -201,7 +201,7 @@ final class Datos {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
             if (cur != null) while (cur.moveToNext()) {
                 Matcher m = PISTA.matcher(cur.getString(1));
-                if (m.matches()) pistas.add(new String[] { cur.getString(0), m.group(2), m.group(3).toLowerCase() });
+                if (m.matches()) pistas.add(new String[] { cur.getString(0), m.group(2), m.group(3).toLowerCase(java.util.Locale.ROOT) });
             }
         }
         if (pistas.isEmpty()) throw new IOException("En esa carpeta no hay pistas .pcm ni .opuz");

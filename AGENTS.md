@@ -5,7 +5,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 ## Frontera legal
 - Nunca versionar ROMs, parches de traducción, pistas MSU, `zelda3_assets.dat`, `third_party/`, `work/`,
   `android/app/src/main/assets/` ni APKs (ver `.gitignore`).
-- En Actions (repo público) nada del juego va a la caché; el APK sale en un ZIP cifrado.
+- En Actions (repo público) nada del juego va a la caché; el APK sale en un ZIP cifrado publicado en Releases
+  (etiquetas `zeldahd-<versión>-<n>`, nunca `v*`; se guardan las 3 últimas).
 
 ## Piezas
 - `tools/fetch_deps.sh`: arcadematicas/zelda3 `ee703ae` (linux-hd) + SDL `release-2.32.8`, aplica `tools/patches/zelda3-android.patch`.
