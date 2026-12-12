@@ -175,6 +175,84 @@ index d2b8fb4..ebdfe0b 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
+diff --git a/src/hd_world.c b/src/hd_world.c
+index 3c28359..18557ed 100644
+--- a/src/hd_world.c
++++ b/src/hd_world.c
+@@ -4508,6 +4508,65 @@ static void DrawNeighborCanopy(uint8 *pixels, int pitch, int width, int height,
+   }
+ }
+ 
++// Cerdita de Leyenda: wide screen WITHOUT the continuous world (the game's own
++// camera and scroll between areas). During that scroll (submodules 1-8) the
++// game has only part of the two areas in its map, and the bands past its 256
++// columns showed black, then tiles of one area drawn with the graphics of the
++// other. There the bands (and the extra rows of extend_y) are taken from the
++// same area images as the continuous world, each with its own graphics and
++// colours; the 256 columns in the middle stay the game's. The neighbours are
++// prepared ahead while walking, one per frame (PrefetchNeighbors)
++static bool ClassicBandsScene(void) {
++  return !FeatureOn() && main_module_index == 9 && BYTE(overworld_screen_index) < 0x80 &&
++         !player_is_indoors && g_zenv.ppu->mode == 1;
++}
++
++static void ClassicBands(uint8 *pixels, int pitch, int width, int height) {
++  int ext = (width - 256) / 2;
++  if (!ClassicBandsScene() || (ext <= 0 && height <= 224))
++    return;
++  if (submodule_index < 1 || submodule_index > 8) {
++    if (submodule_index == 0)
++      PrefetchNeighbors();
++    return;
++  }
++  UpdateBright();
++  PreparePaletteMap();
++  int cam_x, cam_y;
++  FrameCam(width, &cam_x, &cam_y);
++  OverlayCtx ov;
++  OverlayBegin(&ov, ext);
++  int last_head = -2;
++  AreaImage *img = NULL;
++  for (int y = 0; y < height; y++) {
++    uint32 *row = (uint32 *)(pixels + y * pitch);
++    bool whole = y >= 224;  // extra rows of extend_y: the whole row
++    int wy = cam_y + y;
++    for (int x = 0; x < width; x++) {
++      if (!whole && x == ext) {
++        x = ext + 256 - 1;  // the game's 256 columns
++        continue;
++      }
++      if (HdFx_IsHudOrSprite(row[x]))
++        continue;
++      int wx = cam_x + x, head = HeadAt(wx, wy);
++      if (head < 0)
++        continue;
++      if (head != last_head) {
++        img = GetAreaImage(head);
++        last_head = head;
++      }
++      if (!img)
++        continue;  // not ready yet (at most a frame): as before
++      int ix = wx - img->x, iy = wy - img->y;
++      if (iy >= img->size - kHiddenRows)
++        iy = img->size - kHiddenRows - 1;
++      if ((unsigned)ix < (unsigned)img->size && (unsigned)iy < (unsigned)img->size)
++        row[x] = OverlayBlend(&ov, Dim(img->pix[iy * img->size + ix] & 0x7fffffff), x, y);
++    }
++  }
++}
++
+ void HdWorld_Composite(uint8 *pixels, int pitch, int width, int height) {
+   g_renders_this_frame = 0;
+   g_render_all = g_render_all_next;
+@@ -4518,6 +4577,7 @@ void HdWorld_Composite(uint8 *pixels, int pitch, int width, int height) {
+   if (room != g_room_arrows_room)
+     g_room_n_arrows = 0, g_room_arrows_room = room;
+   if (!HdWorld_Active()) {
++    ClassicBands(pixels, pitch, width, height);
+     NormalGameArrows(pixels, pitch, width, height);
+     return;
+   }
 diff --git a/src/load_gfx.c b/src/load_gfx.c
 index d8f3afd..8062f9a 100644
 --- a/src/load_gfx.c
