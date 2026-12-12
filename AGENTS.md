@@ -36,6 +36,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   zona actual sale de las imágenes de zona de hd_world.c (`ClassicBands`).
 - Parche: el círculo de entrar/salir (IrisSpotlight_ConfigureTable) cubre las 16 filas de extend_y (antes negras).
 - GLES: arreglos Mali en el parche.
+- Pantalla completa siempre: `Ui.pantallaCompleta` (también al recuperar el foco) y, en el parche, el modo
+  «Ventana» del menú del juego pasa a pantalla completa en Android (SDL enseñaba reloj y batería).
 - Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR, código propio, no el de AMD):
   Gradle los copia con los de Zelda3 HD; en el parche, `kShaders` de hd_menu.c y Opciones.java los listan.
   Textos del menú que salían en italiano: traducidos en kTrEs (parche).

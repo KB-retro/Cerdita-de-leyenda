@@ -144,6 +144,17 @@ final class Ui {
     }
 
     static void pantallaCompleta(Activity a) {
+        android.view.Window w = a.getWindow();
+        // sin reloj ni batería: pantalla completa también para SDL, y bajo el notch
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             a.getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController c = a.getWindow().getInsetsController();

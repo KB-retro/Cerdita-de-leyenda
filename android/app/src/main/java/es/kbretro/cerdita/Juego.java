@@ -193,4 +193,10 @@ public class Juego extends SDLActivity {
         // Proceso propio (:juego): al salir se cierra entero para empezar limpio la próxima vez
         if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid());
     }
+
+    /** Al cerrar la pausa o volver a la app: otra vez sin reloj ni batería (SDL también las toca). */
+    @Override public void onWindowFocusChanged(boolean foco) {
+        super.onWindowFocusChanged(foco);
+        if (foco) Ui.pantallaCompleta(this);
+    }
 }

@@ -359,7 +359,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..5d8a7fe 100644
+index 2b786da..100bb77 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -590,6 +590,13 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
@@ -376,7 +376,7 @@ index 2b786da..5d8a7fe 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,9 +773,38 @@ int main(int argc, char** argv) {
+@@ -766,11 +773,40 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -392,9 +392,9 @@ index 2b786da..5d8a7fe 100644
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-+      }
-+    }
-+
+       }
+     }
+ 
 +    int port_cmd = SDL_AtomicSet(&g_port_command, kPortCmd_None);
 +    if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +    else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
@@ -409,12 +409,27 @@ index 2b786da..5d8a7fe 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-       }
++      }
 +      SDL_Delay(16);
 +      continue;
-     }
- 
++    }
++
      bool menu_open = HdMenu_IsOpen();
+     bool rewinding = g_rewind_held && !g_paused && !menu_open;
+     HdMenu_SetRewinding(rewinding);
+@@ -1505,6 +1541,12 @@ int Host_GetDisplayMode(void) {
+ }
+ 
+ void Host_SetDisplayMode(int mode) {
++#if defined(__ANDROID__)
++  // Android: never a window (SDL shows the status bar with the clock and the
++  // battery): the two full screen modes only
++  if (mode == 0)
++    mode = 1;
++#endif
+   uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
+   g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
+   g_config.fullscreen = mode;
 diff --git a/src/messaging.c b/src/messaging.c
 index c1bb129..dbeab50 100644
 --- a/src/messaging.c

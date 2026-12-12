@@ -259,4 +259,10 @@ public class Lanzador extends Activity {
     }
 
     private int dp(float v) { return Ui.dp(this, v); }
+
+    /** Al volver de un diálogo, del selector de archivos o de otra app: otra vez sin barras. */
+    @Override public void onWindowFocusChanged(boolean foco) {
+        super.onWindowFocusChanged(foco);
+        if (foco) Ui.pantallaCompleta(this);
+    }
 }
