@@ -1,6 +1,8 @@
-# Cerdita de Leyenda – A Link to the Past para Android (compílalo tú mismo)
+# Cerdita de Leyenda – el clásico de la túnica verde, para Android (compílalo tú mismo)
 
-Port para Android (arm64) de **The Legend of Zelda: A Link to the Past**, basado en
+Port para Android (arm64) de **la gran aventura de 16 bits de Super Nintendo (1991)**: un héroe de
+túnica verde, tres colgantes, una espada legendaria, un mago que abre la puerta al Mundo Oscuro y una
+princesa a la que rescatar. Si tienes el cartucho, ya sabes cuál es. El port se basa en
 **Zelda3 HD** en la versión de [arcadematicas/zelda3](https://github.com/arcadematicas/zelda3) (rama
 `linux-hd`). Esta versión parte del fork HD de [ghost19880/zelda3](https://github.com/ghost19880/zelda3),
 que a su vez se basa en [snesrev/zelda3](https://github.com/snesrev/zelda3), una reimplementación en C
@@ -18,16 +20,16 @@ pantalla, mando y un menú rápido.
 
 **Aquí no hay APK precompilado ni nada del juego.** Los gráficos, mapas, textos y música salen de **tu
 propia ROM**, que se usa al compilar el APK. El APK que compiles lleva esos datos, así que es para ti,
-no para compartir. The Legend of Zelda es © Nintendo; este proyecto no está afiliado ni respaldado por
-Nintendo ni por los autores de zelda3 o de Zelda3 HD.
+no para compartir. El juego original, sus personajes y sus marcas pertenecen a Nintendo; este proyecto
+no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Zelda3 HD.
 
 ## Qué necesitas
 
 | Archivo | ¿Hace falta? | Cómo se reconoce |
 |---|---|---|
-| ROM **USA** de *A Link to the Past* (`.sfc` / `.smc`, con o sin cabecera) | Sí | SHA-1 `6D4F10A8B10E10DBE624CB23CF03B88BB8252973` (sin cabecera, 1 MB) |
+| ROM **USA** del juego (`.sfc` / `.smc`, con o sin cabecera) | Sí | SHA-1 `6D4F10A8B10E10DBE624CB23CF03B88BB8252973` (sin cabecera, 1 MB) |
 | Traducción al español: la ROM ya traducida **o** el parche `.ips` / `.bps` | No | ROM traducida con SHA-1 `461FCBD700D1332009C0E85A7A136E2A8E4B111E` ([romhacking.net, traducción 2195](https://www.romhacking.net/translations/2195/)) |
-| Pack **MSU-1** de A Link to the Past en `.pcm` (normal o *Deluxe*) | No | Pistas `<lo-que-sea>-N.pcm`, p. ej. `alttp_msu-1.pcm` |
+| Pack **MSU-1** del juego en `.pcm` (normal o *Deluxe*) | No | Pistas `<lo-que-sea>-N.pcm`, p. ej. `pista-1.pcm` |
 
 - Los nombres de los archivos dan igual: se identifican por el hash.
 - Si pones el parche, se aplica a tu ROM USA y se comprueba que el resultado sea la traducción

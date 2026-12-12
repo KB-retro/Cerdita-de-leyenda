@@ -60,7 +60,7 @@ public class Lanzador extends Activity {
         col.addView(titulo);
 
         TextView sub = new TextView(this);
-        sub.setText("A Link to the Past · port para Android");
+        sub.setText("La aventura de la túnica verde · port para Android");
         sub.setTextColor(CREMA);
         sub.setTextSize(15);
         sub.setGravity(Gravity.CENTER);
@@ -152,8 +152,8 @@ public class Lanzador extends Activity {
     private void importarMsu() {
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Música MSU-1")
-            .setMessage("Elige la carpeta de tu pack MSU-1 de A Link to the Past (archivos .pcm u .opuz, "
-                + "por ejemplo alttp_msu-1.pcm). Se copia a la app y sustituye al pack anterior.\n\n"
+            .setMessage("Elige la carpeta de tu pack MSU-1 del juego (archivos .pcm u .opuz, "
+                + "por ejemplo pista-1.pcm). Se copia a la app y sustituye al pack anterior.\n\n"
                 + "También puedes copiarlo por USB a Android/data/" + getPackageName() + "/files/msu/.")
             .setPositiveButton("Elegir carpeta", (d, w) -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -226,8 +226,8 @@ public class Lanzador extends Activity {
                 + "Las partidas del juego se guardan como en la consola (al guardar en el juego). "
                 + "Además puedes guardar estados en cualquier momento desde el menú rápido.\n\n"
                 + "Este port usa Zelda3 HD (github.com/arcadematicas/zelda3, sobre ghost19880/zelda3 y snesrev/zelda3) y SDL. No contiene nada del juego: "
-                + "los datos salen de tu propia ROM. The Legend of Zelda es © Nintendo; este proyecto no "
-                + "está afiliado a Nintendo.")
+                + "los datos salen de tu propia ROM. El juego original y sus marcas pertenecen a Nintendo; "
+                + "este proyecto no está afiliado a Nintendo.")
             .setPositiveButton("Vale", null)
             .show();
     }
