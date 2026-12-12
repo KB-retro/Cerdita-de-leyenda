@@ -176,6 +176,10 @@ final class Ajustes {
         }
         // Siempre al formato de esta pantalla (4:3 en la RG477M, 16:9 en la Odin 2 Portal…)
         setFormato(ini, Consola.formatoPantalla(c));
+        // Pantalla panorámica sin Mundo continuo: transiciones rápidas (con el paso clásico de zona los lados se
+        // quedan un momento en negro)
+        if (formato(ini) != 0 && !ini.getBool("Features", "ContinuousWorld", false))
+            ini.set("Features", "FastTransitions", true);
         // Una vez (también al actualizar desde 0.2): Hz y botones según la consola
         if (!prefs(c).getBoolean("perfil_consola", false)) {
             perfilConsola(c, ini);

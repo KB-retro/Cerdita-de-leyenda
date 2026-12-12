@@ -1,0 +1,10 @@
+# Escalado nítido (Cerdita de Leyenda, MIT): ampliación de 4x4 muestras sin halos + realce adaptativo,
+# en la línea de FSR (no es el código de AMD).
+shaders = 1
+
+shader0 = nitido.glsl
+filter_linear0 = false
+
+parameters = "NIT_SHARP"
+
+NIT_SHARP = 0.60

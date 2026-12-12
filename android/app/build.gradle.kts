@@ -9,8 +9,8 @@ android {
         applicationId = "es.kbretro.cerdita"
         minSdk = 24
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.5.5"
+        versionCode = 19
+        versionName = "0.6.0"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
@@ -60,6 +60,10 @@ android {
 val copiarZelda3Hd by tasks.registering(Sync::class) {
     from("../../third_party/zelda3") {
         include("zelda3.ini", "shaders/**")
+    }
+    // shaders propios (MIT): líneas de escaneo y escalado nítido
+    from("../../shaders") {
+        into("shaders")
     }
     into(layout.buildDirectory.dir("generated/zelda3hd/zelda3"))
 }

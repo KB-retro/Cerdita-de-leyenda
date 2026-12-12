@@ -120,10 +120,55 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..ebdfe0b 100644
+index d2b8fb4..21c0d5d 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
-@@ -1456,6 +1456,22 @@ static void BuildItemsRaw(void) {
+@@ -713,6 +713,16 @@ static const char *Tr(const char *it) {
+   // Spanish: the names of the GBA version (its dialogues and its ending), the
+   // others as in the Spanish translation of pull request #2
+   static const char *const kTrEs[][2] = {
++#if defined(__ANDROID__)
++    // Cerdita de Leyenda: texts that still came out in Italian
++    { "Nessuno", "Ninguno" },
++    { "Personalizzato", "Personalizado" },
++    { "Shader applicato", "Shader aplicado" },
++    { "Shader non valido", "Shader no v\xc3\xa1lido" },
++    { "Shader personalizzato: indica il percorso in ShaderCustom", "Shader personalizado: indica la ruta en ShaderCustom" },
++    { "Linee di scansione", "L\xc3\xadneas de escaneo" },
++    { "Scalatura nitida", "Escalado n\xc3\xadtido (tipo FSR)" },
++#endif
+     { "Transizioni veloci", "Transiciones r\xc3\xa1pidas" },
+     { "Mondo continuo", "Mundo continuo" },
+     { "HUD moderno", "HUD moderno" },
+@@ -884,6 +894,15 @@ static const char *Tr(const char *it) {
+     { "Canali", "Canales" },
+     { "Riprendi MSU", "Reanudar MSU" },
+     { "Muto", "Silencio" },
++#if defined(__ANDROID__)
++    { "Nessuno", "None" },
++    { "Personalizzato", "Custom" },
++    { "Shader applicato", "Shader applied" },
++    { "Shader non valido", "Invalid shader" },
++    { "Shader personalizzato: indica il percorso in ShaderCustom", "Custom shader: set the path in ShaderCustom" },
++    { "Linee di scansione", "Scanlines" },
++    { "Scalatura nitida", "Sharp upscaling (FSR-like)" },
++#endif
+   };
+   if (HudIt_Active())
+     return it;
+@@ -1110,6 +1129,11 @@ static const ShaderChoice kShaders[] = {
+   { "Nessuno", "" },
+   { "Four Swords", "shaders/foursword/foursword.glslp" },
+   { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
++#if defined(__ANDROID__)
++  // Cerdita de Leyenda (MIT, shaders/ of the Android project)
++  { "Linee di scansione", "shaders/scanlines/scanlines.glslp" },
++  { "Scalatura nitida", "shaders/nitido/nitido.glslp" },
++#endif
+ };
+ enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
+ 
+@@ -1456,6 +1480,22 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -146,7 +191,21 @@ index d2b8fb4..ebdfe0b 100644
  // dir: -1/+1 per sinistra/destra, 0 per conferma
  static void Activate(int id, int dir) {
    if (id == kHeaderId)
-@@ -1633,12 +1649,28 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1661,13 @@ static void Activate(int id, int dir) {
+         g_config.modern_map = false;
+       if (bit == kFeatures0_SwordAndItems)
+         Config_ApplySwordAndItems();
++#if defined(__ANDROID__)
++      // Cerdita de Leyenda: on a wide screen without the continuous world the
++      // classic area scroll leaves the bands black for a moment; the fast
++      // transitions avoid it, so they come on with it off
++      if (bit == kFeatures0_ContinuousWorld && !(g_config.features0 & bit) && g_zenv.ppu->extraLeftRight > 0)
++        SetFeature(kFeatures0_FastTransitions, true);
++#endif
+     }
+     break;
+   case kPage_Audio:
+@@ -1633,12 +1680,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {

@@ -1,0 +1,11 @@
+# Líneas de escaneo (Cerdita de Leyenda, MIT): solo las líneas, sin máscara ni curvatura.
+shaders = 1
+
+shader0 = scanlines.glsl
+filter_linear0 = false
+
+parameters = "SCAN_STRENGTH;SCAN_SHARP;SCAN_BOOST"
+
+SCAN_STRENGTH = 0.45
+SCAN_SHARP    = 2.00
+SCAN_BOOST    = 1.10
