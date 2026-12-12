@@ -64,8 +64,11 @@ public class Lanzador extends Activity {
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
-        estado = Ui.texto(this, "", 13, Ui.CREMA, false);
-        estado.setPadding(dp(2), 0, 0, dp(6));
+        // encima de JUGAR: el título del juego (o el progreso mientras se preparan los datos)
+        estado = Ui.texto(this, "", estrecha ? 17 : 20, Ui.ORO, true);
+        estado.setTypeface(Ui.serif());
+        estado.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
+        estado.setPadding(dp(2), 0, 0, dp(8));
         abajo.addView(estado);
 
         LinearLayout fila = new LinearLayout(this);
@@ -145,15 +148,8 @@ public class Lanzador extends Activity {
     }
 
     private void actualizarEstado() {
-        StringBuilder s = new StringBuilder();
-        if (!Datos.hayDatos(this)) {
-            s.append("Faltan los datos del juego: compila el APK con tu ROM.");
-        } else {
-            s.append(Datos.tieneEspanol(this) ? "Listo · en español" : "Listo · en inglés");
-            int n = Datos.pistasMsu(this);
-            if (n > 0) s.append(" · música MSU-1 (").append(n).append(" pistas)");
-        }
-        estado.setText(s);
+        estado.setText(Datos.hayDatos(this) ? "The Legend of Zelda: A Link to the Past"
+            : "Faltan los datos del juego: compila el APK con tu ROM.");
         jugar.setAlpha(Datos.hayDatos(this) ? 1f : 0.5f);
     }
 
