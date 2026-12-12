@@ -41,6 +41,8 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
 1. Sube tus archivos a **Dropbox**, en dos carpetas:
    - `Cerdita`: la ROM USA y la traducción (ROM o parche). Opcional: una imagen cuadrada `icono.jpg`
      (o `.png`) para el icono del APK; se convierte en icono adaptable (círculo, squircle, temático…).
+     Y tus fondos del lanzador: `fondo_panoramico.jpg` (16:9) y `fondo_cuadrado.jpg` (4:3); el lanzador
+     usa el que encaje con la pantalla. Sin ellos dibuja su propia escena en pixel art.
    - `Cerdita-MSU` (opcional): las pistas `.pcm` del pack MSU-1.
 2. Copia el enlace para compartir de cada carpeta (Compartir → Copiar enlace). Vale el enlace normal.
 3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
@@ -120,7 +122,7 @@ Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hac
 | `tools/preparar_roms.py` | Busca tus ROMs por SHA-1 en una carpeta o ZIP y aplica el parche de traducción |
 | `tools/aplicar_parche.py` | Aplica parches IPS y BPS |
 | `tools/make_assets.sh` | Genera `zelda3_assets.dat` (con español si está) y el pack MSU para el APK |
-| `tools/preparar_arte.py` | Icono adaptable del APK a partir de tu imagen `icono.*` (no se versiona) |
+| `tools/preparar_arte.py` | Icono adaptable y fondos del lanzador a partir de tus imágenes `icono.*` y `fondo*.*` (no se versionan) |
 | `tools/new_messages_es.txt` | Mensajes nuevos de Zelda3 HD (poción dorada, objetos de Four Swords) en español |
 | `tools/msu_to_opuz.py` | Convierte el pack MSU-1 `.pcm` a OPUZ con el codificador de zelda3 |
 | `android/app/src/main/cpp` | `libmain.so`: Zelda3 HD y el arranque en Android; `libSDL2.so` |

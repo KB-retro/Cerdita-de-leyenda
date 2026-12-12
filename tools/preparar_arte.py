@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Icono del APK a partir de TU imagen (no se versiona: el repositorio es público).
+"""Icono y fondos del APK a partir de TUS imágenes (no se versionan: el repositorio es público).
 
-  tools/preparar_arte.py <carpeta> <res>
+  tools/preparar_arte.py <carpeta> <res> [<assets>]
 
-Busca en <carpeta> (recursivo) icono.* (o icon*); si no hay, la imagen cuadrada más grande.
-Escribe en <res> mipmap-*/icono_juego*.png y mipmap-anydpi-v26/icono_juego.xml: icono adaptable
-(Android 8+: círculo, squircle, gota…), con capa monocroma para los iconos temáticos de Android 13,
-y el icono redondeado clásico para Android 7.
-(El fondo del lanzador no sale de imágenes: es pixel art dibujado en código, Fondo.java.)
+Busca en <carpeta> (recursivo):
+  icono.* (o icon*; si no hay, la imagen cuadrada más grande) → en <res> mipmap-*/icono_juego*.png y
+      mipmap-anydpi-v26/icono_juego.xml: icono adaptable (Android 8+: círculo, squircle, gota…), con capa
+      monocroma para los iconos temáticos de Android 13, y el icono redondeado clásico para Android 7.
+  fondo*.* → en <assets>/arte/: fondo_cuadrado.jpg (la más estrecha, p. ej. 4:3) y fondo_panoramico.jpg
+      (la más ancha, p. ej. 16:9). El lanzador usa la que mejor encaja con la pantalla; sin ellas dibuja
+      su escena en pixel art (Fondo.java).
 """
 import os
 import sys
@@ -25,6 +27,8 @@ def buscar(carpeta):
             if a.lower().endswith(EXT) and not a.startswith("."):
                 imgs.append(os.path.join(raiz, a))
     icono = None
+    fondos = [p for p in imgs if os.path.basename(p).lower().startswith(("fondo", "wallpaper", "background"))]
+    imgs = [p for p in imgs if p not in fondos]
     for p in imgs:
         if os.path.basename(p).lower().startswith(("icono", "icon")):
             icono = p
@@ -41,7 +45,31 @@ def buscar(carpeta):
         cuadradas = [r for r in resto if 0.85 < r[0] < 1.18 and r[1] >= 256 * 256]
         if cuadradas:
             icono = max(cuadradas, key=lambda r: r[1])[2]
-    return icono
+    return icono, fondos
+
+
+def preparar_fondos(fondos, assets):
+    """La imagen más estrecha → fondo_cuadrado, la más ancha → fondo_panoramico (como mucho 1920 de ancho)."""
+    lista = []
+    for p in fondos:
+        try:
+            im = Image.open(p).convert("RGB")
+        except OSError:
+            continue
+        lista.append((im.width / im.height, im, p))
+    if not lista:
+        return
+    lista.sort(key=lambda r: r[0])
+    destino = os.path.join(assets, "arte")
+    os.makedirs(destino, exist_ok=True)
+    elegidos = {"fondo_cuadrado": lista[0]} if lista[0][0] < 1.55 else {}
+    if lista[-1][0] >= 1.55 or not elegidos:
+        elegidos["fondo_panoramico"] = lista[-1]
+    for nombre, (prop, im, p) in elegidos.items():
+        if im.width > 1920:
+            im = im.resize((1920, round(im.height * 1920 / im.width)), Image.LANCZOS)
+        im.save(os.path.join(destino, nombre + ".jpg"), quality=92, optimize=True)
+        print("Fondo:", os.path.basename(p), "→", nombre + ".jpg", "(%dx%d)" % im.size)
 
 
 def recortar_cuadro(im):
@@ -134,10 +162,15 @@ def icono(origen, res):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    carpeta, res = sys.argv[1:]
-    ico = buscar(carpeta)
+    carpeta, res = sys.argv[1:3]
+    ico, fondos = buscar(carpeta)
+    if len(sys.argv) == 4:
+        if fondos:
+            preparar_fondos(fondos, sys.argv[3])
+        else:
+            print("Sin fondos: el lanzador dibuja su escena en pixel art")
     if ico:
         icono(ico, res)
         print("Icono:", os.path.basename(ico), "→ icono adaptable")

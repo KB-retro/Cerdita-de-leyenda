@@ -2,7 +2,7 @@
 # Genera los datos del juego para el APK a partir de TUS archivos.
 #   tools/make_assets.sh <carpeta_o_zip_con_roms> [carpeta_o_zip_con_msu] [pcm|opuz]
 # Escribe android/app/src/main/assets/: zelda3_assets.dat, idiomas.txt y msu/ (si das un pack MSU);
-# y work/arte/res/ con el icono del APK si junto a las ROMs hay una imagen icono.*.
+# arte/ con tus fondos (fondo*.*) y work/arte/res/ con el icono (icono.*), si los pones junto a las ROMs.
 # Necesita python3 con Pillow y PyYAML (y opuslib, samplerate, numpy + libopus para convertir el MSU).
 set -eu
 cd "$(dirname "$0")/.."
@@ -19,9 +19,9 @@ sh tools/instalar_python.sh
 
 python3 tools/extraer.py "$ROMS" "$W/roms_in"
 python3 tools/preparar_roms.py "$W/roms_in" "$W/roms"
-# Tu imagen para el icono (icono.* junto a las ROMs) → icono adaptable en work/arte/res
+# Tus imágenes junto a las ROMs: icono.* → icono adaptable (work/arte/res); fondo*.* → fondos del lanzador
 rm -rf work/arte
-python3 tools/preparar_arte.py "$W/roms_in" work/arte/res
+python3 tools/preparar_arte.py "$W/roms_in" work/arte/res "$OUT"
 
 Z3=third_party/zelda3
 rm -f $Z3/zelda3_assets.dat

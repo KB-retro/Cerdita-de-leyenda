@@ -2,11 +2,14 @@ package es.kbretro.cerdita;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.view.View;
 
+import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Random;
 
 /**
@@ -18,6 +21,10 @@ import java.util.Random;
  * sin suavizar (píxeles enteros). Tres capas (fondo, medio, delante) se desplazan píxel a píxel a distinta
  * velocidad; encima se animan los rayos, destellos junto a la espada, el brillo que recorre la hoja,
  * luciérnagas y hojas que caen. Se adapta a 4:3, 16:9 o más ancho.
+ *
+ * Si el APK trae tus fondos (assets/arte/fondo_panoramico.* y fondo_cuadrado.*, de tools/preparar_arte.py;
+ * no se versionan), se usa el que mejor encaja con la pantalla, con una respiración lenta (zoom y paneo) y
+ * por encima, en píxeles, destellos junto a la espada, luciérnagas, hojas y el título.
  */
 final class Fondo extends View {
     private static final int ALTO = 180, MARGEN = 12;
@@ -44,6 +51,10 @@ final class Fondo extends View {
     private final Rect dst = new Rect();
     private final long inicio = System.nanoTime();
     private boolean activo = true;
+    // fondo de imagen (tus fondos) y su paint con suavizado
+    private Bitmap imagen;
+    private final Paint suave = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private int pantW, pantH;
 
     // espada (en coordenadas de la capa media)
     private int espX, espArriba, espAbajo, pedY;
@@ -54,7 +65,7 @@ final class Fondo extends View {
     private int rayos;
     // partículas
     private final float[] lucX = new float[26], lucY = new float[26], lucF = new float[26];
-    private final float[] hojX = new float[9], hojY = new float[9], hojF = new float[9];
+    private final float[] hojX = new float[26], hojY = new float[26], hojF = new float[26];
 
     Fondo(Context c) {
         super(c);
@@ -122,20 +133,50 @@ final class Fondo extends View {
         cuadro = new int[w * h];
         bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         dst.set(0, 0, w * escala, h * escala);
+        pantW = nw; pantH = nh;
         prepararTitulo();
+        imagen = cargarImagen(nw / (float) nh);
+        Random p = new Random(5);
+        for (int i = 0; i < lucX.length; i++) { lucX[i] = p.nextFloat(); lucY[i] = 0.25f + p.nextFloat() * 0.7f; lucF[i] = p.nextFloat() * 6.28f; }
+        for (int i = 0; i < hojX.length; i++) { hojX[i] = p.nextFloat(); hojY[i] = p.nextFloat(); hojF[i] = p.nextFloat() * 6.28f; }
+        if (imagen != null) {
+            // la espada de tus fondos está en el centro, de un 36 % a un 74 % de la altura de la imagen
+            float esc = Math.max(nw / (float) imagen.getWidth(), nh / (float) imagen.getHeight());
+            espX = MARGEN + w / 2;
+            espArriba = Math.round((nh / 2f + (0.36f - 0.5f) * imagen.getHeight() * esc) / escala);
+            espAbajo = Math.round((nh / 2f + (0.74f - 0.5f) * imagen.getHeight() * esc) / escala);
+            return;
+        }
         Random r = new Random(1991);
-        int cx = MARGEN + Math.max(Math.round(w * 0.58f), tituloX + tituloW + 24);
-        cx = Math.min(cx, MARGEN + w - 30);
+        // espada en el centro, debajo del título
+        int cx = MARGEN + w / 2;
         espX = cx;
-        pedY = Math.round(h * 0.70f);
+        int g = Math.max(Math.round(h * 0.25f), tituloY + tituloH + 27);
+        pedY = Math.min(Math.round(h * 0.86f), Math.max(Math.round(h * 0.70f), g + 75));
         int suelo = Math.round(h * 0.55f);
         capaLejos(r, cx, suelo);
         capaMedia(r, cx, suelo);
         capaCerca(r, cx);
         prepararRayos(cx - MARGEN);
-        Random p = new Random(5);
-        for (int i = 0; i < lucX.length; i++) { lucX[i] = p.nextFloat(); lucY[i] = 0.25f + p.nextFloat() * 0.7f; lucF[i] = p.nextFloat() * 6.28f; }
-        for (int i = 0; i < hojX.length; i++) { hojX[i] = p.nextFloat(); hojY[i] = p.nextFloat(); hojF[i] = p.nextFloat() * 6.28f; }
+    }
+
+    /** Tu fondo del APK: el cuadrado (4:3) para pantallas estrechas, el panorámico para las anchas. */
+    private Bitmap cargarImagen(float proporcion) {
+        String[] archivos;
+        try { archivos = getContext().getAssets().list("arte"); } catch (Exception e) { return null; }
+        if (archivos == null) return null;
+        String ancho = null, cuadrado = null;
+        for (String a : archivos) {
+            if (a.startsWith("fondo_panoramico")) ancho = a;
+            else if (a.startsWith("fondo_cuadrado")) cuadrado = a;
+        }
+        String elegido = proporcion < 1.55f ? (cuadrado != null ? cuadrado : ancho) : (ancho != null ? ancho : cuadrado);
+        if (elegido == null) return null;
+        try (InputStream in = getContext().getAssets().open("arte/" + elegido)) {
+            return BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void capaLejos(Random r, int cx, int suelo) {
@@ -315,7 +356,7 @@ final class Fondo extends View {
     private void espada(int cx) {
         int[] s = new int[lw * h];
         espAbajo = pedY - 19;
-        int g = Math.round(h * 0.25f);
+        int g = Math.max(Math.round(h * 0.25f), tituloY + tituloH + 27);
         espArriba = g;
         // hoja de 7 píxeles con bisel y acanaladura; más ancha junto a la guarda
         int[] cols = { 0, 1, 0, 2, 1, 2, 3 };
@@ -455,8 +496,8 @@ final class Fondo extends View {
                 if (borde) titulo[i] = 0xFF2A1406;
                 else if (sombra) titulo[i] = 0xC0000000;
             }
-        tituloX = 6;
-        tituloY = 5;
+        tituloX = (w - tituloW) / 2;   // arriba en el centro
+        tituloY = 4;
     }
 
     // ------------------------------------------------------------------ rayos
@@ -508,12 +549,106 @@ final class Fondo extends View {
     }
 
     private void aclarar(int x, int y, int c, float t) {
-        if (x >= 0 && y >= 0 && x < w && y < h) cuadro[y * w + x] = mezcla(cuadro[y * w + x], c, t);
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        int i = y * w + x;
+        cuadro[i] = cuadro[i] == 0 ? ((int) (t * 255) << 24) | c : mezcla(cuadro[i], c, t);
     }
 
     @Override protected void onDraw(Canvas c) {
         if (bmp == null) return;
         float t = (System.nanoTime() - inicio) / 1e9f;
+        if (imagen != null) dibujarImagen(c, t); else dibujarEscena(t);
+        encima(t);
+        bmp.setPixels(cuadro, 0, w, 0, 0, w, h);
+        c.drawBitmap(bmp, null, dst, pinta);
+        // ~30 fotogramas por segundo bastan para el pixel art y gastan menos batería
+        if (activo && getWindowVisibility() == VISIBLE) postInvalidateDelayed(33);
+    }
+
+    /** Tu fondo, con zoom y paneo lentos; encima, en píxeles transparentes, rayos tenues y destellos. */
+    private void dibujarImagen(Canvas c, float t) {
+        float esc = Math.max(pantW / (float) imagen.getWidth(), pantH / (float) imagen.getHeight());
+        float zoom = 1.025f + 0.02f * (float) Math.sin(t * 2 * Math.PI / 28);
+        float px = pantW * 0.008f * (float) Math.sin(t * 2 * Math.PI / 21), py = pantH * 0.006f * (float) Math.sin(t * 2 * Math.PI / 25);
+        c.save();
+        c.translate(pantW / 2f + px, pantH / 2f + py);
+        c.scale(esc * zoom, esc * zoom);
+        c.drawBitmap(imagen, -imagen.getWidth() / 2f, -imagen.getHeight() / 2f, suave);
+        c.restore();
+        Arrays.fill(cuadro, 0);
+        // motas de luz que bajan por el rayo central
+        int ex = espX - MARGEN;
+        for (int k = 0; k < 40; k++) {
+            float ciclo = (t * 0.06f + k * 0.618f) % 1f;
+            int y = Math.round(ciclo * espAbajo);
+            int x = ex + Math.round((float) Math.sin(k * 2.4f + t * 0.4f) * w * 0.06f * (0.4f + ciclo));
+            float b = (float) Math.sin(ciclo * Math.PI);
+            aclarar(x, y, 0xFFF6C8, 0.35f + 0.5f * b);
+        }
+        aura(ex, t, true);
+        destellos(ex, t);
+    }
+
+    /**
+     * Aura de la espada: halo que late alrededor de la hoja, una onda de luz que sale cada 3,5 s y chispas que
+     * suben en espiral desde la hoja.
+     */
+    private void aura(int ex, float t, boolean halo) {
+        int cy = (espArriba + espAbajo) / 2, ry = (espAbajo - espArriba) / 2 + 8;
+        float pulso = 0.6f + 0.4f * (float) Math.sin(t * 2.2f);
+        if (halo) {
+            float rx = 12 + 4 * pulso;
+            for (int y = cy - ry - 6; y <= cy + ry + 6; y++)
+                for (int x = (int) (ex - rx - 2); x <= ex + rx + 2; x++) {
+                    float dx = (x - ex) / rx, dy = (y - cy) / (float) (ry + 6);
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (Math.abs(x - ex) <= 4 && y > espArriba - 2) continue;   // la hoja se sigue viendo
+                    float f = (1f - d) * 0.6f * pulso;
+                    if (f > 0 && umbral(x, y, f)) aclarar(x, y, d < 0.5f ? 0xF0FFFF : 0xB8F4FF, 0.22f + 0.3f * (1f - d));
+                }
+        }
+        // onda que se expande desde la espada
+        float fase = (t % 3.5f) / 1.6f;
+        if (fase < 1f) {
+            float rx = 6 + fase * w * 0.22f, rr = ry * (0.6f + fase * 0.9f);
+            float alfa = (1f - fase) * 0.8f;
+            int n = (int) (rx * 7);
+            for (int k = 0; k < n; k++) {
+                double a = 2 * Math.PI * k / n;
+                int x = Math.round(ex + (float) Math.cos(a) * rx), y = Math.round(cy + (float) Math.sin(a) * rr);
+                if (umbral(x, y, alfa)) aclarar(x, y, 0xC8F8FF, 0.25f + 0.5f * alfa);
+            }
+        }
+        // chispas que suben en espiral
+        for (int k = 0; k < 18; k++) {
+            float ciclo = (t * 0.32f + k * 0.0557f * 17) % 1f;
+            float y0 = espAbajo - (k * 37 % 100) / 100f * (espAbajo - espArriba);
+            int y = Math.round(y0 - ciclo * (y0 - espArriba + 40));
+            float giro = t * 2.5f + k * 1.3f;
+            int x = Math.round(ex + (float) Math.sin(giro) * (4 + ciclo * 14));
+            float b = (float) Math.sin(ciclo * Math.PI);
+            if (b < 0.15f) continue;
+            boolean delante = Math.cos(giro) > 0;
+            aclarar(x, y, k % 4 == 0 ? 0xFFE9A0 : 0xD8FCFF, (delante ? 0.55f : 0.3f) + 0.4f * b);
+            if (b > 0.7f && delante) aclarar(x, y + 1, 0x9CF4FF, 0.35f);
+        }
+    }
+
+    private void destellos(int ex, float t) {
+        for (int k = 0; k < 9; k++) {
+            float ciclo = (t * 0.55f + k * 0.37f) % 1f;
+            int sx = ex + (((k * 73) % 41) - 20) * 2 / 3 + (k % 2 == 0 ? 4 : -4), sy = espArriba - 20 + (k * 29) % Math.max(1, espAbajo - espArriba + 15);
+            if (ciclo > 0.5f) continue;
+            float b = (float) Math.sin(ciclo * 2 * Math.PI);
+            int col = k % 3 == 0 ? 0xFFE27A : 0x9CF4FF;
+            pixel(sx, sy, 0xFFFFFF);
+            if (b > 0.35f) { pixel(sx - 1, sy, col); pixel(sx + 1, sy, col); pixel(sx, sy - 1, col); pixel(sx, sy + 1, col); }
+            if (b > 0.8f) { pixel(sx - 2, sy, col); pixel(sx + 2, sy, col); pixel(sx, sy - 2, col); pixel(sx, sy + 2, col); }
+        }
+    }
+
+    /** La escena dibujada en código (sin tus fondos). */
+    private void dibujarEscena(float t) {
         // las capas se desplazan píxel a píxel: lejos poco, delante más
         int dl = MARGEN + Math.round(3f * (float) Math.sin(t * 2 * Math.PI / 34));
         int dm = MARGEN + Math.round(6f * (float) Math.sin(t * 2 * Math.PI / 34));
@@ -539,6 +674,7 @@ final class Fondo extends View {
                 if (f > 0 && umbral(x, y, f)) cuadro[y * w + x] = mezcla(cuadro[y * w + x], LUZ, 0.35f);
             }
         capa(espadaCapa, lw, dm, cuadro, w, h, false);
+        aura(ex, t, false);
         // brillo que recorre la hoja de abajo arriba cada 4 s
         float fase = (t % 4f) / 0.7f;
         if (fase < 1f) {
@@ -546,19 +682,12 @@ final class Fondo extends View {
             for (int k = 0; k < 4; k++) { pixel(ex - 3, y + k, 0xFFFFFF); pixel(ex - 2, y + k, 0xFFFFFF); }
             pixel(ex - 1, y + 1, 0xFFFFFF); pixel(ex - 1, y + 2, 0xFFFFFF);
         }
-        // destellos alrededor de la espada
-        for (int k = 0; k < 9; k++) {
-            float ciclo = (t * 0.55f + k * 0.37f) % 1f;
-            int sx = ex + (((k * 73) % 41) - 20) * 2 / 3 + (k % 2 == 0 ? 4 : -4), sy = espArriba - 20 + (k * 29) % Math.max(1, espAbajo - espArriba + 15);
-            if (ciclo > 0.5f) continue;
-            float b = (float) Math.sin(ciclo * 2 * Math.PI);
-            int col = k % 3 == 0 ? 0xFFE27A : 0x9CF4FF;
-            pixel(sx, sy, 0xFFFFFF);
-            if (b > 0.35f) { pixel(sx - 1, sy, col); pixel(sx + 1, sy, col); pixel(sx, sy - 1, col); pixel(sx, sy + 1, col); }
-            if (b > 0.8f) { pixel(sx - 2, sy, col); pixel(sx + 2, sy, col); pixel(sx, sy - 2, col); pixel(sx, sy + 2, col); }
-        }
+        destellos(ex, t);
         capa(cerca, lw, dc, cuadro, w, h, false);
+    }
 
+    /** Lo que va encima de los dos fondos: luciérnagas, hojas y el título. */
+    private void encima(float t) {
         // luciérnagas
         for (int k = 0; k < lucX.length; k++) {
             float y = ((lucY[k] - t * 0.012f * (1 + k % 3)) % 0.75f + 0.75f) % 0.75f + 0.25f;
@@ -569,15 +698,18 @@ final class Fondo extends View {
             pixel(px, py, b > 0.7f ? 0xFFFFD0 : 0xE8E070);
             if (b > 0.6f) { aclarar(px - 1, py, 0xD8E070, 0.5f); aclarar(px + 1, py, 0xD8E070, 0.5f); aclarar(px, py - 1, 0xD8E070, 0.5f); aclarar(px, py + 1, 0xD8E070, 0.5f); }
         }
-        // hojas que caen
+        // hojas que caen de las copas, girando y mecidas por el viento
+        int[][] formas = { { 0, 0, 1, 0, 2, 0, 1, -1 }, { 0, 0, 1, 1, 0, 1, 1, 0 }, { 0, 0, 0, 1, 0, 2, -1, 1 }, { 0, 0, 1, -1, 1, 0, 0, 1 } };
+        int[][] colores = { { 0x8CB848, 0x5C8A34 }, { 0xD8A03A, 0xA86E22 }, { 0xB8C850, 0x7C9038 }, { 0xE0C060, 0xB08A30 } };
         for (int k = 0; k < hojX.length; k++) {
-            float y = (hojY[k] + t * 0.035f) % 1.05f;
-            float x = (hojX[k] + 0.04f * (float) Math.sin(t * 1.1f + hojF[k]) + t * 0.008f) % 1f;
+            float vel = 0.025f + (k % 5) * 0.007f;
+            float y = (hojY[k] + t * vel) % 1.08f - 0.04f;
+            float viento = 0.05f * (float) Math.sin(t * 0.9f + hojF[k]) + 0.02f * (float) Math.sin(t * 2.3f + hojF[k] * 2);
+            float x = ((hojX[k] + viento + t * 0.006f) % 1f + 1f) % 1f;
             int px = Math.round(x * w), py = Math.round(y * h);
-            boolean giro = Math.sin(t * 3 + hojF[k]) > 0;
-            int col = k % 2 == 0 ? 0xD89A3A : 0x8CB848;
-            pixel(px, py, col);
-            pixel(px + (giro ? 1 : 0), py + (giro ? 0 : 1), mezcla(col, 0, 0.3f) & 0xFFFFFF);
+            int f = ((int) (t * (2 + k % 3) + hojF[k] * 3)) & 3;
+            int[] forma = formas[f], col = colores[k % colores.length];
+            for (int q = 0; q < forma.length; q += 2) pixel(px + forma[q], py + forma[q + 1], q < 4 ? col[0] : col[1]);
         }
         // título
         for (int y = 0; y < tituloH; y++)
@@ -586,12 +718,8 @@ final class Fondo extends View {
                 if (v == 0) continue;
                 int xx = tituloX + x, yy = tituloY + y;
                 if (xx >= w || yy >= h) continue;
-                cuadro[yy * w + xx] = (v >>> 24) == 0xFF ? v : mezcla(cuadro[yy * w + xx], 0, 0.55f);
+                int fondo = cuadro[yy * w + xx];
+                cuadro[yy * w + xx] = (v >>> 24) == 0xFF ? v : fondo == 0 ? 0x8C000000 : mezcla(fondo, 0, 0.55f);
             }
-
-        bmp.setPixels(cuadro, 0, w, 0, 0, w, h);
-        c.drawBitmap(bmp, null, dst, pinta);
-        // ~30 fotogramas por segundo bastan para el pixel art y gastan menos batería
-        if (activo && getWindowVisibility() == VISIBLE) postInvalidateDelayed(33);
     }
 }

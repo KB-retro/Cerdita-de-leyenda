@@ -19,6 +19,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - `tools/new_messages_es.txt`: mensajes 398-405 de Zelda3 HD en español (alfabeto de la ROM ES: sin X, w, ; - ').
 - Datos: `tools/make_assets.sh <roms> [msu] [opuz|pcm]` → `android/app/src/main/assets/`; `icono.*` junto a las
   ROMs → `work/arte/res` (icono adaptable, `tools/preparar_arte.py`; Gradle lo usa si existe). Nombre de la app: Zelda HD.
-- Fondo del lanzador: pixel art en código (`Fondo.java`), nada de imágenes del juego en el repo.
+- Fondo del lanzador: `fondo*.*` junto a las ROMs → assets/arte/fondo_{cuadrado,panoramico}.jpg (se elige por
+  proporción); si no hay, pixel art en código (`Fondo.java`). Encima: título, aura de la espada, hojas. Nada de arte en el repo.
 - Opciones del lanzador = secciones/textos de `src/hd_menu.c` (traducción kTrEs); GLES: arreglos Mali en el parche.
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
