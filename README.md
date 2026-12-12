@@ -44,6 +44,9 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
      (16:9) o `fondo_cuadrado.jpg` (4:3), mandan los tuyos.
    - `Cerdita-MSU` (opcional): las pistas `.pcm` del pack MSU-1.
 2. Copia el enlace para compartir de cada carpeta (Compartir → Copiar enlace). Vale el enlace normal.
+   **O con Google Drive**: sube cada carpeta como un **.zip** (Drive no descarga carpetas por enlace),
+   compártelo como «Cualquier persona con el enlace» y copia el enlace del archivo; el workflow se
+   salta el aviso de los archivos grandes.
 3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
 
    | Secreto | Valor |
