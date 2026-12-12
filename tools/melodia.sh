@@ -1,6 +1,7 @@
 #!/bin/sh
-# Melodía del lanzador: una pista del pack MSU (por defecto la 11, la Fuente de las hadas) → <salida>/melodia.ogg
-# y <salida>/melodia.txt (punto de bucle en ms, del encabezado MSU1 del .pcm).
+# Melodía del lanzador: una pista del pack MSU (por defecto la 11, la Fuente de las hadas) → <salida>/melodia.flac
+# (sin pérdida: el bucle cae justo en su muestra) y <salida>/melodia.txt (punto de bucle en muestras, del
+# encabezado MSU1 del .pcm; Melodia.java lo toca sin cortes).
 #   tools/melodia.sh <carpeta_con_los_pcm> <salida> [pista]
 set -eu
 DIR=$1; OUT=$2; N=${3:-11}
@@ -13,7 +14,8 @@ import struct, sys
 with open(sys.argv[1], 'rb') as f:
     cab = f.read(8)
 bucle = struct.unpack('<I', cab[4:8])[0] if cab[:4] == b'MSU1' else 0
-open(sys.argv[2], 'w').write(str(bucle * 1000 // 44100) + '\n')
+open(sys.argv[2], 'w').write(str(bucle) + '\n')
 PY
-tail -c +9 "$f" | ffmpeg -v error -f s16le -ar 44100 -ac 2 -i - -c:a libvorbis -q:a 4 -y "$OUT/melodia.ogg"
-echo "Melodía del lanzador: $(basename "$f") → melodia.ogg (bucle en $(cat "$OUT/melodia.txt") ms)"
+tail -c +9 "$f" | ffmpeg -v error -f s16le -ar 44100 -ac 2 -i - -c:a flac -compression_level 8 -y "$OUT/melodia.flac"
+rm -f "$OUT/melodia.ogg"
+echo "Melodía del lanzador: $(basename "$f") → melodia.flac ($(du -k "$OUT/melodia.flac" | cut -f1) KB, bucle en la muestra $(cat "$OUT/melodia.txt"))"
