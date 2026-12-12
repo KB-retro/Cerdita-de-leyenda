@@ -129,4 +129,3 @@ Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hac
   Linux, mejoras en español, selector de shaders y CRT MIT.
 - [SDL2](https://libsdl.org) (zlib).
 - La traducción al español es obra de sus autores (romhacking.net, traducción 2195). No se incluye aquí.
-- Inspirado en el flujo de [Mewgatitos](https://github.com/KB-retro/Mewgatitos).
