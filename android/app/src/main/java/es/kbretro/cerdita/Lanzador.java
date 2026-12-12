@@ -25,11 +25,12 @@ import android.widget.Toast;
 
 /**
  * Pantalla de inicio de Zelda HD, como la de Mewgatitos: fondo animado a pantalla completa (pixel art,
- * Fondo.java), JUGAR que late y una fila de iconos abajo (Opciones, Partidas, Música, Datos, Ayuda, Salir).
+ * Fondo.java), JUGAR que late y una fila de iconos abajo (Opciones, copia y restaurar partida, opciones por
+ * defecto, Salir).
  * Con el mando: cruceta para elegir, A para entrar, B para salir de los diálogos, START = jugar.
  */
 public class Lanzador extends Activity {
-    private static final int PEDIR_MSU = 1, PEDIR_DATOS = 2, EXPORTAR = 3, IMPORTAR = 4;
+    private static final int EXPORTAR = 3, IMPORTAR = 4;
 
     private Fondo fondo;
     private TextView estado, consola;
@@ -86,20 +87,19 @@ public class Lanzador extends Activity {
         });
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[][] iconos = { { "⚙", "Opciones" }, { "💾", "Partidas" }, { "🎵", "Música" }, { "📂", "Datos" }, { "❔", "Ayuda" }, { "✕", "Salir" } };
+        String[][] iconos = { { "⚙", "Opciones" }, { "💾", "Copia" }, { "📥", "Restaurar" }, { "↺", "Por defecto" }, { "✕", "Salir" } };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
-            this::partidas,
-            this::importarMsu,
-            this::importarDatos,
-            this::ayuda,
+            this::copia,
+            this::restaurarPartida,
+            this::opcionesPorDefecto,
             this::salir,
         };
         for (int i = 0; i < iconos.length; i++) {
             Button bt = Ui.icono(this, iconos[i][0], iconos[i][1]);
             Runnable r = acciones[i];
             bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado), dp(lado));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado + 18), dp(lado));
             lp.leftMargin = dp(estrecha ? 5 : 8);
             fila.addView(bt, lp);
         }
@@ -144,7 +144,7 @@ public class Lanzador extends Activity {
     private void actualizarEstado() {
         StringBuilder s = new StringBuilder();
         if (!Datos.hayDatos(this)) {
-            s.append("Faltan los datos del juego: compila el APK con tu ROM o usa «Datos».");
+            s.append("Faltan los datos del juego: compila el APK con tu ROM.");
         } else {
             s.append(Datos.tieneEspanol(this) ? "Listo · en español" : "Listo · en inglés");
             int n = Datos.pistasMsu(this);
@@ -173,53 +173,45 @@ public class Lanzador extends Activity {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
     }
 
-    private void partidas() {
+    /** Copia de seguridad de las partidas (batería, autoguardado y estados) en un .zip. */
+    private void copia() {
         dialogo()
-            .setTitle("💾 Partidas")
-            .setMessage(Partidas.resumen(this) + "\n\nLas partidas se guardan como en la consola; los estados, desde el menú "
-                + "de pausa (botón Atrás) o en «Partidas» del menú del juego. Puedes hacer una copia de seguridad en un .zip.")
-            .setPositiveButton("Copia de seguridad", (d, w) -> {
+            .setTitle("💾 Copia de seguridad")
+            .setMessage(Partidas.resumen(this) + "\n\nSe guardan en un .zip donde elijas.")
+            .setPositiveButton("Guardar copia", (d, w) -> {
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/zip");
                 i.putExtra(Intent.EXTRA_TITLE, "zelda-hd-partidas.zip");
                 startActivityForResult(i, EXPORTAR);
             })
-            .setNeutralButton("Restaurar copia", (d, w) -> {
+            .setNegativeButton("Cancelar", null)
+            .show();
+    }
+
+    private void restaurarPartida() {
+        dialogo()
+            .setTitle("📥 Restaurar partida")
+            .setMessage("Elige un .zip de copia de seguridad. Las partidas actuales se sustituyen (quedan como .bak).")
+            .setPositiveButton("Elegir copia", (d, w) -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
                 startActivityForResult(i, IMPORTAR);
             })
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cancelar", null)
             .show();
     }
 
-    private void importarMsu() {
-        int n = Datos.pistasMsu(this);
+    private void opcionesPorDefecto() {
         dialogo()
-            .setTitle("🎵 Música MSU-1")
-            .setMessage((n > 0 ? "Tienes " + n + " pistas MSU-1 (" + Datos.formatoMsu(this) + ") dentro de la app. Se eligen entre "
-                + "original, MSU-1 y MSU-1 Deluxe en Opciones › Audio.\n\n" : "")
-                + "Puedes poner otro pack: elige la carpeta con las pistas (.pcm u .opuz, por ejemplo pista-1.pcm). "
-                + "Se copia a la app y sustituye al anterior.\n\nTambién puedes copiarlo por USB a Android/data/" + getPackageName() + "/files/msu/.")
-            .setPositiveButton("Elegir carpeta", (d, w) -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PEDIR_MSU))
-            .setNegativeButton("Cerrar", null)
-            .show();
-    }
-
-    private void importarDatos() {
-        dialogo()
-            .setTitle("📂 Datos del juego")
-            .setMessage("Si tu APK ya trae los datos, no hace falta nada.\n\nSi no, elige un zelda3_assets.dat generado a partir de "
-                + "tu ROM con tools/make_assets.sh (ver README).")
-            .setPositiveButton("Elegir archivo", (d, w) -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                startActivityForResult(i, PEDIR_DATOS);
+            .setTitle("↺ Opciones por defecto")
+            .setMessage("¿Restablecer todas las opciones del juego a sus valores por defecto? Las partidas no se tocan.")
+            .setPositiveButton("Restablecer", (d, w) -> {
+                try { Ajustes.restaurar(this); aviso("Opciones restablecidas"); }
+                catch (Exception e) { aviso("Error: " + e.getMessage()); }
             })
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cancelar", null)
             .show();
     }
 
@@ -238,16 +230,6 @@ public class Lanzador extends Activity {
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         switch (req) {
-            case PEDIR_MSU:
-                enSegundoPlano("Copiando la música…", () -> {
-                    int n = Datos.importarMsu(this, uri, t -> ui.post(() -> estado.setText(t)));
-                    Datos.activarMsu(this);
-                    aviso(n + " pistas MSU copiadas");
-                });
-                break;
-            case PEDIR_DATOS:
-                enSegundoPlano("Importando…", () -> { Datos.importarDatos(this, uri); aviso("Datos importados"); });
-                break;
             case EXPORTAR:
                 enSegundoPlano("Guardando la copia…", () -> aviso(Partidas.exportar(this, uri) + " archivos guardados en la copia"));
                 break;
@@ -274,26 +256,6 @@ public class Lanzador extends Activity {
                 if (err != null) Toast.makeText(this, "Error: " + err, Toast.LENGTH_LONG).show();
             });
         }).start();
-    }
-
-    private void ayuda() {
-        dialogo()
-            .setTitle("❔ Ayuda")
-            .setMessage("Con mando (AYN Odin, Anbernic, Retroid… o uno conectado): se juega con los botones de la consola. "
-                + "R3 (clic del stick derecho) abre el menú de opciones del juego; el botón Atrás o Inicio, el menú de pausa "
-                + "(guardar y cargar estado, reiniciar, volver aquí).\n\n"
-                + "En pantalla táctil: cruceta a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y Start abajo; "
-                + "MENÚ (opciones del juego) y ⟲ (mantener para rebobinar) arriba en el centro.\n\n"
-                + "Opciones: son las mismas que las del menú del juego (mejoras HD, efectos, shaders, mapas, objetos…), "
-                + "en las mismas secciones. Lo que cambies aquí se ve en el juego y al revés. «Consola › Ajustar a esta "
-                + "consola» pone el formato de pantalla y los hercios de tu aparato.\n\n"
-                + "Funciona con Snapdragon (Adreno) y con MediaTek/Exynos (Mali). Si algo se ve mal, prueba Opciones › "
-                + "General › Motor gráfico › SDL.\n\n"
-                + "Hecho con Zelda3 HD (github.com/arcadematicas/zelda3, sobre ghost19880/zelda3 y snesrev/zelda3) y SDL. "
-                + "No contiene nada del juego: los datos salen de tu propia ROM. The Legend of Zelda pertenece a Nintendo; "
-                + "este proyecto de aficionados no está afiliado a Nintendo.")
-            .setPositiveButton("Vale", null)
-            .show();
     }
 
     private int dp(float v) { return Ui.dp(this, v); }

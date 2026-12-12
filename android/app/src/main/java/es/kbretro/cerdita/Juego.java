@@ -53,15 +53,26 @@ public class Juego extends SDLActivity {
         if (mando != null && mando.getVisibility() == Mando.VISIBLE) mando.setVisibility(Mando.GONE);
     }
 
+    private long atrasDesde;
+    private boolean atrasLargo;
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         boolean deMando = esMando(e.getDevice(), e.getSource());
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && !deMando) {
-            if (e.getAction() == KeyEvent.ACTION_UP) menuRapido();
-            return true;
-        }
-        // Botón Guía/Modo de algunos mandos = menú rápido
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (e.getAction() == KeyEvent.ACTION_UP) menuRapido();
+        // Atrás (o Guía/Modo) = menú rápido del juego, como Esc en el port de PC (abre y cierra el menú HD).
+        // Mantenerlo pulsado abre la pausa del lanzador (estados, botones, volver al lanzador).
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_ESCAPE) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (e.getRepeatCount() == 0) { atrasLargo = false; atrasDesde = e.getEventTime(); }
+                else if (!atrasLargo && e.getEventTime() - atrasDesde >= 600) { atrasLargo = true; menuRapido(); }
+            } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                if (!atrasLargo && !menuAbierto) {
+                    if (e.getEventTime() - atrasDesde >= 600) menuRapido();
+                    else Mando.pulsar(KeyEvent.KEYCODE_ESCAPE);
+                }
+                atrasLargo = false;
+            }
+            if (deMando) usandoMando();
             return true;
         }
         if (deMando) usandoMando();

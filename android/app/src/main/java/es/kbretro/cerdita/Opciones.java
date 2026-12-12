@@ -2,7 +2,6 @@ package es.kbretro.cerdita;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -29,7 +28,7 @@ import java.util.function.IntSupplier;
  * L/R cambia de sección y B vuelve.
  */
 public class Opciones extends Activity {
-    private static final String[] SECCIONES = { "General", "Gráficos", "Interfaz", "Juego", "Objetos", "Audio", "Controles", "Consola" };
+    private static final String[] SECCIONES = { "General", "Gráficos", "Interfaz", "Juego", "Objetos", "Audio", "Controles", "Créditos" };
     private static final String[] NO_SI = { "No", "Sí" };
 
     private Ini ini;
@@ -37,6 +36,7 @@ public class Opciones extends Activity {
     private LinearLayout lista, pestanas;
     private ScrollView scroll;
     private Fondo fondo;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** Una opción: nombre, valores que se muestran y cómo se lee y se guarda. */
     private static final class Op {
@@ -272,11 +272,16 @@ public class Opciones extends Activity {
 
     // ------------------------------------------------------------------ opciones
 
+    /** Claves del ini de la sección que se está construyendo (para «Restablecer esta sección»). */
+    private final List<String[]> claves = new ArrayList<>();
+
     private Op si(String sec, String clave, String nombre, boolean def) {
+        claves.add(new String[] { sec, clave });
         return new Op(nombre, NO_SI, () -> ini.getBool(sec, clave, def) ? 1 : 0, v -> ini.set(sec, clave, v == 1));
     }
 
     private Op lista(String sec, String clave, String nombre, String[] mostrados, String[] valoresIni, int def) {
+        claves.add(new String[] { sec, clave });
         return new Op(nombre, mostrados, () -> {
             String v = ini.get(sec, clave, null);
             if (v == null) return def;
@@ -285,38 +290,22 @@ public class Opciones extends Activity {
         }, i -> ini.set(sec, clave, valoresIni[i]));
     }
 
-    private Op pref(String clave, String nombre, String[] mostrados, int[] valores, int def) {
-        SharedPreferences p = Ajustes.prefs(this);
-        return new Op(nombre, mostrados, () -> {
-            int v = p.getInt(clave, def);
-            for (int i = 0; i < valores.length; i++) if (valores[i] == v) return i;
-            return 0;
-        }, i -> p.edit().putInt(clave, valores[i]).apply());
-    }
-
     private List<Object> opciones(int s) {
         List<Object> o = new ArrayList<>();
+        claves.clear();
         final String G = "General", GR = "Graphics", F = "Features", S = "Sound";
         switch (s) {
-            case 0: // General (como la página General del menú del juego, con la pantalla del móvil)
-                o.add("Pantalla");
-                o.add(new Op("Formato de imagen", Ajustes.FORMATOS_TXT, () -> Ajustes.formato(ini), v -> Ajustes.setFormato(ini, v)));
-                o.add(new Op("Pantalla de 240 líneas", NO_SI, () -> Ajustes.extendY(ini) ? 1 : 0, v -> Ajustes.setExtendY(ini, v == 1)));
-                o.add(new Op("Motor gráfico", Ajustes.MOTOR_TXT, () -> Ajustes.motor(ini), v -> ini.set(GR, "OutputMethod", Ajustes.MOTOR[v])));
-                o.add(lista(GR, "LinearFiltering", "Filtrado", new String[] { "Píxeles nítidos", "Suave", "Suave + página negra" }, new String[] { "0", "1", "2" }, 0));
+            case 0: // General (en Android siempre a pantalla completa y al formato de la pantalla)
                 o.add("Rendimiento");
                 o.add(si(G, "VSync", "VSync", true));
-                o.add(si(G, "DisableFrameDelay", "Sin espera entre fotogramas", false));
                 o.add("Idioma");
                 o.add(idioma());
-                o.add("Partidas");
-                o.add(si(G, "Autosave", "Continuar donde lo dejaste", true));
                 break;
             case 1: // Gráficos
                 o.add("Aspecto HD");
                 o.add(si(GR, "HighRefreshInterpolation", "Fluidez por encima de 60 Hz", false));
                 o.add(si(GR, "DynamicLighting", "Iluminación dinámica", false));
-                o.add(si(GR, "EnhancedMode7", "Modo 7 mejorado", true));
+                o.add(si(GR, "EnhancedMode7", "Mode7 mejorado", true));
                 o.add(si(GR, "SharpTriforce", "Trifuerza y cristales en 3D", true));
                 o.add("Shader");
                 o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "CRT MIT" },
@@ -338,7 +327,6 @@ public class Opciones extends Activity {
                 o.add(si(GR, "FxPitDepth", "Habitación bajo los pozos", false));
                 o.add(si(GR, "DimFlashes", "Menos destellos (VC)", false));
                 o.add(si(GR, "DimFlashesGba", "Menos destellos (GBA)", false));
-                o.add("Los shaders y la Trifuerza en 3D necesitan el motor OpenGL ES.");
                 break;
             case 2: // Interfaz
                 o.add("HUD");
@@ -405,60 +393,96 @@ public class Opciones extends Activity {
                 o.add(si(S, "Mute", "Silencio", false));
                 o.add(si(S, "EnableAudio", "Activar audio", true));
                 o.add(lista(S, "Volume", "Volumen", porcentajes(), valores0a100(), 10));
+                if (Ajustes.musica(ini) == 0) {
+                    String[] f = { "48000", "44100", "32000", "22050", "11025" };
+                    o.add(lista(S, "AudioFreq", "Frecuencia", f, f, 1));
+                }
+                String[] buf = { "512", "1024", "2048", "4096" };
+                o.add(lista(S, "AudioSamples", "Buffer", buf, buf, 0));
                 o.add(lista(S, "AudioChannels", "Canales", new String[] { "Mono", "Estéreo" }, new String[] { "1", "2" }, 1));
-                o.add(lista(S, "AudioSamples", "Buffer", new String[] { "256", "512", "1024", "2048" }, new String[] { "256", "512", "1024", "2048" }, 1));
                 o.add("Música y sonidos");
                 o.add(si(S, "AlbwMusic", "Música como en A Link Between Worlds", true));
                 o.add(si(F, "DisableLowHealthBeep", "Sin pitido de vida baja", false));
-                o.add("Música MSU");
-                int pistas = Datos.pistasMsu(this);
-                if (pistas > 0) {
-                    o.add(new Op("Música", Ajustes.MUSICA_TXT, () -> Ajustes.musica(ini), v -> Ajustes.setMusica(this, ini, v)));
-                    o.add(si(S, "ResumeMSU", "Reanudar MSU", false));
-                    o.add(pistas + " pistas MSU (" + Datos.formatoMsu(this) + ") dentro de la app.");
-                } else {
-                    o.add("No hay pistas MSU. Puedes añadirlas con «Música» en la pantalla de inicio.");
+                if (Datos.pistasMsu(this) > 0) {
+                    o.add("Música MSU");
+                    o.add(new Op("Activar MSU", NO_SI, () -> Ajustes.musica(ini) != 0 ? 1 : 0, v -> {
+                        Ajustes.setMusica(this, ini, v == 0 ? 0 : 1);
+                        ui.post(() -> construir(false));
+                    }));
+                    if (Ajustes.musica(ini) != 0) {
+                        boolean opuz = "opuz".equals(Datos.formatoMsu(this));
+                        o.add(new Op("Versión MSU", opuz ? new String[] { "OPUZ", "OPUZ Deluxe" } : new String[] { "MSU", "MSU Deluxe" },
+                            () -> Ajustes.musica(ini) == 2 ? 1 : 0, v -> Ajustes.setMusica(this, ini, v + 1)));
+                        o.add(si(S, "ResumeMSU", "Reanudar MSU", false));
+                    }
                 }
                 break;
-            case 6: // Controles
-                o.add("Botones en pantalla");
-                o.add(pref("botones_modo", "Mostrar", new String[] { "Automático", "Siempre", "Nunca" }, new int[] { 0, 1, 2 }, 0));
-                o.add(pref("opacidad", "Opacidad", porcentajesDesde(20), pasos(20, 100, 10), 45));
-                o.add(pref("tamano", "Tamaño", porcentajesDesde(60), pasos(60, 150, 10), 100));
-                o.add(new Op("Vibrar al pulsar", NO_SI, () -> Ajustes.vibrar(this) ? 1 : 0,
-                    v -> Ajustes.prefs(this).edit().putBoolean("vibrar", v == 1).apply()));
-                o.add("Automático: se ocultan en consolas con mando integrado y al usar un mando; tocar la pantalla los vuelve a mostrar.");
-                o.add("Mando");
+            case 6: // Controles (los botones se cambian dentro del juego, en su menú de Controles)
                 o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 0));
-                o.add("Menú de opciones del juego: R3 en el mando, MENÚ en pantalla. Los botones del mando y del teclado se cambian en "
-                    + "Controles, dentro de ese menú. Mantén ⟲ para rebobinar.");
+                o.add(new Accion("Restaurar teclas predeterminadas", () -> {
+                    try { Ajustes.restaurarTeclas(this, ini); ini = Ajustes.abrir(this); Toast.makeText(this, "Teclas predeterminadas", Toast.LENGTH_SHORT).show(); }
+                    catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+                }));
                 break;
-            case 7: // Consola
-                o.add("Este aparato");
-                o.add(Consola.resumen(this));
-                o.add(new Accion("Ajustar a esta consola", this::ajustarConsola));
-                o.add("Pone el formato de imagen de la pantalla, 60/120 Hz, VSync, los botones en pantalla y el motor gráfico "
-                    + "recomendados para este aparato (Snapdragon/Adreno o Mali).");
-                o.add("Restaurar");
-                o.add(new Accion("Restaurar todas las opciones", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setMessage("¿Volver a las opciones recomendadas? Se pierden los cambios del menú del juego (no las partidas).")
-                    .setPositiveButton("Restaurar", (d, w) -> {
-                        try { Ajustes.restaurar(this); ini = Ajustes.abrir(this); construir(true); }
-                        catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
-                    })
-                    .setNegativeButton("Cancelar", null)
-                    .show()));
+        }
+        if (s < 7) {
+            List<String[]> estas = new ArrayList<>(claves);
+            int sec = s;
+            o.add(new Accion("Restablecer esta sección", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setMessage("¿Restablecer las opciones de «" + SECCIONES[sec] + "» a sus valores por defecto?")
+                .setPositiveButton("Restablecer", (d, w) -> restablecer(sec, estas))
+                .setNegativeButton("Cancelar", null)
+                .show()));
+        }
+        switch (s) {
+            case 7: // Créditos
+                o.add("The Legend of Zelda: A Link to the Past");
+                o.add(normal("Juego original © 1991 Nintendo."));
+                o.add("zelda3");
+                o.add(normal("Reimplementación en C del juego: snesrev y colaboradores."));
+                o.add("Zelda3 HD");
+                o.add(normal("Mejoras HD, menú de opciones y efectos: ghost19880 y arcadematicas."));
+                o.add("SDL2");
+                o.add(normal("Biblioteca multimedia: Sam Lantinga y el equipo de SDL (libsdl.org)."));
+                o.add("Shaders");
+                o.add(normal("Four Swords y CRT MIT, de sus autores, incluidos en Zelda3 HD."));
+                o.add("Traducción y música MSU-1");
+                o.add(normal("Traducción al español y pistas MSU-1: de sus respectivos autores."));
+                o.add("Cerdita de Leyenda · port para Android");
+                o.add(normal("@Cerebrosolido (KB-retro): port para Android, lanzador y adaptación a Odin 2 Portal y RG477M. Programado con Claude (Anthropic)."));
                 break;
         }
         return o;
     }
 
-    private void ajustarConsola() {
-        Ajustes.perfilConsola(this, ini);
-        guardar();
-        construir(false);
-        Toast.makeText(this, "Ajustado para " + Consola.nombre(), Toast.LENGTH_LONG).show();
+    private void restablecer(int sec, List<String[]> estas) {
+        try {
+            Ini def = Ajustes.plantilla(this);
+            for (String[] k : estas) {
+                String v = def.get(k[0], k[1], null);
+                if (v == null) ini.quitar(k[0], k[1]); else ini.set(k[0], k[1], v);
+            }
+            if (sec == 0) { // idioma: el de los datos
+                if (Datos.tieneEspanol(this)) ini.set("General", "Language", "es"); else ini.quitar("General", "Language");
+            } else if (sec == 5) { // música: MSU si la app trae pistas
+                Ajustes.setMusica(this, ini, Datos.pistasMsu(this) > 0 ? 1 : 0);
+                String r = def.get("Sound", "ResumeMSU", null);
+                if (r != null) ini.set("Sound", "ResumeMSU", r);
+            } else if (sec == 6) {
+                Ajustes.restaurarTeclas(this, ini);
+            }
+            guardar();
+            Ajustes.prepararIni(this);
+            ini = Ajustes.abrir(this);
+            construir(true);
+            Toast.makeText(this, SECCIONES[sec] + ": valores por defecto", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
+
+    /** Texto normal (no cabecera) en la lista. */
+    private static CharSequence normal(String s) { return new android.text.SpannableString(s); }
 
     private Op idioma() {
         List<String> cod = Datos.idiomas(this);

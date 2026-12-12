@@ -21,6 +21,13 @@ final class Ajustes {
 
     static Ini abrir(Context c) throws IOException { return new Ini(ini(c)); }
 
+    /** zelda3.ini original de Zelda3 HD (valores por defecto del juego), solo para leer. */
+    static Ini plantilla(Context c) throws IOException {
+        File f = new File(c.getCacheDir(), "zelda3_defecto.ini");
+        Datos.copiar(c.getAssets().open("zelda3/zelda3.ini"), f);
+        return new Ini(f);
+    }
+
     // ---- opciones del port (no van al ini) ----
     /** Botones en pantalla: 0 automático (ocultos con mando), 1 siempre, 2 nunca. */
     static int botonesModo(Context c) { return prefs(c).getInt("botones_modo", 0); }
@@ -139,7 +146,9 @@ final class Ajustes {
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
             if (Datos.formatoMsu(c) != null) setMusica(c, ini, 1);
         }
-        // Una vez (también al actualizar desde 0.2): formato, Hz y botones según la consola
+        // Siempre al formato de esta pantalla (4:3 en la RG477M, 16:9 en la Odin 2 Portal…)
+        setFormato(ini, Consola.formatoPantalla(c));
+        // Una vez (también al actualizar desde 0.2): Hz y botones según la consola
         if (!prefs(c).getBoolean("perfil_consola", false)) {
             perfilConsola(c, ini);
             prefs(c).edit().putBoolean("perfil_consola", true).apply();
@@ -167,10 +176,27 @@ final class Ajustes {
         ini.guardar();
     }
 
+    /** Como «Restaurar teclas predeterminadas» del juego: [KeyMap] y [GamepadMap] de la plantilla de Zelda3 HD. */
+    static void restaurarTeclas(Context c, Ini ini) throws IOException {
+        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+            c.getAssets().open("zelda3/zelda3.ini"), java.nio.charset.StandardCharsets.UTF_8));
+        String sec = null, l;
+        while ((l = r.readLine()) != null) {
+            String t = l.trim();
+            if (t.startsWith("[") && t.endsWith("]")) { sec = t.substring(1, t.length() - 1); continue; }
+            if (t.isEmpty() || t.startsWith("#") || !("KeyMap".equals(sec) || "GamepadMap".equals(sec))) continue;
+            int i = t.indexOf('=');
+            if (i > 0) ini.set(sec, t.substring(0, i).trim(), t.substring(i + 1).trim());
+        }
+        r.close();
+        ini.guardar();
+        prepararIni(c);
+    }
+
     /** Vuelve al zelda3.ini recomendado (borra los cambios del menú del juego). */
     static void restaurar(Context c) throws IOException {
         ini(c).delete();
-        prefs(c).edit().remove("botones_modo").remove("perfil_consola").remove("vibrar").remove("opacidad").remove("tamano").apply();
+        prefs(c).edit().remove("botones_modo").remove("vibrar").remove("opacidad").remove("tamano").apply();
         prepararIni(c);
     }
 }

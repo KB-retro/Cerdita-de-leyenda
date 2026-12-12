@@ -81,33 +81,32 @@ cd android && echo "sdk.dir=$ANDROID_HOME" > local.properties && ./gradlew assem
 Sin `CERDITA_KEYSTORE` el APK se firma con la clave de depuración del SDK: se instala bien, pero no
 puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 
-También puedes compilar el APK **sin datos** (sin `make_assets.sh`) y, en el móvil, usar
-**Importar datos** del lanzador con un `zelda3_assets.dat` generado con `make_assets.sh`, y **Música
-MSU** con la carpeta del pack.
-
 ## En el móvil
 
-- **Pantalla de inicio** («Zelda HD»): fondo animado en pixel art dibujado en código (claro del bosque,
-  rayos de luz, espada en el pedestal, luciérnagas), **JUGAR** y los iconos de abajo: Opciones,
-  Partidas (copia de seguridad en `.zip`), Música MSU, Datos, Ayuda y Salir. Todo se maneja con el
+- **Pantalla de inicio** («Zelda HD»): tu fondo (o uno en pixel art dibujado en código) con el aura de la
+  espada, hojas y luciérnagas; **JUGAR** y los iconos de abajo: Opciones, **Copia** (copia de seguridad
+  de las partidas en `.zip`), **Restaurar** partida, **Por defecto** (todas las opciones del juego a sus
+  valores por defecto) y Salir. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
   música del APK a `Android/data/es.kbretro.cerdita/files/`.
-- **Opciones del juego** (menú de Zelda3 HD): botón **MENÚ** en pantalla, Atrás → «Opciones del juego»
-  o clic del stick derecho del mando.
-- **Opciones del lanzador**: las mismas secciones, opciones y textos que el menú del juego (General,
-  Gráficos, Interfaz, Juego, Objetos, Audio, Controles) más **Consola**. Leen y escriben el mismo
+- **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): botón **Atrás** (o Guía) de la
+  consola, botón **MENÚ** en pantalla o clic del stick derecho del mando.
+- **Opciones del lanzador**: solo las del menú del juego, con sus secciones y textos (General,
+  Gráficos, Interfaz, Juego, Objetos, Audio, Controles), cada sección con **Restablecer esta sección**,
+  y **Créditos**. Lo que en Android no tiene sentido (modo de ventana, rendimiento en el título) no sale. Leen y escriben el mismo
   `zelda3.ini`, así que lo que cambias en un sitio aparece en el otro. Con mando funcionan como el
   menú del juego: arriba/abajo elige, izquierda/derecha o A cambia, **L/R** cambia de sección, B vuelve.
 - **Consolas Android** (AYN Odin 2 Portal, Anbernic RG477M, Retroid…): detecta el mando integrado
-  (oculta los botones en pantalla), el formato de la pantalla (4:3, 16:9…) y los hercios (120 Hz), y
+  (oculta los botones en pantalla), el formato de la pantalla (4:3, 16:9…; se ajusta solo en cada
+  partida) y los hercios (120 Hz), y
   funciona igual con **Snapdragon/Adreno** que con **MediaTek/Mali** (el parche ajusta los shaders y las
-  texturas de OpenGL ES a lo que exige Mali). «Opciones › Consola › Ajustar a esta consola» lo repite.
+  texturas de OpenGL ES a lo que exige Mali).
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
   Start abajo; **MENÚ** y **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en
   el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
   mostrar.
-- **Menú rápido** (botón Atrás o botón Guía del mando): pausa de verdad, opciones del juego, guardar y
-  cargar estado, mostrar u ocultar los botones, reiniciar y volver al lanzador.
+- **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado, mostrar u ocultar los
+  botones, reiniciar y volver al lanzador.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 
 Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hace falta OpenGL ES 3.0
