@@ -60,3 +60,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   `Captura.java` la amplía sin suavizar a ~1080 líneas y la guarda en PNG (Imágenes/Zelda HD; <API 29: carpeta de la app).
 - Opacidad de los botones: en el editor (botones.txt, 7.ª línea). Batería baja (≤15 % y ≤5 %, sin cargar): aviso y,
   solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).
+- Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica);
+  «Capturas» (`Capturas.java`: MediaStore, solo las propias; <API 29 carpeta de la app, sin compartir).
+- Pausa: título con hora y batería. Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).

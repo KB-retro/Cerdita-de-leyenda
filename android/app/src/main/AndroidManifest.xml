@@ -22,6 +22,8 @@
         </activity>
         <activity android:name=".Opciones" android:exported="false"
             android:screenOrientation="sensorLandscape" />
+        <activity android:name=".Capturas" android:exported="false"
+            android:screenOrientation="sensorLandscape" />
         <activity
             android:name=".Juego"
             android:process=":juego"

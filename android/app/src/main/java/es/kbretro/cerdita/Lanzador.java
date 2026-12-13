@@ -34,7 +34,8 @@ public class Lanzador extends Activity {
 
     private Fondo fondo;
     private TextView estado, consola;
-    private Button jugar;
+    private Button jugar, musica;
+    private static final String[] ICONO_MUSICA = { "🔇", "🔈", "🔉", "🔊" };
     private ObjectAnimator latido;
     private boolean ocupado;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -58,9 +59,22 @@ public class Lanzador extends Activity {
         lc.setMargins(0, dp(8), dp(12), 0);
         raiz.addView(consola, lc);
 
+        // arriba a la izquierda: volumen de la melodía (apagada, baja, media, alta)
+        musica = Ui.icono(this, ICONO_MUSICA[Melodia.nivel(this)], "Música");
+        musica.setOnClickListener(v -> {
+            int n = (Melodia.nivel(this) + 1) % Melodia.VOLUMENES.length;
+            Melodia.setNivel(this, n);
+            musica.setText(ICONO_MUSICA[n] + "\nMúsica");
+        });
+        FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(dp(62), dp(50), Gravity.TOP | Gravity.START);
+        lm.setMargins(dp(12), dp(10), 0, 0);
+        raiz.addView(musica, lm);
+
         // abajo: estado, JUGAR y accesos
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
-        int lado = estrecha ? 50 : 58;
+        // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
+        int anchoDp = getResources().getConfiguration().screenWidthDp;
+        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 6 * (16 + 5)) / 7));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -90,9 +104,10 @@ public class Lanzador extends Activity {
         });
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[][] iconos = { { "⚙", "Opciones" }, { "💾", "Copia" }, { "📥", "Restaurar" }, { "↺", "Por defecto" }, { "✕", "Salir" } };
+        String[][] iconos = { { "⚙", "Opciones" }, { "🖼", "Capturas" }, { "💾", "Copia" }, { "📥", "Restaurar" }, { "↺", "Por defecto" }, { "✕", "Salir" } };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
+            () -> startActivity(new Intent(this, Capturas.class)),
             this::copia,
             this::restaurarPartida,
             this::opcionesPorDefecto,

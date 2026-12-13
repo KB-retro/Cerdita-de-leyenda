@@ -49,7 +49,10 @@ final class Mando extends View {
     private final float[] gx = new float[NG], gy = new float[NG], gs = new float[NG];   // desplazamiento (fracción) y escala
     private final RectF[] grupoBase = new RectF[NG];
     private int pulsados;          // máscara de botones pulsados ahora
-    private final boolean vibrar;
+    private final int vibrarDefecto;
+    private int vibracion;   // 0 no, 1 suave, 2 media, 3 fuerte
+    private static final String[] VIBRACION = { "No", "Suave", "Media", "Fuerte" };
+    private final android.os.Vibrator vibrador;
     private final float escala, alfaDefecto;
     private float alfa;
     private static final int[] TRANSPARENCIAS = { 20, 30, 45, 60, 75, 90 };   // opacidad en %
@@ -60,11 +63,12 @@ final class Mando extends View {
     private Runnable alTerminar;
     private int sel = -1, arrastre = -1;
     private float x0, y0, gx0, gy0, dist0, gs0;
-    private final RectF bMenos = new RectF(), bMas = new RectF(), bAlfa = new RectF(), bRestablecer = new RectF(), bListo = new RectF();
+    private final RectF bMenos = new RectF(), bMas = new RectF(), bAlfa = new RectF(), bVibrar = new RectF(), bRestablecer = new RectF(), bListo = new RectF();
 
     Mando(Context c) {
         super(c);
-        vibrar = Ajustes.vibrar(c);
+        vibracion = vibrarDefecto = Ajustes.vibrar(c) ? 2 : 0;
+        vibrador = (android.os.Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         alfa = alfaDefecto = Ajustes.opacidad(c) / 100f;
         escala = Ajustes.tamano(c) / 100f;
         archivo = archivo(c);
@@ -90,9 +94,12 @@ final class Mando extends View {
             }
             String l = r.readLine();   // opacidad (0-1)
             if (l != null && !l.trim().isEmpty()) alfa = Math.max(0.1f, Math.min(1f, Float.parseFloat(l.trim())));
+            l = r.readLine();          // vibración (0-3)
+            if (l != null && !l.trim().isEmpty()) vibracion = Math.max(0, Math.min(3, Integer.parseInt(l.trim())));
         } catch (Exception e) {
             for (int g = 0; g < NG; g++) { gx[g] = gy[g] = 0; gs[g] = 1f; }
             alfa = alfaDefecto;
+            vibracion = vibrarDefecto;
         }
     }
 
@@ -100,6 +107,7 @@ final class Mando extends View {
         StringBuilder s = new StringBuilder();
         for (int g = 0; g < NG; g++) s.append(gx[g]).append(' ').append(gy[g]).append(' ').append(gs[g]).append('\n');
         s.append(alfa).append('\n');
+        s.append(vibracion).append('\n');
         try (FileOutputStream f = new FileOutputStream(archivo)) {
             f.write(s.toString().getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) { }
@@ -140,13 +148,16 @@ final class Mando extends View {
         }
         // panel de edición en el centro
         // (más pequeño si no cabe: pantallas 4:3 pequeñas)
-        float u = Math.min(d / escala, w * 0.94f / (8 * 64 + 4 * 10));
+        // dos filas: − + Opacidad Vibración / Restablecer Listo
+        float u = Math.min(d / escala, w * 0.94f / (6 * 64 + 3 * 10));
         float bw = 64 * u, bh = 40 * u, gap = 10 * u;
-        float total = 8 * bw + 4 * gap;   // − y + estrechos; Transparencia, Restablecer y Listo anchos
-        float px = (w - total) / 2f, py = h / 2f - bh / 2;
+        float total = 6 * bw + 3 * gap;
+        float px = (w - total) / 2f, py = h / 2f - bh - gap / 2;
         bMenos.set(px, py, px + bw, py + bh); px += bw + gap;
         bMas.set(px, py, px + bw, py + bh); px += bw + gap;
         bAlfa.set(px, py, px + bw * 2, py + bh); px += bw * 2 + gap;
+        bVibrar.set(px, py, px + bw * 2, py + bh);
+        px = (w - (4 * bw + gap)) / 2f; py += bh + gap;
         bRestablecer.set(px, py, px + bw * 2, py + bh); px += bw * 2 + gap;
         bListo.set(px, py, px + bw * 2, py + bh);
         colocar();
@@ -240,9 +251,15 @@ final class Mando extends View {
                     alfa = sig / 100f;
                     invalidate(); return true;
                 }
+                if (bVibrar.contains(x, y)) {
+                    vibracion = (vibracion + 1) % 4;
+                    vibrar();   // se nota al momento
+                    invalidate(); return true;
+                }
                 if (bRestablecer.contains(x, y)) {
                     for (int g = 0; g < NG; g++) { gx[g] = gy[g] = 0; gs[g] = 1f; }
                     alfa = alfaDefecto;
+                    vibracion = vibrarDefecto;
                     colocar(); invalidate(); return true;
                 }
                 if (bMenos.contains(x, y)) { cambiarTamano(1 / 1.12f); return true; }
@@ -347,12 +364,31 @@ final class Mando extends View {
             if ((nuevo & (1 << b)) != 0) SDLActivity.onNativeKeyDown(TECLA[b]);
             else SDLActivity.onNativeKeyUp(TECLA[b]);
         }
-        if (vibrar && (nuevo & ~pulsados) != 0) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if ((nuevo & ~pulsados) != 0) vibrar();
         pulsados = nuevo;
         invalidate();
     }
 
     void soltarTodo() { aplicar(0); }
+
+    /** Toque al pulsar un botón, con la fuerza elegida en el editor. */
+    private void vibrar() {
+        if (vibracion == 0) return;
+        if (vibrador == null || !vibrador.hasVibrator()) {
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            return;
+        }
+        int ms = vibracion == 1 ? 8 : vibracion == 2 ? 14 : 24;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                int amp = vibracion == 1 ? 70 : vibracion == 2 ? 150 : 255;
+                vibrador.vibrate(android.os.VibrationEffect.createOneShot(ms, vibrador.hasAmplitudeControl() ? amp
+                    : android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                vibrador.vibrate(ms);
+            }
+        } catch (RuntimeException ignored) { }
+    }
 
     /** Pulsa y suelta una tecla (para el menú rápido). */
     static void pulsar(int tecla) {
@@ -427,7 +463,7 @@ final class Mando extends View {
         p.setStyle(Paint.Style.FILL);
         // ayuda y botones del panel
         p.setColor(Ui.CREMA);
-        String ayuda = "Arrastra cada grupo · pellizca o usa − y + para el tamaño · Opacidad cambia la transparencia";
+        String ayuda = "Arrastra cada grupo · pellizca o usa − y + para el tamaño";
         p.setTextSize(14 * d);
         float ancho = p.measureText(ayuda);
         if (ancho > getWidth() * 0.95f) p.setTextSize(14 * d * getWidth() * 0.95f / ancho);
@@ -437,6 +473,7 @@ final class Mando extends View {
         boton(c, bMenos, "−", sel >= 0, d);
         boton(c, bMas, "+", sel >= 0, d);
         boton(c, bAlfa, "Opacidad " + Math.round(alfa * 100) + " %", true, d);
+        boton(c, bVibrar, "Vibración: " + VIBRACION[vibracion], true, d);
         boton(c, bRestablecer, "Restablecer", true, d);
         boton(c, bListo, "Listo", true, d);
     }

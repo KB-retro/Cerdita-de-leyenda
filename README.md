@@ -118,6 +118,9 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   mostrar u ocultar los botones, colocarlos a tu gusto (arrastrar y cambiar el tamaño de cada grupo),
   cambiar su opacidad, hacer una captura de pantalla (a la galería, en Imágenes/Zelda HD), quitar o poner
   el mapa de la segunda pantalla (consolas dobles), reiniciar y volver al lanzador.
+- **Lanzador**: botón de la música (apagada, baja, media, alta) y **Capturas** para ver, compartir o
+  borrar las capturas. La pausa enseña la hora y la batería. En el editor de botones también se elige la
+  vibración (no, suave, media, fuerte).
 - **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
 - **Tiempo de juego** de cada partida en «Copia» (cuenta desde la 0.7.0).
 - **Partidas**: se guardan como en la consola, en `files/saves/`.

@@ -177,10 +177,22 @@ public class Juego extends SDLActivity {
         hacer.add(() -> confirmar("¿Volver al lanzador? Se pierde lo no guardado"
             + (autoguardado() ? " (el autoguardado lo guarda)." : "."), () -> nativeCommand(SALIR)));
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Pausa")
+            .setTitle(tituloPausa())
             .setItems(items.toArray(new String[0]), (dlg, i) -> hacer.get(i).run())
             .setOnCancelListener(dlg -> seguir())
             .show();
+    }
+
+    /** «Pausa · 21:34 · 🔋 76 %»: el juego va a pantalla completa, sin la barra con la hora y la batería. */
+    private String tituloPausa() {
+        String t = "Pausa  ·  " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date());
+        android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        if (b != null) {
+            int nivel = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), escala = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            if (nivel >= 0 && escala > 0)
+                t += "  ·  🔋 " + (nivel * 100 / escala) + " %" + (b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0 ? " ⚡" : "");
+        }
+        return t;
     }
 
     /** La imagen del juego tal cual (sin la pausa encima) a la galería, en PNG. */

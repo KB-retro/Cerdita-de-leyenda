@@ -27,13 +27,22 @@ import java.nio.ShortBuffer;
 final class Melodia {
     private Melodia() {}
 
-    private static final float VOLUMEN = 0.6f;
+    /** Volumen elegido en el lanzador (botón del altavoz): 0 apagada … 3 alta. */
+    static final float[] VOLUMENES = { 0f, 0.3f, 0.6f, 1f };
+    static int nivel(Context c) { return Ajustes.prefs(c).getInt("melodia_nivel", 2); }
+
+    static void setNivel(Context c, int n) {
+        Ajustes.prefs(c).edit().putInt("melodia_nivel", n).apply();
+        if (hilo != null) hilo.volumen(VOLUMENES[n]);
+        if (n == 0) soltar(); else sonar(c);
+    }
     private static final Handler h = new Handler(Looper.getMainLooper());
     private static Hilo hilo;
     private static final Runnable callar = () -> { if (hilo != null) hilo.pausar(true); };
 
     static void sonar(Context c) {
         h.removeCallbacks(callar);
+        if (nivel(c) == 0) return;   // apagada: ni se descodifica
         if (hilo == null) {
             hilo = new Hilo(c.getApplicationContext());
             hilo.start();
@@ -55,7 +64,14 @@ final class Melodia {
         private boolean pausado, fin;
         private AudioTrack pista;
 
-        Hilo(Context c) { super("melodia"); this.c = c; }
+        private float vol;
+
+        Hilo(Context c) { super("melodia"); this.c = c; vol = VOLUMENES[nivel(c)]; }
+
+        synchronized void volumen(float v) {
+            vol = v;
+            if (pista != null) try { pista.setVolume(v); } catch (IllegalStateException ignored) { }
+        }
 
         synchronized void pausar(boolean si) {
             pausado = si;
@@ -88,8 +104,8 @@ final class Melodia {
                     .setBufferSizeInBytes(Math.max(min, hz * canales))   // ~0,5 s
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build();
-                t.setVolume(VOLUMEN);
                 synchronized (this) {
+                    t.setVolume(vol);
                     if (fin) { t.release(); return; }
                     pista = t;
                     if (!pausado) t.play();
