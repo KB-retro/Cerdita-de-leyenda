@@ -34,16 +34,25 @@ def placa(W):
     for xs, n in ((L, izq), (L + izq + (R - L), der)):
         out[:, xs:xs + n] = src[:, C:C + 1]
     xa, xb = x0, W - (S - x1)                # todo el interior menos los adornos de las esquinas
+    o = out[:, :, :3]
+    oro = (o[:, :, 0] > o[:, :, 2] + 40) & (o[:, :, 0] > 110)
+    from scipy import ndimage as nd
+    lab, k = nd.label(nd.binary_dilation(oro, iterations=2))
+    tam = nd.sum(oro, lab, range(1, k + 1))
+    oro &= np.isin(lab, [i + 1 for i, v in enumerate(tam) if v >= 40])   # sin puntos sueltos
+    cerca = oro.copy()
+    for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        cerca |= np.roll(oro, d, (0, 1))
     for y in range(y0, y1):
         l, r = fila[y]
         if l is None: continue
         for x in range(xa, xb):
-            if y > 214 and abs(x - W / 2) < 22: continue   # la punta de la Trifuerza de abajo
-            if (x - x0 < 40 or xb - x <= 40) and (y < 60 or y > 182): continue   # adornos de las esquinas
+            # junto a los adornos de las esquinas y la Trifuerza de abajo solo se repinta el azul (sin cuadros)
+            if (y > 206 and abs(x - W / 2) < 34) or ((x - x0 < 38 or xb - x <= 38) and (y < 56 or y > 184)):
+                if cerca[y, x]: continue                   # el adorno dorado y su contorno
             t = (x - xa) / (xb - xa); c = (1 - t) * l + t * r
             c = c * (1 + 0.10 * np.sin(np.pi * t))         # algo más claro en medio, como el icono
             out[y, x, :3] = np.clip(c + rng.normal(0, 2.5, 3), 0, 255); out[y, x, 3] = 255
-    # junta suave con las esquinas
     return out
 for n in ('jugar', 'seguir'):
     ic = Image.open(f'{D}/{n}.png').convert('RGBA')
