@@ -13,7 +13,7 @@ import org.libsdl.app.SDLActivity;
 /** La partida: SDL + Zelda3 HD (libmain.so), con botones en pantalla y menú rápido en el botón Atrás. */
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
-    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, GUARDAR = 0x100, CARGAR = 0x200;
+    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
     static final int PRIMERA_RANURA = 1, RANURAS = 20;
@@ -54,11 +54,13 @@ public class Juego extends SDLActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        registerReceiver(bateria, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
         Ui.pantallaCompleta(this);
         if (mapa != null) mapa.empezar();
     }
 
     @Override protected void onPause() {
+        try { unregisterReceiver(bateria); } catch (IllegalArgumentException ignored) { }
         if (mapa != null) mapa.parar();
         super.onPause();
     }
@@ -150,6 +152,7 @@ public class Juego extends SDLActivity {
         items.add("Continuar"); hacer.add(this::seguir);
         items.add("Opciones del juego (mejoras HD, shaders, controles…)");
         hacer.add(() -> { seguir(); Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
+        items.add("Captura de pantalla"); hacer.add(this::captura);
         items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
         items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
         if (mando != null) {
@@ -179,6 +182,44 @@ public class Juego extends SDLActivity {
             .setOnCancelListener(dlg -> seguir())
             .show();
     }
+
+    /** La imagen del juego tal cual (sin la pausa encima) a la galería, en PNG. */
+    private void captura() {
+        Captura.archivo(this).delete();
+        nativeCommand(CAPTURA);   // el juego la escribe antes de seguir (las órdenes van en cola)
+        seguir();
+        new Thread(() -> {
+            String msg;
+            try { msg = "Captura guardada en " + Captura.guardar(this); }
+            catch (Exception e) { msg = "No se pudo guardar la captura: " + e.getMessage(); }
+            String m = msg;
+            runOnUiThread(() -> aviso(m));
+        }, "captura").start();
+    }
+
+    // ---- batería baja: aviso y estado guardado (al 15 % y al 5 %, sin cargar) ----
+    private int avisosBateria;
+    private final android.content.BroadcastReceiver bateria = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context c, android.content.Intent i) {
+            int nivel = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int escala = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            boolean cargando = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            if (nivel < 0 || escala <= 0) return;
+            int pct = nivel * 100 / escala;
+            if (cargando || pct > 15) { avisosBateria = 0; return; }
+            int toca = pct <= 5 ? 2 : 1;
+            if (avisosBateria >= toca) return;
+            avisosBateria = toca;
+            // ranura 1, la del autoguardado («Continuar donde lo dejaste»); solo jugando: en el título o la
+            // selección de partida se guardaría esa pantalla encima de la partida
+            int[] e = new int[10];
+            try { Mapa.nativeEstado(e); } catch (UnsatisfiedLinkError x) { e[0] = 0; }
+            boolean jugando = e[0] != 0;
+            if (jugando) nativeCommand(GUARDAR);
+            android.widget.Toast.makeText(Juego.this, "🔋 Batería baja (" + pct + " %)"
+                + (jugando ? ": estado guardado en la ranura 1" : ""), android.widget.Toast.LENGTH_LONG).show();
+        }
+    };
 
     /** Elegir ranura para guardar o cargar un estado (con su fecha; cargar pide confirmación). */
     private void ranuras(boolean guardar) {

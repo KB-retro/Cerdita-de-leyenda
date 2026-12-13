@@ -56,3 +56,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   juego va en otro proceso (:juego) y las SharedPreferences no se comparten bien entre procesos.
 - Tiempo de juego por partida: el parche (main.c, `PlayTime_*`) lo cuenta jugando y lo guarda en
   saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad).
+- Captura (pausa): orden 5 → el parche escribe captura.ppm (imagen del juego sin shader, DrawPpuFrameWithPerf) y
+  `Captura.java` la amplía sin suavizar a ~1080 líneas y la guarda en PNG (Imágenes/Zelda HD; <API 29: carpeta de la app).
+- Opacidad de los botones: en el editor (botones.txt, 7.ª línea). Batería baja (≤15 % y ≤5 %, sin cargar): aviso y,
+  solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).

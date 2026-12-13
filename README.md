@@ -116,7 +116,9 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   mostrar.
 - **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado en la ranura que elijas,
   mostrar u ocultar los botones, colocarlos a tu gusto (arrastrar y cambiar el tamaño de cada grupo),
-  quitar o poner el mapa de la segunda pantalla (consolas dobles), reiniciar y volver al lanzador.
+  cambiar su opacidad, hacer una captura de pantalla (a la galería, en Imágenes/Zelda HD), quitar o poner
+  el mapa de la segunda pantalla (consolas dobles), reiniciar y volver al lanzador.
+- **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
 - **Tiempo de juego** de cada partida en «Copia» (cuenta desde la 0.7.0).
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 

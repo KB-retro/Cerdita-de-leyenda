@@ -50,7 +50,9 @@ final class Mando extends View {
     private final RectF[] grupoBase = new RectF[NG];
     private int pulsados;          // máscara de botones pulsados ahora
     private final boolean vibrar;
-    private final float alfa, escala;
+    private final float escala, alfaDefecto;
+    private float alfa;
+    private static final int[] TRANSPARENCIAS = { 20, 30, 45, 60, 75, 90 };   // opacidad en %
     private final File archivo;
 
     // edición
@@ -58,12 +60,12 @@ final class Mando extends View {
     private Runnable alTerminar;
     private int sel = -1, arrastre = -1;
     private float x0, y0, gx0, gy0, dist0, gs0;
-    private final RectF bMenos = new RectF(), bMas = new RectF(), bRestablecer = new RectF(), bListo = new RectF();
+    private final RectF bMenos = new RectF(), bMas = new RectF(), bAlfa = new RectF(), bRestablecer = new RectF(), bListo = new RectF();
 
     Mando(Context c) {
         super(c);
         vibrar = Ajustes.vibrar(c);
-        alfa = Ajustes.opacidad(c) / 100f;
+        alfa = alfaDefecto = Ajustes.opacidad(c) / 100f;
         escala = Ajustes.tamano(c) / 100f;
         archivo = archivo(c);
         p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -86,14 +88,18 @@ final class Mando extends View {
                 gy[g] = Float.parseFloat(v[1]);
                 gs[g] = Math.max(ESCALA_MIN, Math.min(ESCALA_MAX, Float.parseFloat(v[2])));
             }
+            String l = r.readLine();   // opacidad (0-1)
+            if (l != null && !l.trim().isEmpty()) alfa = Math.max(0.1f, Math.min(1f, Float.parseFloat(l.trim())));
         } catch (Exception e) {
             for (int g = 0; g < NG; g++) { gx[g] = gy[g] = 0; gs[g] = 1f; }
+            alfa = alfaDefecto;
         }
     }
 
     private void guardar() {
         StringBuilder s = new StringBuilder();
         for (int g = 0; g < NG; g++) s.append(gx[g]).append(' ').append(gy[g]).append(' ').append(gs[g]).append('\n');
+        s.append(alfa).append('\n');
         try (FileOutputStream f = new FileOutputStream(archivo)) {
             f.write(s.toString().getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) { }
@@ -134,12 +140,13 @@ final class Mando extends View {
         }
         // panel de edición en el centro
         // (más pequeño si no cabe: pantallas 4:3 pequeñas)
-        float u = Math.min(d / escala, w * 0.92f / (8 * 64 + 3 * 10));
+        float u = Math.min(d / escala, w * 0.94f / (8 * 64 + 4 * 10));
         float bw = 64 * u, bh = 40 * u, gap = 10 * u;
-        float total = 4 * bw + 3 * gap + 2 * bw;   // Restablecer y Listo más anchos
+        float total = 8 * bw + 4 * gap;   // − y + estrechos; Transparencia, Restablecer y Listo anchos
         float px = (w - total) / 2f, py = h / 2f - bh / 2;
         bMenos.set(px, py, px + bw, py + bh); px += bw + gap;
         bMas.set(px, py, px + bw, py + bh); px += bw + gap;
+        bAlfa.set(px, py, px + bw * 2, py + bh); px += bw * 2 + gap;
         bRestablecer.set(px, py, px + bw * 2, py + bh); px += bw * 2 + gap;
         bListo.set(px, py, px + bw * 2, py + bh);
         colocar();
@@ -227,8 +234,15 @@ final class Mando extends View {
             case MotionEvent.ACTION_DOWN: {
                 float x = e.getX(), y = e.getY();
                 if (bListo.contains(x, y)) { terminarEdicion(); return true; }
+                if (bAlfa.contains(x, y)) {
+                    int ahora = Math.round(alfa * 100), sig = TRANSPARENCIAS[0];
+                    for (int t : TRANSPARENCIAS) if (t > ahora) { sig = t; break; }
+                    alfa = sig / 100f;
+                    invalidate(); return true;
+                }
                 if (bRestablecer.contains(x, y)) {
                     for (int g = 0; g < NG; g++) { gx[g] = gy[g] = 0; gs[g] = 1f; }
+                    alfa = alfaDefecto;
                     colocar(); invalidate(); return true;
                 }
                 if (bMenos.contains(x, y)) { cambiarTamano(1 / 1.12f); return true; }
@@ -353,7 +367,7 @@ final class Mando extends View {
     @Override protected void onDraw(Canvas c) {
         float d0 = getResources().getDisplayMetrics().density;
         float d = d0 * escala;
-        int a = editando ? Math.max(150, (int) (255 * alfa)) : (int) (255 * alfa);
+        int a = (int) (255 * alfa);   // también al colocarlos: se ve la transparencia elegida
         if (editando) c.drawColor(0x66000000);
         p.setPathEffect(null);
         // cruceta
@@ -413,12 +427,16 @@ final class Mando extends View {
         p.setStyle(Paint.Style.FILL);
         // ayuda y botones del panel
         p.setColor(Ui.CREMA);
+        String ayuda = "Arrastra cada grupo · pellizca o usa − y + para el tamaño · Opacidad cambia la transparencia";
         p.setTextSize(14 * d);
+        float ancho = p.measureText(ayuda);
+        if (ancho > getWidth() * 0.95f) p.setTextSize(14 * d * getWidth() * 0.95f / ancho);
         p.setShadowLayer(2 * d, 0, d, 0xFF000000);
-        c.drawText("Arrastra cada grupo · pellizca o usa − y + para el tamaño", getWidth() / 2f, bMenos.top - 16 * d, p);
+        c.drawText(ayuda, getWidth() / 2f, bMenos.top - 16 * d, p);
         p.clearShadowLayer();
         boton(c, bMenos, "−", sel >= 0, d);
         boton(c, bMas, "+", sel >= 0, d);
+        boton(c, bAlfa, "Opacidad " + Math.round(alfa * 100) + " %", true, d);
         boton(c, bRestablecer, "Restablecer", true, d);
         boton(c, bListo, "Listo", true, d);
     }
@@ -434,6 +452,8 @@ final class Mando extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(activo ? Ui.ORO_CLARO : 0xFF707890);
         p.setTextSize(r.height() * (t.length() == 1 ? 0.6f : 0.38f));
+        float ancho = p.measureText(t);
+        if (ancho > r.width() * 0.88f) p.setTextSize(p.getTextSize() * r.width() * 0.88f / ancho);
         c.drawText(t, r.centerX(), r.centerY() - (p.descent() + p.ascent()) / 2, p);
     }
 }
