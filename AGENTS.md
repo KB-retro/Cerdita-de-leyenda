@@ -83,9 +83,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   Sin capturas de pantalla (el usuario no las quiere). «Seguir» = mismo tamaño que JUGAR.
 - Iconos del lanzador: arte de @Cerebrosolido (pixel art con marco azul y oro) en res/drawable-nodpi (versionados):
   icono_{opciones,graficos,backup,salir}.png, icono_musica0-3 (altavoz tachado y 1-3 ondas) y
-  placa_{jugar,seguir}.png (marco del icono de ajustes estirado a lo ancho con el dibujo y, en una cartela hundida, el nombre
-  con las letras de la hoja: `tools/placas.py tools/iconos …/drawable-nodpi`).
-  Todos sin texto y de la misma altura (≤ 70 dp, 56 en estrechas, ≤ 15 % del alto); `Ui.iconoArte`. Selección:
+  placa_{jugar,seguir}.png (el icono entero y una barra que sale de él —marco del icono de ajustes estirado— con el
+  nombre en las letras doradas de la hoja: `tools/placas.py tools/iconos …/drawable-nodpi`).
+  Una sola fila (Jugar/Seguir a la izquierda, el resto a la derecha), sin texto y de la misma altura (≤ 60 dp, 48 en estrechas, ≤ 13 % del alto, ~85 % del ancho como mucho); `Ui.iconoArte`. Selección:
   brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER sobre el alfa) y late; nada encima.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad

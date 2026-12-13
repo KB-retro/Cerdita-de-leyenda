@@ -1,6 +1,7 @@
-# Placas anchas de JUGAR y SEGUIR: el marco del icono de ajustes estirado a lo ancho, con el dibujo y el nombre.
+# Placas de JUGAR y SEGUIR: el icono entero de la hoja y, saliendo de él, una barra (el marco del icono de ajustes
+# estirado a lo ancho) con el nombre en las letras doradas de la hoja.
 # Uso: python3 tools/placas.py tools/iconos android/app/src/main/res/drawable-nodpi (opciones/jugar/seguir/texto_*.png: recortes de la hoja de @Cerebrosolido)
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 import numpy as np, sys
 D = sys.argv[1] if len(sys.argv) > 1 else '.'
 OUT = sys.argv[2] if len(sys.argv) > 2 else D
@@ -44,40 +45,14 @@ def placa(W):
             out[y, x, :3] = np.clip(c + rng.normal(0, 2.5, 3), 0, 255); out[y, x, 3] = 255
     # junta suave con las esquinas
     return out
-font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf', 66)
-for n, texto in (('jugar', 'JUGAR'), ('seguir', 'SEGUIR')):
-    W = 600
-    img = Image.fromarray(placa(W).astype(np.uint8), 'RGBA')
-    ic = np.asarray(Image.open(f'{D}/{n}.png').convert('RGBA')).astype(int)
-    cx0, cx1, cy0, cy1 = 34, ic.shape[1] - 34, 30, 212
-    a = ic[cy0:cy1, cx0:cx1].copy(); H, Wd = a.shape[:2]
-    # fuera el fondo azul del icono: solo queda el dibujo
-    fondo = np.array([np.median(ic[y, 22:34, :3], 0) for y in range(cy0, cy1)])[:, None, :]
-    dist = np.sqrt(((a[:, :, :3] - fondo) ** 2).sum(2))
-    al = np.clip((dist - 28) / 30, 0, 1)
-    from PIL import ImageFilter
-    al = np.asarray(Image.fromarray((al * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))).astype(float) / 255
-    f = 8; m = np.ones((H, Wd))
-    for i in range(f):
-        t = (i + 0.5) / f; m[:, i] = np.minimum(m[:, i], t); m[:, Wd-1-i] = np.minimum(m[:, Wd-1-i], t)
-        m[i, :] = np.minimum(m[i, :], t); m[H-1-i, :] = np.minimum(m[H-1-i, :], t)
-    a[:, :, 3] = (255 * al * m).astype(int)
-    img.alpha_composite(Image.fromarray(a.astype(np.uint8)), (cx0 + 2, cy0))
-    # el nombre, con las letras doradas de la hoja de iconos, en una cartela hundida con filete de oro
-    px0, px1 = cx0 + Wd + 6, W - x0 - 14
-    py0, py1 = 58, 172
-    cart = Image.new('RGBA', (W, 256), (0, 0, 0, 0)); d = ImageDraw.Draw(cart)
-    d.rounded_rectangle((px0 - 2, py0 - 2, px1 + 2, py1 + 2), 16, fill=(40, 20, 5, 255))           # borde oscuro
-    d.rounded_rectangle((px0, py0, px1, py1), 14, fill=(214, 160, 64, 255))                        # filete de oro
-    d.rounded_rectangle((px0 + 3, py0 + 3, px1 - 3, py1 - 3), 12, fill=(250, 214, 120, 255))       # brillo
-    d.rounded_rectangle((px0 + 5, py0 + 5, px1 - 5, py1 - 5), 10, fill=(60, 32, 8, 255))
-    d.rounded_rectangle((px0 + 7, py0 + 7, px1 - 7, py1 - 7), 9, fill=(14, 30, 72, 255))           # fondo hundido
-    for k in range(10):                                                                            # sombra interior
-        d.rounded_rectangle((px0 + 7, py0 + 7 + k, px1 - 7, py0 + 8 + k), 0, fill=(8, 16, 42, 160 - 16 * k))
-    img.alpha_composite(cart)
+for n in ('jugar', 'seguir'):
+    ic = Image.open(f'{D}/{n}.png').convert('RGBA')
+    bw, bh = 420, 170                       # la barra, algo más baja que el icono
+    barra = Image.fromarray(placa(bw * 256 // bh).astype(np.uint8), 'RGBA').resize((bw, bh), Image.LANCZOS)
+    img = Image.new('RGBA', (ic.width - 30 + bw, 256), (0, 0, 0, 0))
+    img.alpha_composite(barra, (ic.width - 30, (256 - bh) // 2 - 6))
+    img.alpha_composite(ic, (0, 0))
     t = Image.open(f'{D}/texto_{n}.png').convert('RGBA')
-    th = int((py1 - py0 - 14) * 0.72); t = t.resize((round(t.width * th / t.height), th), Image.LANCZOS)
-    if t.width > px1 - px0 - 30:
-        tw = px1 - px0 - 30; t = t.resize((tw, round(t.height * tw / t.width)), Image.LANCZOS)
-    img.alpha_composite(t, ((px0 + px1 - t.width) // 2, (py0 + py1 - t.height) // 2 + 1))
+    h = min(72, t.height * (bw - 90) // t.width); t = t.resize((round(t.width * h / t.height), h), Image.LANCZOS)
+    img.alpha_composite(t, (ic.width - 30 + (bw + 20 - t.width) // 2, (256 - t.height) // 2 - 8))
     img.save(f'{OUT}/placa_{n}.png', optimize=True)
