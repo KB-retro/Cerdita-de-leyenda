@@ -60,13 +60,14 @@ no está afiliado ni respaldado por Nintendo ni por los autores de zelda3 o de Z
    ~10 %) o `pcm` (el pack tal cual; el APK pasa de 1 GB).
 4. **Actions → APK → Run workflow**. Solo se compila a mano (o al crear una etiqueta `v*`): cada vez
    baja de Dropbox el pack MSU, y los enlaces compartidos de Dropbox tienen un límite de descarga al día.
-5. En **Releases** (portada del repositorio, a la derecha) sale `ZeldaHD-<versión>.zip`: descárgalo,
-   ábrelo con tu `CERDITA_ZIP_PASSWORD` e instala el APK. Se guardan las 3 últimas versiones.
+5. Al terminar, en esa ejecución (**Actions → APK →** la ejecución), abajo en **Artifacts**, está
+   `ZeldaHD-<versión>-cifrado`: descárgalo, ábrelo con tu `CERDITA_ZIP_PASSWORD` e instala el APK.
+   Se guarda 14 días. No se publica en Releases.
 
 Todas las compilaciones se firman con la misma clave, así que cada APK nuevo **se instala encima del
 anterior** y conserva tus partidas y opciones.
 
-El repositorio es público: cualquiera puede descargar lo que hay en Releases. Por eso el APK va
+El repositorio es público: cualquiera puede descargar los artefactos de Actions. Por eso el APK va
 dentro de un ZIP cifrado (AES-256) y no se guarda nada del juego en la caché de Actions. Tus enlaces de
 Dropbox solo están en los secretos.
 

@@ -124,7 +124,9 @@ public class Lanzador extends Activity {
         String version = "";
         try { version = " " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
         consola.setText("Zelda HD" + version + "\n" + Consola.resumen(this));
-        if (Datos.hayQuePreparar(this)) {
+        if (ocupado) {
+            // sigue la tarea de antes (al volver de Opciones o tras apagar la pantalla): no lanzar otra a la vez
+        } else if (Datos.hayQuePreparar(this)) {
             enSegundoPlano("Preparando…", () -> Datos.prepararDesdeApk(this, t -> ui.post(() -> estado.setText(t))));
         } else {
             actualizarEstado();

@@ -403,24 +403,41 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..100bb77 100644
+index 2b786da..a7e3abd 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -590,6 +590,13 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +590,30 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
-+// Orders from the Android UI (another thread), applied in the main loop.
-+static SDL_atomic_t g_port_command;
++// Orders from the Android UI (another thread), applied in the main loop. In a
++// queue: the pause menu sends two at once (save state, then resume) and a
++// single slot kept only the last one
++static SDL_SpinLock g_port_lock;
++static int g_port_queue[16], g_port_head, g_port_tail;
 +static bool g_port_paused, g_port_background;
-+void Zelda3Port_PostCommand(int cmd) { SDL_AtomicSet(&g_port_command, cmd); }
++void Zelda3Port_PostCommand(int cmd) {
++  SDL_AtomicLock(&g_port_lock);
++  int next = (g_port_tail + 1) % 16;
++  if (next != g_port_head)
++    g_port_queue[g_port_tail] = cmd, g_port_tail = next;
++  SDL_AtomicUnlock(&g_port_lock);
++}
++static int Zelda3Port_NextCommand(void) {
++  int cmd = 0;
++  SDL_AtomicLock(&g_port_lock);
++  if (g_port_head != g_port_tail)
++    cmd = g_port_queue[g_port_head], g_port_head = (g_port_head + 1) % 16;
++  SDL_AtomicUnlock(&g_port_lock);
++  return cmd;
++}
 +enum { kPortCmd_None, kPortCmd_Pause, kPortCmd_Resume, kPortCmd_Reset, kPortCmd_Quit,
 +       kPortCmd_SaveState = 0x100, kPortCmd_LoadState = 0x200 };
 +
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,11 +773,40 @@ int main(int argc, char** argv) {
+@@ -766,9 +790,39 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -436,16 +453,17 @@ index 2b786da..100bb77 100644
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-       }
-     }
- 
-+    int port_cmd = SDL_AtomicSet(&g_port_command, kPortCmd_None);
-+    if (port_cmd == kPortCmd_Pause) g_port_paused = true;
-+    else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
-+    else if (port_cmd == kPortCmd_Reset) HandleCommand(kKeys_Reset, true);
-+    else if (port_cmd == kPortCmd_Quit) g_running = false;
-+    else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
-+    else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
++      }
++    }
++
++    for (int port_cmd; (port_cmd = Zelda3Port_NextCommand()) != kPortCmd_None; ) {
++      if (port_cmd == kPortCmd_Pause) g_port_paused = true;
++      else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
++      else if (port_cmd == kPortCmd_Reset) HandleCommand(kKeys_Reset, true);
++      else if (port_cmd == kPortCmd_Quit) g_running = false;
++      else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
++      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
++    }
 +    if (!g_running)
 +      break;
 +
@@ -453,15 +471,13 @@ index 2b786da..100bb77 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-+      }
+       }
 +      SDL_Delay(16);
 +      continue;
-+    }
-+
+     }
+ 
      bool menu_open = HdMenu_IsOpen();
-     bool rewinding = g_rewind_held && !g_paused && !menu_open;
-     HdMenu_SetRewinding(rewinding);
-@@ -1505,6 +1541,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1559,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {

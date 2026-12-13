@@ -37,6 +37,8 @@ public class Opciones extends Activity {
     private ScrollView scroll;
     private Fondo fondo;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** Releen el valor de cada fila: una opción puede cambiar otras (HUD moderno ↔ HUD GBA…). */
+    private final List<Runnable> refrescos = new ArrayList<>();
 
     /** Una opción: nombre, valores que se muestran y cómo se lee y se guarda. */
     private static final class Op {
@@ -180,6 +182,7 @@ public class Opciones extends Activity {
         pestanas.post(() -> ((HorizontalScrollView) pestanas.getParent()).smoothScrollTo(Math.max(0, sel.getLeft() - dp(40)), 0));
 
         lista.removeAllViews();
+        refrescos.clear();
         View primera = null;
         for (Object o : opciones(seccion)) {
             View v;
@@ -223,13 +226,17 @@ public class Opciones extends Activity {
         f.addView(izq); f.addView(valor); f.addView(der);
         int[] i = { Math.max(0, Math.min(op.valores.length - 1, op.leer.getAsInt())) };
         valor.setText(op.valores[i[0]]);
+        Runnable releer = () -> {
+            i[0] = Math.max(0, Math.min(op.valores.length - 1, op.leer.getAsInt()));
+            valor.setText(op.valores[i[0]]);
+        };
+        refrescos.add(releer);
         IntConsumer paso = d -> {
             i[0] = (i[0] + d + op.valores.length) % op.valores.length;
             op.escribir.accept(i[0]);
             guardar();
-            // el valor puede haberse ajustado (p. ej. música sin pistas)
-            i[0] = Math.max(0, Math.min(op.valores.length - 1, op.leer.getAsInt()));
-            valor.setText(op.valores[i[0]]);
+            // el valor puede haberse ajustado (p. ej. música sin pistas) y con él otras opciones
+            for (Runnable x : new ArrayList<>(refrescos)) x.run();
             valor.setAlpha(0.3f);
             valor.animate().alpha(1f).setDuration(140).start();
         };
@@ -279,7 +286,24 @@ public class Opciones extends Activity {
 
     private Op si(String sec, String clave, String nombre, boolean def) {
         claves.add(new String[] { sec, clave });
-        return new Op(nombre, NO_SI, () -> ini.getBool(sec, clave, def) ? 1 : 0, v -> ini.set(sec, clave, v == 1));
+        return new Op(nombre, NO_SI, () -> ini.getBool(sec, clave, def) ? 1 : 0, v -> {
+            ini.set(sec, clave, v == 1);
+            dependencias(clave, v == 1);
+        });
+    }
+
+    /** Lo mismo que hace el menú del juego (hd_menu.c, Activate) al cambiar estas opciones. */
+    private void dependencias(String clave, boolean si) {
+        final String F = "Features";
+        switch (clave) {
+            case "ModernHud": if (si) ini.set(F, "GbaHud", false); break;               // no los dos HUD
+            case "GbaHud": if (si) ini.set(F, "ModernHud", false); break;
+            case "ModernDungeonMap": if (si) ini.set(F, "ImprovedDungeonMap", false); break;
+            case "ImprovedDungeonMap": if (si) ini.set(F, "ModernDungeonMap", false); break;
+            case "ItemSwitchLR": if (!si) ini.set(F, "ItemSwitchLRLimit", false); break;
+            // sin Mundo continuo, con bandas (todo menos 8:7): transiciones rápidas
+            case "ContinuousWorld": if (!si && Ajustes.formato(ini) != Ajustes.SIN_BANDAS) ini.set(F, "FastTransitions", true); break;
+        }
     }
 
     private Op lista(String sec, String clave, String nombre, String[] mostrados, String[] valoresIni, int def) {

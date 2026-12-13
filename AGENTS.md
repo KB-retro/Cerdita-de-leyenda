@@ -5,13 +5,13 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 ## Frontera legal
 - Nunca versionar ROMs, parches de traducción, pistas MSU, `zelda3_assets.dat`, `third_party/`, `work/`,
   `android/app/src/main/assets/` ni APKs (ver `.gitignore`).
-- En Actions (repo público) nada del juego va a la caché; el APK sale en un ZIP cifrado publicado en Releases
-  (etiquetas `zeldahd-<versión>-<n>`, nunca `v*`; se guardan las 3 últimas).
+- En Actions (repo público) nada del juego va a la caché; el APK sale en un ZIP cifrado como artefacto de la
+  ejecución (`ZeldaHD-<versión>-cifrado`, 14 días). Nada en Releases (petición del usuario).
 
 ## Piezas
 - `tools/fetch_deps.sh`: arcadematicas/zelda3 `ee703ae` (linux-hd) + SDL `release-2.32.8`, aplica `tools/patches/zelda3-android.patch`.
   zelda3 usa CRLF: regenerar el parche con `git -C third_party/zelda3 diff > tools/patches/zelda3-android.patch`.
-- Órdenes Java → juego: `Juego.nativeCommand` → `Zelda3Port_PostCommand` (1 pausa, 2 seguir, 3 reiniciar,
+- Órdenes Java → juego (en cola: la pausa manda dos seguidas): `Juego.nativeCommand` → `Zelda3Port_PostCommand` (1 pausa, 2 seguir, 3 reiniciar,
   4 salir, 0x100+n guardar estado, 0x200+n cargar estado).
 - Los botones en pantalla mandan teclas a SDL (`SDLActivity.onNativeKeyDown`) según el `[KeyMap]` que fija
   `Ajustes.prepararIni` (⟲ = m = Rewind; el ☰ flotante manda Escape = HdMenu).

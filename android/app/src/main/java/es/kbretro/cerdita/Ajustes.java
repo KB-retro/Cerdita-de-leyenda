@@ -45,7 +45,8 @@ final class Ajustes {
 
     // ---- opciones del juego que también se cambian desde el lanzador ----
     static final String[] FORMATOS = { "4:3", "3:2", "16:10", "16:9", "18:9", "8:7" };
-    static final String[] FORMATOS_TXT = { "4:3", "3:2", "16:10", "16:9", "18:9 (móviles)", "8:7 (original, pantallas 1:1)" };
+    /** «8:7»: la imagen original de 256 columnas, la única sin bandas laterales (pantallas 1:1). */
+    static final int SIN_BANDAS = 5;
     static final String[] MUSICA_TXT = { "Original (SNES)", "MSU-1", "MSU-1 Deluxe" };
     static final String[] MOTOR = { "OpenGL ES", "SDL" };
     static final String[] MOTOR_TXT = { "OpenGL ES (efectos HD y shaders)", "SDL (más compatible, sin shaders)" };
@@ -190,8 +191,8 @@ final class Ajustes {
         setFormato(ini, Consola.formatoPantalla(c));
         // En Android «4:3» es 4:3 de verdad (298x224, píxeles cuadrados; el parche amplía el 8:7 del juego)
         // Sin Mundo continuo: transiciones rápidas (con el paso clásico de zona las bandas laterales se
-        // quedan un momento en negro; en Android todos los formatos tienen bandas)
-        if (!ini.getBool("Features", "ContinuousWorld", false))
+        // quedan un momento en negro; en Android todos los formatos menos 8:7 tienen bandas)
+        if (formato(ini) != SIN_BANDAS && !ini.getBool("Features", "ContinuousWorld", false))
             ini.set("Features", "FastTransitions", true);
         // Una vez (también al actualizar desde 0.2): Hz y botones según la consola
         if (!prefs(c).getBoolean("perfil_consola", false)) {

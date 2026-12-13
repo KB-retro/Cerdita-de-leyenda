@@ -12,9 +12,8 @@
 #
 # El APK lleva datos sacados de tus ROMs (y tu música), así que es para ti: en un repositorio público
 # cualquiera puede descargar los artefactos, por eso se sube dentro de un ZIP cifrado (AES-256) y no se
-# guarda nada del juego en la caché de Actions. El ZIP se publica en Releases (un solo ZIP, sin el ZIP extra
-# que GitHub pone a los artefactos): se ve en la portada del repositorio, pero sin la contraseña no se abre.
-# Se guardan las 3 últimas versiones.
+# guarda nada del juego en la caché de Actions. El ZIP queda como artefacto de la ejecución (Actions → la
+# ejecución → Artifacts) durante 14 días; no se publica en Releases.
 name: APK
 
 # Solo a mano (Actions → Run workflow) o con una etiqueta v*: cada compilación baja de Dropbox el pack MSU
@@ -25,7 +24,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write   # para publicar en Releases
+  contents: read
 
 concurrency:
   group: apk
@@ -132,22 +131,15 @@ jobs:
           v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
           cd out && 7z a -tzip -mem=AES256 -mx=1 -p"$CERDITA_ZIP_PASSWORD" "ZeldaHD-$v.zip" *.apk > /dev/null && rm -f *.apk && ls -l
 
-      - name: Publicar en Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
-          # etiqueta sin «v» delante (las v* lanzan este workflow)
-          tag="zeldahd-$v-$GITHUB_RUN_NUMBER"
-          gh release create "$tag" "out/ZeldaHD-$v.zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Zelda HD $v (compilación $GITHUB_RUN_NUMBER)" \
-            --notes "APK de Zelda HD $v dentro de un ZIP cifrado (AES-256). Se abre con la contraseña de CERDITA_ZIP_PASSWORD."
-          # solo las 3 últimas: borra las anteriores (y sus etiquetas)
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq 'map(select(.tagName | startswith("zeldahd-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
-          while read -r viejo; do
-            gh release delete "$viejo" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          done
+      - name: Versión
+        run: echo "VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeldaHD-${{ env.VERSION }}-cifrado
+          path: out/ZeldaHD-${{ env.VERSION }}.zip
+          retention-days: 14
+          compression-level: 0
 
       - name: Limpiar
         if: always()
