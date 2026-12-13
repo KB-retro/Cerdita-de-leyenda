@@ -77,8 +77,10 @@ public class Lanzador extends Activity {
         // JUGAR y Seguir (placas de 2,34 × alto) y los 4 iconos (alto × alto), todos de la misma altura: según el
         // ancho (con el sitio del brillo, un 10 % por lado) y sin pasar del 15 % del alto de la pantalla
         int altoDp = getResources().getConfiguration().screenHeightDp;
+        // separación entre iconos (y, como mínimo, tres veces eso entre Seguir y los de la derecha)
+        int hueco = estrecha ? 6 : 12;
         int alto = Math.max(32, Math.min(Math.min(estrecha ? 56 : 70, altoDp * 15 / 100),
-            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 2 : 4)) / 10.0f)));
+            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 6 * hueco) / 10.0f)));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -114,9 +116,11 @@ public class Lanzador extends Activity {
         seguir.setVisibility(View.GONE);
         seguir.setOnClickListener(v -> { if (!ocupado) jugar(true); });
         LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ls.leftMargin = dp(estrecha ? 2 : 4);
+        ls.leftMargin = dp(hueco);
         fila.addView(seguir, ls);
-        fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        LinearLayout.LayoutParams lh = new LinearLayout.LayoutParams(0, 1, 1f);
+        lh.leftMargin = dp(2 * hueco);
+        fila.addView(new View(this), lh);
 
         int[] imagenes = { R.drawable.icono_opciones, R.drawable.icono_graficos, R.drawable.icono_backup, R.drawable.icono_salir };
         Runnable[] acciones = {
@@ -133,7 +137,7 @@ public class Lanzador extends Activity {
             Runnable r = acciones[i];
             bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = dp(estrecha ? 2 : 4);
+            if (i > 0) lp.leftMargin = dp(hueco);
             fila.addView(bt, lp);
         }
         abajo.addView(fila);
