@@ -485,17 +485,17 @@ public class Opciones extends Activity {
                 .show()));
         }
         switch (s) {
-            case 7: // Créditos
-                o.add("The Legend of Zelda: A Link to the Past");
-                o.add(normal("© 1991 Nintendo."));
+            case 7: // Créditos (orden pedido por el usuario)
+                o.add("The Legend of Zelda: A Link to the Past HD Android Edition");
+                o.add(normal("@Cerebrosolido"));
                 o.add("Zelda3");
                 o.add(normal("snesrev y colaboradores."));
-                o.add("Zelda3 HD mod");
+                o.add("Zelda3 HD");
                 o.add(normal("ghost19880 y arcadematicas."));
-                o.add("Mapa de doble pantalla");
-                o.add(normal("Mazmorras y objetivos: Dj0-ops (Zelda3-3dsport, MIT). Idea: samyost1."));
-                o.add("Cerdita de Leyenda");
-                o.add(normal("@Cerebrosolido (KB-retro)"));
+                o.add("The Legend of Zelda: A Link to the Past");
+                o.add(normal("© 1991 Nintendo."));
+                // aviso de la licencia MIT del código del mapa (obligatorio al distribuirlo)
+                o.add(normal("Incluye código con licencia MIT de Dj0-ops (Zelda3-3dsport)."));
                 break;
         }
         return o;
