@@ -88,9 +88,9 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 ## En el móvil
 
 - **Pantalla de inicio** («Zelda HD»): tu fondo (o uno en pixel art dibujado en código) con el aura de la
-  espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: Opciones, **Copia** (copia de seguridad
-  de las partidas en `.zip`), **Restaurar** partida, **Por defecto** (todas las opciones del juego a sus
-  valores por defecto) y Salir. Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
+  espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: **⏩ Seguir** (último estado guardado), Opciones,
+  **Backup** (ver tus partidas y hacer o restaurar una copia de seguridad en `.zip`) y Salir. Para dejar
+  todo como viene de serie: Opciones → General → «Restaurar todos los ajustes de serie». Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
   música del APK a `Android/data/es.kbretro.cerdita/files/`.
 - **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): solo con el botón o gesto
@@ -115,18 +115,16 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
   Start abajo; **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
   mostrar.
-- **Todo en el menú del juego** (Atrás), cada cosa en su sección: **General** → hacer una captura (a la
-  galería, en Imágenes/Zelda HD); **Gráficos** → intensidad del shader, escalado entero, brillo y
+- **Todo en el menú del juego** (Atrás), cada cosa en su sección: **Gráficos** → intensidad del shader, escalado entero, brillo y
   contraste; **Interfaz → Mapas** → mapa de la segunda pantalla (consolas dobles); **Controles** →
   mostrar u ocultar los botones en pantalla y colocarlos (arrastrar, tamaño, opacidad, vibración);
   **Guardados** → los 20 estados del juego; en el inicio del menú, **reiniciar la partida**.
-- **Lanzador**: botón de la música (apagada, baja, media, alta) y **Capturas** para ver, compartir o
-  borrar las capturas.
+- **Lanzador**: botón de la música (apagada, baja, media, alta).
 - **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
 - **Imagen** (Gráficos): intensidad de los shaders propios (suave / media / fuerte), escalado entero (píxeles
   exactos) y brillo y contraste (OpenGL; valen con cualquier shader).
 - **Tiempo de juego**, **muertes** y **% completado** (corazones, colgantes, cristales, objetos) de cada
-  partida en «Copia» (el tiempo cuenta desde la 0.7.0).
+  partida en «Backup» (el tiempo cuenta desde la 0.7.0).
 - **Resumen de la sesión** al volver al lanzador: lo jugado, muertes, lo conseguido y lo jugado hoy.
 - **Vibración** del menú del juego también en Android (de serie en «Media»): al mando si tiene motor; si no, al dispositivo.
 - **Seguir** en el lanzador: entra con el estado guardado más reciente (se carga tras las primeras imágenes).

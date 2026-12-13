@@ -9,8 +9,8 @@ android {
         applicationId = "es.kbretro.cerdita"
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.8.0"
+        versionCode = 31
+        versionName = "0.8.1"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }

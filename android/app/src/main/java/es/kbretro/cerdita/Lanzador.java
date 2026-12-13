@@ -74,7 +74,7 @@ public class Lanzador extends Activity {
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 7 * (16 + 5)) / 8));
+        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 4 * (16 + 5)) / 5));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -111,13 +111,10 @@ public class Lanzador extends Activity {
         fila.addView(seguir, ls);
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[][] iconos = { { "⚙", "Opciones" }, { "🖼", "Capturas" }, { "💾", "Copia" }, { "📥", "Restaurar" }, { "↺", "Por defecto" }, { "✕", "Salir" } };
+        String[][] iconos = { { "⚙", "Opciones" }, { "💾", "Backup" }, { "✕", "Salir" } };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
-            () -> startActivity(new Intent(this, Capturas.class)),
-            this::copia,
-            this::restaurarPartida,
-            this::opcionesPorDefecto,
+            this::backup,
             this::salir,
         };
         for (int i = 0; i < iconos.length; i++) {
@@ -210,17 +207,19 @@ public class Lanzador extends Activity {
     }
 
     /** Copia de seguridad de las partidas (batería, autoguardado y estados) en un .zip. */
-    private void copia() {
+    /** Backup: las partidas (tiempo, muertes, % completado) y las dos opciones, hacer copia o restaurarla. */
+    private void backup() {
         dialogo()
-            .setTitle("💾 Copia de seguridad")
-            .setMessage(Partidas.resumen(this) + "\n\nSe guardan en un .zip donde elijas.")
-            .setPositiveButton("Guardar copia", (d, w) -> {
+            .setTitle("💾 Backup")
+            .setMessage(Partidas.resumen(this) + "\n\nLa copia se guarda en un .zip donde elijas.")
+            .setPositiveButton("Hacer copia", (d, w) -> {
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/zip");
                 i.putExtra(Intent.EXTRA_TITLE, "zelda-hd-partidas.zip");
                 startActivityForResult(i, EXPORTAR);
             })
+            .setNeutralButton("Restaurar", (d, w) -> restaurarPartida())
             .setNegativeButton("Cancelar", null)
             .show();
     }
@@ -234,18 +233,6 @@ public class Lanzador extends Activity {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
                 startActivityForResult(i, IMPORTAR);
-            })
-            .setNegativeButton("Cancelar", null)
-            .show();
-    }
-
-    private void opcionesPorDefecto() {
-        dialogo()
-            .setTitle("↺ Opciones por defecto")
-            .setMessage("¿Restablecer todas las opciones del juego a sus valores por defecto? Las partidas no se tocan.")
-            .setPositiveButton("Restablecer", (d, w) -> {
-                try { Ajustes.restaurar(this); aviso("Opciones restablecidas"); }
-                catch (Exception e) { aviso("Error: " + e.getMessage()); }
             })
             .setNegativeButton("Cancelar", null)
             .show();

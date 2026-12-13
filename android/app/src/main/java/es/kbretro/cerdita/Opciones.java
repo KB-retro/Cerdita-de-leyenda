@@ -326,6 +326,22 @@ public class Opciones extends Activity {
                 o.add(si(G, "VSync", "VSync", true));
                 o.add("Idioma");
                 o.add(idioma());
+                o.add("Ajustes de serie");
+                o.add(normal("Restaura todos los ajustes como vienen de serie (los del juego y los botones en pantalla). Las partidas no se tocan."));
+                o.add(new Accion("Restaurar todos los ajustes de serie", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setMessage("¿Restaurar todos los ajustes de serie? Las partidas no se tocan.")
+                    .setPositiveButton("Restaurar", (d, w) -> {
+                        try {
+                            Ajustes.restaurar(this);
+                            ini = Ajustes.abrir(this);
+                            construir(true);
+                            Toast.makeText(this, "Ajustes de serie restaurados", Toast.LENGTH_SHORT).show();
+                        } catch (Exception e) {
+                            Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show()));
                 break;
             case 1: // Gráficos
                 o.add("Aspecto HD");

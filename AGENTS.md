@@ -24,7 +24,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   proporción); si no hay, pixel art en código (`Fondo.java`). Encima (sin texto): aura de la espada, hojas, luciérnagas.
 - `arte/` (icono.jpg, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las ROMs (Dropbox manda).
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
-  Lanzador: Jugar, Opciones, Copia, Restaurar partida, Por defecto, Salir. Menú del juego SOLO con Atrás (= Escape/HdMenu;
+  Lanzador: Jugar, Seguir, Opciones, Backup (hacer copia / restaurar), Salir. «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restaurar todos los ajustes de serie» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
   GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰. Ya no hay pausa propia (mantener Atrás sacaba a Android en algunas consolas). ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px). Pantallas 1:1 (proporción <1,22): «8:7» = 256x224 original (token del parche).
 - De serie (`Ajustes.defectosPort`): «Continuar donde lo dejaste» (Autosave) APAGADO (al volver dejaba fallos gráficos; una vez también al actualizar, flag autosave_no), interfaz de GBA (GbaHud=1, ModernHud=0; una vez también al actualizar), Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
@@ -50,16 +50,15 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
   (límite diario de descarga de los enlaces de Dropbox).
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
-- Lo del port va en el menú del juego, cada cosa en su sección (parche, hd_menu.c, `#if __ANDROID__`): General →
-  captura (120), Gráficos → ShaderStrength (43), IntegerScale (40), Brightness/Contrast (41/42, -4..4), Interfaz →
+- Lo del port va en el menú del juego, cada cosa en su sección (parche, hd_menu.c, `#if __ANDROID__`): Gráficos → ShaderStrength (43), IntegerScale (40), Brightness/Contrast (41/42, -4..4), Interfaz →
   mapa de la 2.ª pantalla (121), Controles → botones en pantalla (122) y colocarlos (123), inicio → reiniciar (98).
   Las acciones van a Java por JNI: `Host_PortAction` → `Juego.accionPort`, `Host_PortState` → `Juego.estadoPort`.
   Guardar/cargar estados: la página Guardados del propio juego. Archivos y no preferencias: el
   juego va en otro proceso (:juego) y las SharedPreferences no se comparten bien entre procesos.
 - Tiempo de juego por partida: el parche (main.c, `PlayTime_*`) lo cuenta jugando y lo guarda en
-  saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad) con las muertes de la SRAM
+  saves/tiempo.txt; `Partidas.resumen` lo enseña en «Backup» (va en la copia de seguridad) con las muertes de la SRAM
   (+0x3e7 por mazmorra sin la 4, +0x403 contador, +0x405 total al acabar).
-- «Copia»: `Partidas.fichas` lee de la SRAM muertes, corazones (+0x36c/+0x36b), colgantes, cristales y objetos
+- «Backup»: `Partidas.fichas` lee de la SRAM muertes, corazones (+0x36c/+0x36b), colgantes, cristales y objetos
   (% propio, aproximado). `Sesion`: totales al pulsar Jugar y resumen (Toast) al volver; «hoy» en prefs.
 - Intensidad de shaders propios: [Graphics] ShaderStrength 1-3; opengl.c (`ApplyShaderStrength`) fija sus
   parámetros tras cargarlos (los .glslp traen los de «media»).
@@ -74,10 +73,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   salas con salida (kExitData*, sin las de mazmorras) con cofres o corazones sin coger → `Mapa.pendiente`.
 - Calor: `Juego.calor` (estado térmico ≥ SEVERE en Android 10+, o batería ≥ 45 °C) pausa y avisa, una vez hasta enfriarse.
 - Escalado entero: `[Graphics] IntegerScale` (parche, opengl.c/SDL_RenderSetIntegerScale, `Host_SetIntegerScale`).
-- Captura (menú del juego, General): orden 5 → el parche escribe captura.ppm (imagen del juego sin shader, DrawPpuFrameWithPerf) y
-  `Captura.java` la amplía sin suavizar a ~1080 líneas y la guarda en PNG (Imágenes/Zelda HD; <API 29: carpeta de la app).
 - Opacidad de los botones: en el editor (botones.txt, 7.ª línea). Batería baja (≤15 % y ≤5 %, sin cargar): aviso y,
   solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).
-- Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica);
-  «Capturas» (`Capturas.java`: MediaStore, solo las propias; <API 29 carpeta de la app, sin compartir).
+- Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica).
+  Sin capturas de pantalla (el usuario no las quiere).
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).

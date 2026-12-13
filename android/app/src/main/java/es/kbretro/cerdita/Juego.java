@@ -13,7 +13,7 @@ import org.libsdl.app.SDLActivity;
 /** La partida: SDL + Zelda3 HD (libmain.so), con botones en pantalla y menú rápido en el botón Atrás. */
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
-    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5,
+    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4,
         ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
@@ -101,7 +101,6 @@ public class Juego extends SDLActivity {
 
     private void accion(int accion) {
         switch (accion) {
-            case 1: captura(); break;   // el menú ya se cerró: la imagen es la del juego
             case 2:   // mostrar u ocultar los botones en pantalla
                 if (mando != null) {
                     mando.setVisibility(mando.getVisibility() == Mando.VISIBLE ? Mando.GONE : Mando.VISIBLE);
@@ -234,20 +233,6 @@ public class Juego extends SDLActivity {
             return true;
         }
         return super.dispatchTouchEvent(e);
-    }
-
-    /** La imagen del juego tal cual (sin la pausa encima) a la galería, en PNG. */
-    private void captura() {
-        Captura.archivo(this).delete();
-        nativeCommand(CAPTURA);   // el juego la escribe antes de seguir (las órdenes van en cola)
-        seguir();
-        new Thread(() -> {
-            String msg;
-            try { msg = "Captura guardada en " + Captura.guardar(this); }
-            catch (Exception e) { msg = "No se pudo guardar la captura: " + e.getMessage(); }
-            String m = msg;
-            runOnUiThread(() -> aviso(m));
-        }, "captura").start();
     }
 
     // ---- batería baja: aviso y estado guardado (al 15 % y al 5 %, sin cargar) ----
