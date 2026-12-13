@@ -102,6 +102,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Contador de FPS: [Graphics] ShowFps (parche, main.c: imágenes mostradas por segundo, arriba a la izquierda),
   menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
+- Mundo continuo al cargar un estado: en Android el parche (hd_menu.c, `HdMenu_SetContinuousWorld`) no cambia el
+  ajuste del jugador ni el ini ni avisa: usa el del estado solo hasta entrar o salir de un edificio/mazmorra
+  (`HdMenu_ContinuousWorldTick`, cambia player_is_indoors) y luego vuelve al elegido.
 - Botón flotante ☰: toque = menú; mantener 0,5 s y arrastrar = moverlo (posición en fracciones en menu.txt, `Juego`).
 - Menú del juego abierto o pausa: el parche (main.c, `MenuFramePace`) espera solo lo que falta hasta 1/60 s (antes
   SDL_Delay(16) tras un dibujo que con VSync ya esperaba ~16,7 ms: el menú iba a 30 FPS).

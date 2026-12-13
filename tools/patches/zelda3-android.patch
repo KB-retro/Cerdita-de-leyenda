@@ -178,7 +178,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..e3165cc 100644
+index d2b8fb4..d3305eb 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -713,6 +713,30 @@ static const char *Tr(const char *it) {
@@ -242,7 +242,23 @@ index d2b8fb4..e3165cc 100644
    };
    if (HudIt_Active())
      return it;
-@@ -963,6 +1010,13 @@ static void SaveSettings() {
+@@ -898,9 +945,15 @@ static const char *Tr(const char *it) {
+   return it;
+ }
+ 
++#if defined(__ANDROID__)
++static bool g_cw_from_save;
++#endif
+ static void SetFeature(uint32 bit, bool on) {
+   g_config.features0 = on ? (g_config.features0 | bit) : (g_config.features0 & ~bit);
+   g_wanted_zelda_features = g_config.features0;
++#if defined(__ANDROID__)
++  g_cw_from_save = false;  // chosen now in the menu: no going back to it later
++#endif
+ }
+ 
+ static void AddIni(IniValue *v, int *n, const char *section, const char *key, const char *fmt, int value) {
+@@ -963,6 +1016,13 @@ static void SaveSettings() {
    AddIni(v, &n, "[Graphics]", "HdText", "%d", g_config.hd_text);
    AddIni(v, &n, "[Graphics]", "ModernText", "%d", g_config.modern_text);
    AddIniStr(v, &n, "[Graphics]", "Shader", g_config.shader ? g_config.shader : "");
@@ -256,7 +272,7 @@ index d2b8fb4..e3165cc 100644
    if (g_config.shader_custom && *g_config.shader_custom)
      AddIniStr(v, &n, "[Graphics]", "ShaderCustom", g_config.shader_custom);
    AddIni(v, &n, "[Graphics]", "OfficialArtwork", "%d", g_config.official_artwork);
-@@ -1110,6 +1164,14 @@ static const ShaderChoice kShaders[] = {
+@@ -1110,6 +1170,14 @@ static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
@@ -271,7 +287,7 @@ index d2b8fb4..e3165cc 100644
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1143,6 +1205,9 @@ static const char *ShaderName(const char *path) {
+@@ -1143,6 +1211,9 @@ static const char *ShaderName(const char *path) {
  
  // Options that cannot be changed right now are not listed, so Activate
  // never receives them (DoAction rebuilds the list just before it)
@@ -281,7 +297,7 @@ index d2b8fb4..e3165cc 100644
  static bool GfxAvailable(int id) {
    if (!g_config.new_renderer && (id == 2 || id == 5 || id == 6 || (id >= 7 && id <= 17) || id == 23 || id == 24))
      return false;  // servono gli strati e lo spostamento della vista
-@@ -1154,7 +1219,15 @@ static bool GfxAvailable(int id) {
+@@ -1154,7 +1225,15 @@ static bool GfxAvailable(int id) {
      return false;  // Link biondo: non con un Link personalizzato
    if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
      return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
@@ -298,7 +314,7 @@ index d2b8fb4..e3165cc 100644
      return false;  // suggerimenti dei tasti: solo schermo largo
    return true;
  }
-@@ -1223,7 +1296,23 @@ static void AddGfx(int id, int off) {
+@@ -1223,7 +1302,23 @@ static void AddGfx(int id, int off) {
    case 24: label = "Triforza e cristalli in 3D", value = YesNo(g_config.sharp_triforce); break;
    case 3: label = "Prestazioni nel titolo", value = YesNo(g_config.display_perf_title); break;
    case 25: label = "VSync", value = YesNo(g_config.vsync); break;
@@ -323,7 +339,7 @@ index d2b8fb4..e3165cc 100644
    case 4: label = "Testo nitido nei dialoghi", value = YesNo(g_config.hd_text); break;
    case 22: label = "Testo moderno", value = YesNo(g_config.modern_text); break;
    case 5: label = "Fluidit\xc3\xa0 oltre i 60 Hz", value = YesNo(g_config.high_refresh); break;
-@@ -1272,6 +1361,9 @@ static void BuildItemsRaw(void) {
+@@ -1272,6 +1367,9 @@ static void BuildItemsRaw(void) {
      AddItem(kPage_Audio, "Audio", ">");
      AddItem(kPage_Controls, "Controlli", ">");
      AddItem(kPage_Saves, "Salvataggi", ">");
@@ -333,7 +349,7 @@ index d2b8fb4..e3165cc 100644
      AddItem(99, "Esci dal gioco", NULL);
      break;
    case kPage_General:
-@@ -1293,6 +1385,14 @@ static void BuildItemsRaw(void) {
+@@ -1293,6 +1391,14 @@ static void BuildItemsRaw(void) {
      AddGfx(24, 0);
      AddHeader("Shader");
      AddGfx(28, 0);
@@ -348,7 +364,7 @@ index d2b8fb4..e3165cc 100644
      AddHeader("Stile e colori");
      AddGfx(26, 0);
      AddGfx(19, 0);
-@@ -1318,6 +1418,10 @@ static void BuildItemsRaw(void) {
+@@ -1318,6 +1424,10 @@ static void BuildItemsRaw(void) {
      AddItem(112, "Mappa dei labirinti moderna", YesNo(g_config.modern_map));
      AddFeature(kFeatures0_ProgressiveMap);
      AddItem(113, "Mappa come A Link Between Worlds", YesNo(g_config.lake_clearing));
@@ -359,7 +375,7 @@ index d2b8fb4..e3165cc 100644
      AddHeader("Dialoghi");
      AddItem(100, "Velocit\xc3\xa0", kTextSpeedNames[g_config.text_speed % 3]);
      AddGfx(4, kGfxInGame);
-@@ -1441,6 +1545,12 @@ static void BuildItemsRaw(void) {
+@@ -1441,6 +1551,12 @@ static void BuildItemsRaw(void) {
        buf[0] = 0;
      AddItem(15, "Riavvolgi", buf);
      AddItem(14, "Vibrazione del controller", kLevelNames[g_config.rumble & 3]);
@@ -372,7 +388,7 @@ index d2b8fb4..e3165cc 100644
      AddItem(13, "Ripristina tasti predefiniti", NULL);
      break;
    case kPage_Saves:
-@@ -1456,10 +1566,40 @@ static void BuildItemsRaw(void) {
+@@ -1456,10 +1572,40 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -413,7 +429,7 @@ index d2b8fb4..e3165cc 100644
    // nelle pagine delle opzioni A non cambia niente (solo Sinistra e Destra,
    // come dice la riga di aiuto): A serve a entrare nelle pagine e per le azioni
    int page = g_page;
-@@ -1477,11 +1617,30 @@ static void Activate(int id, int dir) {
+@@ -1477,11 +1623,30 @@ static void Activate(int id, int dir) {
        return;
      if (id == 0) HdMenu_Close();
      else if (id == 99) { HdMenu_Close(); Host_Quit(); }
@@ -444,7 +460,7 @@ index d2b8fb4..e3165cc 100644
      } else if (id == 26) {
        // the palaces' medallion changes when its graphics are loaded again
        g_config.official_artwork = !g_config.official_artwork;
-@@ -1499,7 +1658,11 @@ static void Activate(int id, int dir) {
+@@ -1499,7 +1664,11 @@ static void Activate(int id, int dir) {
        Host_SetVSync(!g_config.vsync);
      } else if (id == 28) {
        // None / Four Swords / CRT MIT / Personalizado, left or right
@@ -456,7 +472,7 @@ index d2b8fb4..e3165cc 100644
        int i = (ShaderIndex(g_config.shader) + (dir < 0 ? total - 1 : 1)) % total;
        const char *path;
        if (i == kShaderCustom) {
-@@ -1621,6 +1784,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1790,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -470,7 +486,7 @@ index d2b8fb4..e3165cc 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1803,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1809,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -499,7 +515,47 @@ index d2b8fb4..e3165cc 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -2139,7 +2325,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -1766,6 +1958,29 @@ void HdMenu_Close() {
+ 
+ // A quick save just loaded (SaveLoadSlot) brings its continuous world setting:
+ // set in the game and in the ini, so the launcher shows it too
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: the player's choice stays. The save's setting is used only
++// until Link enters or leaves a building or dungeon (a safe moment to switch),
++// then the game goes back to the option chosen, without changing the ini.
++static uint8 g_cw_indoors;  // g_cw_from_save: above SetFeature
++
++void HdMenu_SetContinuousWorld(bool on) {
++  g_cw_from_save = false;
++  if (on == ((g_config.features0 & kFeatures0_ContinuousWorld) != 0) || (on && !g_config.new_renderer))
++    return;
++  g_wanted_zelda_features = on ? (g_config.features0 | kFeatures0_ContinuousWorld)
++                               : (g_config.features0 & ~kFeatures0_ContinuousWorld);
++  g_cw_from_save = true;
++  g_cw_indoors = player_is_indoors;
++}
++
++void HdMenu_ContinuousWorldTick(void) {
++  if (g_cw_from_save && player_is_indoors != g_cw_indoors) {
++    g_cw_from_save = false;
++    g_wanted_zelda_features = g_config.features0;
++  }
++}
++#else
+ void HdMenu_SetContinuousWorld(bool on) {
+   if (on == ((g_config.features0 & kFeatures0_ContinuousWorld) != 0) || (on && !g_config.new_renderer))
+     return;
+@@ -1774,6 +1989,9 @@ void HdMenu_SetContinuousWorld(bool on) {
+   HdMenu_ShowMessage(on ? "Mondo continuo acceso dal salvataggio" : "Mondo continuo spento dal salvataggio");
+ }
+ 
++void HdMenu_ContinuousWorldTick(void) {}
++#endif
++
+ // Command of the Controls row waiting for a key or button
+ static int CaptureCmd(int id) {
+   return id == 12 ? kKeys_HdMenu : id == 15 ? kKeys_Rewind : id == 16 ? kKeys_LT : id == 17 ? kKeys_RT :
+@@ -2139,7 +2357,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -512,7 +568,7 @@ index d2b8fb4..e3165cc 100644
  }
  
  static void DrawButtonHints(Canvas *cv) {
-@@ -2559,7 +2749,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+@@ -2559,7 +2781,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
  // Voci con piu' di due valori: si scorrono con Sinistra e Destra
  static bool IsChoiceItem(int id) {
    switch (g_page) {
@@ -522,7 +578,7 @@ index d2b8fb4..e3165cc 100644
    case kPage_General: return id == kGfxInGame + 1 || id == 101;  // display mode, language
    // volume, MSU version, frequency, buffer
 diff --git a/src/hd_menu.h b/src/hd_menu.h
-index 9e758b9..d895831 100644
+index 9e758b9..d00011d 100644
 --- a/src/hd_menu.h
 +++ b/src/hd_menu.h
 @@ -40,6 +40,15 @@ bool Host_PauseDimmed();
@@ -541,6 +597,15 @@ index 9e758b9..d895831 100644
  
  void HdMenu_ApplyConfig();
  bool HdMenu_IsOpen();
+@@ -50,6 +59,8 @@ void HdMenu_Open();
+ void HdMenu_Close();
+ // After loading a quick save: the continuous world option as in the save
+ void HdMenu_SetContinuousWorld(bool on);
++// Back to the continuous world option chosen once a save's setting is no longer needed
++void HdMenu_ContinuousWorldTick(void);
+ // Restituiscono true se l'evento e' stato usato dal menu
+ bool HdMenu_HandleKey(int code, int mod, bool pressed);
+ bool HdMenu_HandlePadButton(int button, bool pressed);
 diff --git a/src/hd_world.c b/src/hd_world.c
 index 3c28359..7a3c5ac 100644
 --- a/src/hd_world.c
@@ -1413,3 +1478,15 @@ index 2d30fc8..7bc460e 100644
      return g_glsl_shader != NULL;
    }
    return true;
+diff --git a/src/zelda_rtl.c b/src/zelda_rtl.c
+index 4e36576..45ec30a 100644
+--- a/src/zelda_rtl.c
++++ b/src/zelda_rtl.c
+@@ -2104,6 +2104,7 @@ bool ZeldaRunFrame(int inputs) {
+         StateRecorder_RecordPatchByte(&state_recorder, kRam_BugsFixed, &g_ram[kRam_BugsFixed], 1);
+       }
+ 
++      HdMenu_ContinuousWorldTick();
+       // the modern item menu has the bottles always shown: extended inventory
+       uint32 wanted = g_wanted_zelda_features | (HdInv_Option() ? kFeatures0_ExtendedInventory : 0);
+       // "Switch items" with items on L and R: on LT and RT, so only while a
