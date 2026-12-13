@@ -82,13 +82,22 @@ public class Juego extends SDLActivity {
     static int estadoPort() {
         Juego j = activo;
         if (j == null) return 0;
+        // el menú lo pide en cada imagen: la segunda pantalla (llamada al sistema) se mira cada 2 s
+        long ahora = android.os.SystemClock.uptimeMillis();
+        if (ahora - segundaDesde > 2000) {
+            segundaDesde = ahora;
+            segunda = j.mapa != null && j.mapa.haySegunda();
+        }
         int e = 0;
         if (j.mando != null) e |= 1;
         if (j.mando != null && j.mando.getVisibility() == Mando.VISIBLE) e |= 2;
-        if (j.mapa != null && j.mapa.haySegunda()) e |= 4;
+        if (segunda) e |= 4;
         if (Mapa.activado(j)) e |= 8;
         return e;
     }
+
+    private static volatile boolean segunda;
+    private static volatile long segundaDesde = -10000;
 
     private void accion(int accion) {
         switch (accion) {
