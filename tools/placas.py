@@ -58,6 +58,16 @@ def placa(W):
         for x in range(4, W - 4):
             if not cerca[y, x] and out[y, x, 3] > 200:
                 out[y, x, :3] = out[ya, x, :3]
+    # la línea azul clara del borde interior (como en el icono), de adorno a adorno
+    luz = [(46, 94, 135), (59, 111, 151), (57, 107, 147)]          # de dentro afuera
+    xi, xd = x0 + 1, xb - 2                                          # columnas de las líneas verticales
+    for k, c in enumerate(luz):
+        for x in range(x0 + 38, xb - 38):
+            for y in (23 - k, 219 + k):
+                if not cerca[y, x]: out[y, x, :3] = c
+        for y in range(56, 185):
+            for x in (xi + 2 - k, xd - 2 + k):
+                if not cerca[y, x]: out[y, x, :3] = c
     return out
 for n in ('jugar', 'seguir'):
     ic = Image.open(f'{D}/{n}.png').convert('RGBA')
