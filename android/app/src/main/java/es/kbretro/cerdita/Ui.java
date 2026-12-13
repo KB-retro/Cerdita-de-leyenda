@@ -102,28 +102,106 @@ final class Ui {
 
     /**
      * Acceso del lanzador con el arte de @Cerebrosolido (res/drawable-nodpi/icono_*.png): la imagen de
-     * lado × lado px con el nombre debajo; sin fondo propio (el marco va en la imagen).
+     * lado × lado px con el nombre debajo (sin nombre si es null). Sin fondo propio: el marco va en la imagen.
+     * Seleccionado con el mando, un brillo dorado que sigue el reborde del icono (late suavemente).
      */
     static Button iconoArte(Context c, int imagen, String nombre, int lado) {
         Button b = new Button(c);
-        b.setText(nombre);
         b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(CREMA);
-        b.setShadowLayer(dp(c, 3), 0, dp(c, 1), Color.BLACK);
         b.setBackground(null);
         b.setMinWidth(0); b.setMinHeight(0); b.setMinimumWidth(0); b.setMinimumHeight(0);
-        b.setPadding(0, 0, 0, 0);
         b.setGravity(Gravity.CENTER);
-        Drawable d = c.getResources().getDrawable(imagen, null);
-        d.setFilterBitmap(true);
+        b.setStateListAnimator(null);
+        if (nombre != null) {
+            b.setText(nombre);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            b.setTypeface(Typeface.DEFAULT_BOLD);
+            b.setTextColor(CREMA);
+            b.setShadowLayer(dp(c, 3), 0, dp(c, 1), Color.BLACK);
+            b.setCompoundDrawablePadding(dp(c, 1));
+        } else {
+            b.setText("");
+            b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 1);
+            b.setIncludeFontPadding(false);
+        }
+        int m = (int) Math.ceil(lado * 0.1f);       // sitio para el brillo
+        b.setPadding(m, m, m, nombre != null ? 0 : m);
+        Brillo d = new Brillo(c, imagen);
         d.setBounds(0, 0, lado, lado);
         b.setCompoundDrawables(null, d, null, null);
-        b.setCompoundDrawablePadding(dp(c, 1));
-        b.setStateListAnimator(null);
-        foco(b, 12);
+        b.setFocusable(true);
+        if (Build.VERSION.SDK_INT >= 26) b.setDefaultFocusHighlightEnabled(false);
+        android.animation.ValueAnimator[] anim = new android.animation.ValueAnimator[1];
+        b.setOnFocusChangeListener((x, f) -> {
+            if (anim[0] != null) anim[0].cancel();
+            Brillo br = (Brillo) ((Button) x).getCompoundDrawables()[1];
+            if (f) {
+                anim[0] = android.animation.ValueAnimator.ofFloat(0.55f, 1f);
+                anim[0].setDuration(700);
+                anim[0].setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                anim[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            } else {
+                anim[0] = android.animation.ValueAnimator.ofFloat(br.nivel, 0f);
+                anim[0].setDuration(150);
+            }
+            anim[0].addUpdateListener(v -> {
+                Brillo bb = (Brillo) ((Button) x).getCompoundDrawables()[1];
+                bb.nivel = (float) v.getAnimatedValue();
+                bb.invalidateSelf();
+                x.invalidate();
+            });
+            anim[0].start();
+            x.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(110).start();
+        });
         return b;
+    }
+
+    /** Cambia la imagen de un iconoArte (el altavoz de la música según el volumen) sin perder el brillo. */
+    static void cambiarImagen(Button b, int imagen) {
+        Drawable[] ds = b.getCompoundDrawables();
+        Brillo viejo = (Brillo) ds[1];
+        Brillo d = new Brillo(b.getContext(), imagen);
+        d.setBounds(viejo.getBounds());
+        d.nivel = viejo.nivel;
+        b.setCompoundDrawables(null, d, null, null);
+    }
+
+    /** La imagen y, detrás, su brillo: el contorno del icono difuminado hacia fuera, en dorado. */
+    static final class Brillo extends Drawable {
+        final android.graphics.Bitmap img, halo;
+        final int ox, oy;
+        float nivel;
+        final android.graphics.Paint pi = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        final android.graphics.Paint ph = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+
+        Brillo(Context c, int imagen) {
+            img = android.graphics.BitmapFactory.decodeResource(c.getResources(), imagen);
+            android.graphics.Paint blur = new android.graphics.Paint();
+            blur.setMaskFilter(new android.graphics.BlurMaskFilter(img.getWidth() * 0.06f, android.graphics.BlurMaskFilter.Blur.OUTER));
+            int[] off = new int[2];
+            halo = img.extractAlpha(blur, off);
+            ox = off[0]; oy = off[1];
+            ph.setColor(0xFFFFE070);
+        }
+
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            if (nivel > 0.01f) {
+                float s = b.width() / (float) img.getWidth();
+                ph.setAlpha(Math.round(255 * Math.min(1f, nivel)));
+                c.save();
+                c.translate(b.left, b.top);
+                c.scale(s, s);
+                c.drawBitmap(halo, ox, oy, ph);
+                c.drawBitmap(halo, ox, oy, ph);      // dos veces: más intenso cerca del borde
+                c.restore();
+            }
+            c.drawBitmap(img, null, b, pi);
+        }
+
+        @Override public void setAlpha(int a) { pi.setAlpha(a); }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { pi.setColorFilter(f); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /**

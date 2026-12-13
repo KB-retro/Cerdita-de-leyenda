@@ -34,7 +34,7 @@ public class Lanzador extends Activity {
     private Fondo fondo;
     private TextView estado, consola;
     private Button jugar, musica, seguir;
-    private static final String[] NIVEL_MUSICA = { "Música: no", "Música: baja", "Música: media", "Música: alta" };
+    private static final int[] ICONO_MUSICA = { R.drawable.icono_musica0, R.drawable.icono_musica1, R.drawable.icono_musica2, R.drawable.icono_musica3 };
     private ObjectAnimator latido;
     private boolean ocupado;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -59,24 +59,26 @@ public class Lanzador extends Activity {
         raiz.addView(consola, lc);
 
         // arriba a la izquierda: volumen de la melodía (apagada, baja, media, alta)
-        musica = Ui.iconoArte(this, R.drawable.icono_musica, NIVEL_MUSICA[Melodia.nivel(this)], dp(46));
-        musica.setAlpha(Melodia.nivel(this) == 0 ? 0.55f : 1f);
+        // el altavoz pierde ondas al bajar el volumen (sin ondas = sin melodía)
+        musica = Ui.iconoArte(this, ICONO_MUSICA[Melodia.nivel(this)], null, dp(40));
         musica.setOnClickListener(v -> {
             int n = (Melodia.nivel(this) + 1) % Melodia.VOLUMENES.length;
             Melodia.setNivel(this, n);
-            musica.setText(NIVEL_MUSICA[n]);
-            musica.setAlpha(n == 0 ? 0.55f : 1f);
+            Ui.cambiarImagen(musica, ICONO_MUSICA[n]);
         });
         FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        lm.setMargins(dp(12), dp(10), 0, 0);
+        lm.setMargins(dp(6), dp(4), 0, 0);
         raiz.addView(musica, lm);
 
         // abajo: estado, JUGAR y accesos
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        // iconos de lado «lado» dp; JUGAR y Seguir, un 25 % más grandes
-        int lado = Math.max(40, Math.min(estrecha ? 66 : 80, (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 5 : 8)) / 6.6f)));
+        // iconos de lado «lado» dp (JUGAR y Seguir, un 25 % más grandes): según el ancho y sin pasar del 13 %
+        // del alto, para que no tapen el fondo en pantallas apaisadas y bajas
+        int altoDp = getResources().getConfiguration().screenHeightDp;
+        int lado = Math.max(34, Math.min(Math.min(estrecha ? 46 : 56, altoDp * 13 / 100),
+            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 5 : 8)) / 7.4f)));
         int grande = Math.round(lado * 1.25f);
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
