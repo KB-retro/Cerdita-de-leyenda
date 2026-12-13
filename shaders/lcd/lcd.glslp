@@ -1,0 +1,11 @@
+# pantalla LCD de portátil para Zelda HD (Cerdita de Leyenda) (Cerdita de Leyenda, MIT).
+shaders = 1
+
+shader0 = lcd.glsl
+filter_linear0 = false
+
+parameters = "LCD_GRID;LCD_RGB;LCD_BRIGHT"
+
+LCD_GRID      = 0.35
+LCD_RGB       = 0.25
+LCD_BRIGHT    = 1.15

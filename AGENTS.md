@@ -38,7 +38,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - GLES: arreglos Mali en el parche.
 - Pantalla completa siempre: `Ui.pantallaCompleta` (también al recuperar el foco) y, en el parche, el modo
   «Ventana» del menú del juego pasa a pantalla completa en Android (SDL enseñaba reloj y batería).
-- Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR, código propio, no el de AMD):
+- Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR —código propio, no el de AMD—, LCD, pixel art suave, color de tele):
   Gradle los copia con los de Zelda3 HD; en el parche, `kShaders` de hd_menu.c y Opciones.java los listan.
   Textos del menú que salían en italiano: traducidos en kTrEs (parche).
 - Sin Mundo continuo (todos los formatos tienen bandas en Android): se activan las transiciones rápidas (prepararIni y, en el menú, al quitar el
@@ -55,7 +55,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   `botones.txt`) y, si hay 2.ª pantalla, quitar/poner el mapa (`sin_mapa`). Archivos y no preferencias: el
   juego va en otro proceso (:juego) y las SharedPreferences no se comparten bien entre procesos.
 - Tiempo de juego por partida: el parche (main.c, `PlayTime_*`) lo cuenta jugando y lo guarda en
-  saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad).
+  saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad) con las muertes de la SRAM
+  (+0x3e7 por mazmorra sin la 4, +0x403 contador, +0x405 total al acabar).
+- Escalado entero: `[Graphics] IntegerScale` (parche, opengl.c/SDL_RenderSetIntegerScale); se cambia en la pausa
+  (Ini + órdenes 6 no / 7 sí, en vivo).
 - Captura (pausa): orden 5 → el parche escribe captura.ppm (imagen del juego sin shader, DrawPpuFrameWithPerf) y
   `Captura.java` la amplía sin suavizar a ~1080 líneas y la guarda en PNG (Imágenes/Zelda HD; <API 29: carpeta de la app).
 - Opacidad de los botones: en el editor (botones.txt, 7.ª línea). Batería baja (≤15 % y ≤5 %, sin cargar): aviso y,

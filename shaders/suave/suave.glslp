@@ -1,0 +1,10 @@
+# suavizado de pixel art para Zelda HD (Cerdita de Leyenda) (Cerdita de Leyenda, MIT).
+shaders = 1
+
+shader0 = suave.glsl
+filter_linear0 = false
+
+parameters = "SUAVE_FUERZA;SUAVE_UMBRAL"
+
+SUAVE_FUERZA  = 1.00
+SUAVE_UMBRAL  = 0.10

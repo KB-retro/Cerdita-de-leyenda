@@ -12,7 +12,8 @@ compilado para Android:
 - **Mejoras HD**: transiciones rápidas, mundo continuo, iluminación dinámica, efectos (lluvia, agua,
   fuego, niebla…), HUD y menús modernos, mejoras de GBA y de *Four Swords*, rebobinar, vibración del
   mando, trucos.
-- **Shaders**: Four Swords y CRT MIT.
+- **Shaders**: Four Swords y CRT MIT; en Android, además, propios: líneas de escaneo, escalado nítido,
+  pantalla LCD, pixel art suave y color de tele.
 - **Menú de opciones** dentro del juego, en español.
 
 Además: traducción al español y música **MSU-1** opcionales, un lanzador en español, botones en
@@ -122,7 +123,8 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   borrar las capturas. La pausa enseña la hora y la batería. En el editor de botones también se elige la
   vibración (no, suave, media, fuerte).
 - **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
-- **Tiempo de juego** de cada partida en «Copia» (cuenta desde la 0.7.0).
+- **Tiempo de juego** y **muertes** de cada partida en «Copia» (el tiempo cuenta desde la 0.7.0).
+- **Escalado entero** (píxeles exactos) desde la pausa: el mayor múltiplo entero que cabe, sin deformar.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 
 Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hace falta OpenGL ES 3.0

@@ -1,8 +1,16 @@
 diff --git a/src/config.c b/src/config.c
-index 433b096..812b44b 100644
+index 433b096..b1bf5c5 100644
 --- a/src/config.c
 +++ b/src/config.c
-@@ -538,7 +538,13 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -353,6 +353,7 @@ static const PlainOption kPlainOptions[] = {
+   OPT(1, "OfficialArtwork", official_artwork), OPT(1, "TriforceTitle", triforce_title),
+   OPT(1, "DynamicLighting", dynamic_light), OPT(1, "HighRefreshInterpolation", high_refresh),
+   OPT(1, "HdText", hd_text), OPT(1, "ModernText", modern_text),
++  OPT(1, "IntegerScale", integer_scale),
+   OPT(2, "AlbwMusic", albw_music),
+   BIT(4, "SwordAndItemsInteraction", SwordAndItems),
+   OPT(4, "ItemOnLR", item_on_lr), OPT(4, "GbaHud", gba_hud),
+@@ -538,7 +539,13 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
          else if (strcmp(s, "3:2") == 0)
            num = 3, den = 2;  // 336x224, 360x240 con extend_y
          else if (strcmp(s, "4:3") == 0)
@@ -16,6 +24,18 @@ index 433b096..812b44b 100644
          else if (strcmp(s, "unchanged_sprites") == 0)
            nospr = true;
          else if (strcmp(s, "no_visual_fixes") == 0)
+diff --git a/src/config.h b/src/config.h
+index 061ad80..0026e9d 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -58,6 +58,7 @@ typedef struct Config {
+   bool sharp_triforce;
+   bool new_renderer;
+   bool ignore_aspect_ratio;
++  bool integer_scale;  // Cerdita de Leyenda (Android): pixel perfect, whole multiples of the picture
+   uint8 fullscreen;
+   uint8 window_scale;
+   bool enable_audio;
 diff --git a/src/glsl_shader.c b/src/glsl_shader.c
 index 0281e9a..ebeb2f8 100644
 --- a/src/glsl_shader.c
@@ -138,10 +158,10 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..26b3534 100644
+index d2b8fb4..59fc6d9 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
-@@ -713,6 +713,16 @@ static const char *Tr(const char *it) {
+@@ -713,6 +713,19 @@ static const char *Tr(const char *it) {
    // Spanish: the names of the GBA version (its dialogues and its ending), the
    // others as in the Spanish translation of pull request #2
    static const char *const kTrEs[][2] = {
@@ -154,11 +174,14 @@ index d2b8fb4..26b3534 100644
 +    { "Shader personalizzato: indica il percorso in ShaderCustom", "Shader personalizado: indica la ruta en ShaderCustom" },
 +    { "Linee di scansione", "L\xc3\xadneas de escaneo" },
 +    { "Scalatura nitida", "Escalado n\xc3\xadtido (tipo FSR)" },
++    { "Schermo LCD", "Pantalla LCD" },
++    { "Pixel art morbido", "Pixel art suave" },
++    { "Colore da TV", "Color de tele" },
 +#endif
      { "Transizioni veloci", "Transiciones r\xc3\xa1pidas" },
      { "Mondo continuo", "Mundo continuo" },
      { "HUD moderno", "HUD moderno" },
-@@ -884,6 +894,15 @@ static const char *Tr(const char *it) {
+@@ -884,6 +897,18 @@ static const char *Tr(const char *it) {
      { "Canali", "Canales" },
      { "Riprendi MSU", "Reanudar MSU" },
      { "Muto", "Silencio" },
@@ -170,11 +193,14 @@ index d2b8fb4..26b3534 100644
 +    { "Shader personalizzato: indica il percorso in ShaderCustom", "Custom shader: set the path in ShaderCustom" },
 +    { "Linee di scansione", "Scanlines" },
 +    { "Scalatura nitida", "Sharp upscaling (FSR-like)" },
++    { "Schermo LCD", "LCD screen" },
++    { "Pixel art morbido", "Smooth pixel art" },
++    { "Colore da TV", "TV colour" },
 +#endif
    };
    if (HudIt_Active())
      return it;
-@@ -1110,6 +1129,11 @@ static const ShaderChoice kShaders[] = {
+@@ -1110,6 +1135,14 @@ static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
@@ -182,11 +208,14 @@ index d2b8fb4..26b3534 100644
 +  // Cerdita de Leyenda (MIT, shaders/ of the Android project)
 +  { "Linee di scansione", "shaders/scanlines/scanlines.glslp" },
 +  { "Scalatura nitida", "shaders/nitido/nitido.glslp" },
++  { "Schermo LCD", "shaders/lcd/lcd.glslp" },
++  { "Pixel art morbido", "shaders/suave/suave.glslp" },
++  { "Colore da TV", "shaders/tele/tele.glslp" },
 +#endif
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1154,7 +1178,11 @@ static bool GfxAvailable(int id) {
+@@ -1154,7 +1187,11 @@ static bool GfxAvailable(int id) {
      return false;  // Link biondo: non con un Link personalizzato
    if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
      return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
@@ -199,7 +228,7 @@ index d2b8fb4..26b3534 100644
      return false;  // suggerimenti dei tasti: solo schermo largo
    return true;
  }
-@@ -1456,6 +1484,22 @@ static void BuildItemsRaw(void) {
+@@ -1456,6 +1493,22 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -222,7 +251,7 @@ index d2b8fb4..26b3534 100644
  // dir: -1/+1 per sinistra/destra, 0 per conferma
  static void Activate(int id, int dir) {
    if (id == kHeaderId)
-@@ -1621,6 +1665,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1674,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -236,7 +265,7 @@ index d2b8fb4..26b3534 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1684,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1693,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -265,7 +294,7 @@ index d2b8fb4..26b3534 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -2139,7 +2206,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -2139,7 +2215,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -403,7 +432,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..0d15526 100644
+index 2b786da..03245d4 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,6 +229,26 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -444,7 +473,15 @@ index 2b786da..0d15526 100644
    g_renderer_funcs.EndDraw();
  }
  
-@@ -590,6 +614,75 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -513,6 +537,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+   g_renderer = renderer;
+   if (!g_config.ignore_aspect_ratio)
+     SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
++  SDL_RenderSetIntegerScale(renderer, g_config.integer_scale && !g_config.ignore_aspect_ratio);
+   if (g_config.linear_filtering)
+     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
+ 
+@@ -590,6 +615,76 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -515,12 +552,13 @@ index 2b786da..0d15526 100644
 +  return cmd;
 +}
 +enum { kPortCmd_None, kPortCmd_Pause, kPortCmd_Resume, kPortCmd_Reset, kPortCmd_Quit, kPortCmd_Screenshot,
++       kPortCmd_IntegerScaleOff, kPortCmd_IntegerScaleOn,
 +       kPortCmd_SaveState = 0x100, kPortCmd_LoadState = 0x200 };
 +
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +859,45 @@ int main(int argc, char** argv) {
+@@ -766,12 +861,51 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -537,15 +575,21 @@ index 2b786da..0d15526 100644
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-       }
-     }
- 
++      }
++    }
++
 +    for (int port_cmd; (port_cmd = Zelda3Port_NextCommand()) != kPortCmd_None; ) {
 +      if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +      else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
 +      else if (port_cmd == kPortCmd_Reset) HandleCommand(kKeys_Reset, true);
 +      else if (port_cmd == kPortCmd_Quit) g_running = false;
 +      else if (port_cmd == kPortCmd_Screenshot) g_port_shot = true, DrawPpuFrameWithPerf();
++      else if (port_cmd == kPortCmd_IntegerScaleOff || port_cmd == kPortCmd_IntegerScaleOn) {
++        g_config.integer_scale = port_cmd == kPortCmd_IntegerScaleOn;
++        if (g_renderer)
++          SDL_RenderSetIntegerScale(g_renderer, g_config.integer_scale && !g_config.ignore_aspect_ratio);
++        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
+       }
 +      else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
 +      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
 +    }
@@ -559,14 +603,14 @@ index 2b786da..0d15526 100644
 +      }
 +      SDL_Delay(16);
 +      continue;
-+    }
-+
+     }
+ 
      bool menu_open = HdMenu_IsOpen();
 +    PlayTime_Frame(g_paused || menu_open);
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -993,6 +1119,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1127,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -576,7 +620,7 @@ index 2b786da..0d15526 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1634,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1642,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -706,7 +750,7 @@ index c1bb129..dbeab50 100644
 +}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..57f1d96 100644
+index 2d30fc8..31e2e98 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -20,6 +20,17 @@ static unsigned int g_program, g_VAO, g_VBO;
@@ -749,7 +793,36 @@ index 2d30fc8..57f1d96 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -556,14 +569,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -535,18 +548,25 @@ static void OpenGLRenderer_EndDraw() {
+   
+   int viewport_width = drawable_width, viewport_height = drawable_height;
+ 
++  int lines = g_draw_height, game_scale = 1;
++  while (lines > 240)
++    lines >>= 1, game_scale <<= 1;  // 4x pictures (HD Mode 7) still have the game's lines
++
+   if (!g_config.ignore_aspect_ratio) {
+     if (viewport_width * g_draw_height < viewport_height * g_draw_width)
+       viewport_height = viewport_width * g_draw_height / g_draw_width;  // limit height
+     else
+       viewport_width = viewport_height * g_draw_width / g_draw_height;  // limit width
++    // pixel perfect: the largest whole multiple of the game's picture that fits
++    if (g_config.integer_scale) {
++      int gw = g_draw_width / game_scale, k = IntMin(drawable_width / gw, drawable_height / lines);
++      if (k >= 1)
++        viewport_width = gw * k, viewport_height = lines * k;
++    }
+   }
+ 
+   int viewport_x = (drawable_width - viewport_width) >> 1;
+   int viewport_y = (drawable_height - viewport_height) >> 1;
+-  int lines = g_draw_height, game_scale = 1;
+-  while (lines > 240)
+-    lines >>= 1, game_scale <<= 1;  // 4x pictures (HD Mode 7) still have the game's lines
+   g_mc_view[0] = (float)viewport_x, g_mc_view[1] = (float)viewport_y;
+   g_mc_view[2] = (float)viewport_width, g_mc_view[3] = (float)viewport_height;
+   g_mc_game[0] = (float)(g_draw_width / game_scale), g_mc_game[1] = (float)lines;
+@@ -556,14 +576,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else

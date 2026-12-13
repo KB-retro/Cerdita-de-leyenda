@@ -334,9 +334,11 @@ public class Opciones extends Activity {
                 o.add(si(GR, "EnhancedMode7", "Mode7 mejorado", true));
                 o.add(si(GR, "SharpTriforce", "Trifuerza y cristales en 3D", true));
                 o.add("Shader");
-                o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "CRT MIT", "Líneas de escaneo", "Escalado nítido (tipo FSR)" },
+                o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "CRT MIT", "Líneas de escaneo", "Escalado nítido (tipo FSR)",
+                        "Pantalla LCD", "Pixel art suave", "Color de tele" },
                     new String[] { "", "shaders/foursword/foursword.glslp", "shaders/crt-mit/crt-mit.glslp",
-                        "shaders/scanlines/scanlines.glslp", "shaders/nitido/nitido.glslp" }, 0));
+                        "shaders/scanlines/scanlines.glslp", "shaders/nitido/nitido.glslp",
+                        "shaders/lcd/lcd.glslp", "shaders/suave/suave.glslp", "shaders/tele/tele.glslp" }, 0));
                 o.add("Estilo y colores");
                 o.add(si(GR, "OfficialArtwork", "Aspecto de las ilustraciones oficiales", false));
                 o.add(si(GR, "BlondLink", "Link rubio", false));

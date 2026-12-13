@@ -31,8 +31,13 @@ final class Partidas {
         s.append("Partidas del juego: ").append(sram.isFile() ? f.format(new Date(sram.lastModified())) : "ninguna todavía").append('\n');
         boolean[] validas = validas(sram);
         long[] tiempo = tiempo(c);
+        int[] muertes = muertes(sram);
         for (int k = 0; k < 3; k++)
-            if (validas[k]) s.append("  Partida ").append(k + 1).append(": ").append(duracion(tiempo[k])).append(" de juego\n");
+            if (validas[k]) {
+                s.append("  Partida ").append(k + 1).append(": ").append(duracion(tiempo[k])).append(" de juego");
+                if (muertes[k] >= 0) s.append(" · ").append(muertes[k]).append(muertes[k] == 1 ? " muerte" : " muertes");
+                s.append('\n');
+            }
         File auto = new File(d, "save0.sav");
         if (auto.isFile()) s.append("Continuar donde lo dejaste: ").append(f.format(new Date(auto.lastModified()))).append('\n');
         int n = 0;
@@ -61,6 +66,31 @@ final class Partidas {
         }
         return v;
     }
+
+    /**
+     * Muertes de cada partida, como las cuenta el juego para el final: por mazmorra en +0x3e7 (14 palabras; la 4
+     * repite el contador), el contador desde la última en +0x403 y, ya acabado, el total en +0x405. -1 si no vale.
+     */
+    static int[] muertes(File sram) {
+        int[] m = { -1, -1, -1 };
+        if (!sram.isFile() || sram.length() < 0x1000) return m;
+        byte[] b = new byte[0x1000];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(sram))) {
+            in.readFully(b);
+        } catch (IOException e) { return m; }
+        for (int k = 0; k < 3; k++) {
+            int base = k * 0x500, total = palabra(b, base + 0x405);
+            if (total == 0xffff) {
+                total = palabra(b, base + 0x403);
+                for (int i = 0; i < 14; i++)
+                    if (i != 4) total += palabra(b, base + 0x3e7 + 2 * i);
+            }
+            m[k] = total;
+        }
+        return m;
+    }
+
+    private static int palabra(byte[] b, int o) { return (b[o] & 0xff) | (b[o + 1] & 0xff) << 8; }
 
     /** Segundos jugados en cada partida (saves/tiempo.txt, lo escribe el juego). */
     static long[] tiempo(Context c) {

@@ -1,0 +1,12 @@
+# color de tele de tubo para Zelda HD (Cerdita de Leyenda) (Cerdita de Leyenda, MIT).
+shaders = 1
+
+shader0 = tele.glsl
+filter_linear0 = false
+
+parameters = "TELE_SAT;TELE_CALIDO;TELE_GAMMA;TELE_NEGRO"
+
+TELE_SAT      = 1.20
+TELE_CALIDO   = 0.06
+TELE_GAMMA    = 1.10
+TELE_NEGRO    = 0.02

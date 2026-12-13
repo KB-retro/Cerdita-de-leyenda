@@ -13,7 +13,8 @@ import org.libsdl.app.SDLActivity;
 /** La partida: SDL + Zelda3 HD (libmain.so), con botones en pantalla y menú rápido en el botón Atrás. */
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
-    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5, GUARDAR = 0x100, CARGAR = 0x200;
+    static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5,
+        ESCALADO_NO = 6, ESCALADO_SI = 7, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
     static final int PRIMERA_RANURA = 1, RANURAS = 20;
@@ -153,6 +154,9 @@ public class Juego extends SDLActivity {
         items.add("Opciones del juego (mejoras HD, shaders, controles…)");
         hacer.add(() -> { seguir(); Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
         items.add("Captura de pantalla"); hacer.add(this::captura);
+        boolean entero = escaladoEntero();
+        items.add(entero ? "Escalado entero (píxeles exactos): sí" : "Escalado entero (píxeles exactos): no");
+        hacer.add(() -> { escaladoEntero(!entero); seguir(); });
         items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
         items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
         if (mando != null) {
@@ -181,6 +185,21 @@ public class Juego extends SDLActivity {
             .setItems(items.toArray(new String[0]), (dlg, i) -> hacer.get(i).run())
             .setOnCancelListener(dlg -> seguir())
             .show();
+    }
+
+    /** [Graphics] IntegerScale del zelda3.ini (el parche lo lee al empezar; la orden lo cambia ya). */
+    private boolean escaladoEntero() {
+        try { return Ajustes.abrir(this).getBool("Graphics", "IntegerScale", false); } catch (java.io.IOException e) { return false; }
+    }
+
+    /** Píxeles exactos: el mayor múltiplo entero de la imagen del juego que cabe (algo más de borde, nada deformado). */
+    private void escaladoEntero(boolean si) {
+        try {
+            Ini ini = Ajustes.abrir(this);
+            ini.set("Graphics", "IntegerScale", si ? "1" : "0");
+            ini.guardar();
+        } catch (java.io.IOException ignored) { }
+        nativeCommand(si ? ESCALADO_SI : ESCALADO_NO);
     }
 
     /** «Pausa · 21:34 · 🔋 76 %»: el juego va a pantalla completa, sin la barra con la hora y la batería. */
