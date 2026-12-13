@@ -78,11 +78,11 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).
 - Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica).
   Sin capturas de pantalla (el usuario no las quiere). «Seguir» = mismo tamaño que JUGAR.
-- Iconos del lanzador: arte de @Cerebrosolido (pixel art con marco azul y oro), recortados en
-  res/drawable-nodpi/icono_{jugar,seguir,opciones,graficos,backup,salir}.png y icono_musica0-3 (0-3 ondas,
-  `tools/musica_niveles.py`; versionados). `Ui.iconoArte` (imagen + nombre debajo; Música sin texto).
-  Lado ≤ 56 dp (46 en estrechas) y ≤ 13 % del alto; JUGAR y Seguir +25 %. Selección: brillo dorado que sigue
-  el reborde (`Ui.Brillo`, BlurMaskFilter OUTER sobre el alfa) y late; nada cuadrado encima del texto.
+- Iconos del lanzador: arte de @Cerebrosolido (pixel art con marco azul y oro) en res/drawable-nodpi (versionados):
+  icono_{opciones,graficos,backup,salir}.png, icono_musica0-3 (0-3 ondas, `tools/musica_niveles.py`) y
+  placa_{jugar,seguir}.png (marco del icono estirado a lo ancho con el dibujo y el nombre, `tools/placas.py`).
+  Todos sin texto y de la misma altura (≤ 70 dp, 56 en estrechas, ≤ 15 % del alto); `Ui.iconoArte`. Selección:
+  brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER sobre el alfa) y late; nada encima.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
   de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag

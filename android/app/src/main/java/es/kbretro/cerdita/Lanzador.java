@@ -74,12 +74,11 @@ public class Lanzador extends Activity {
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        // iconos de lado «lado» dp (JUGAR y Seguir, un 25 % más grandes): según el ancho y sin pasar del 13 %
-        // del alto, para que no tapen el fondo en pantallas apaisadas y bajas
+        // JUGAR y Seguir (placas de 2,34 × alto) y los 4 iconos (alto × alto), todos de la misma altura: según el
+        // ancho (con el sitio del brillo, un 10 % por lado) y sin pasar del 15 % del alto de la pantalla
         int altoDp = getResources().getConfiguration().screenHeightDp;
-        int lado = Math.max(34, Math.min(Math.min(estrecha ? 46 : 56, altoDp * 13 / 100),
-            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 5 : 8)) / 7.4f)));
-        int grande = Math.round(lado * 1.25f);
+        int alto = Math.max(32, Math.min(Math.min(estrecha ? 56 : 70, altoDp * 15 / 100),
+            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 2 : 4)) / 10.0f)));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -91,8 +90,9 @@ public class Lanzador extends Activity {
         abajo.addView(estado);
 
         LinearLayout fila = new LinearLayout(this);
-        fila.setGravity(Gravity.BOTTOM);
-        jugar = Ui.iconoArte(this, R.drawable.icono_jugar, "Jugar", dp(grande));
+        fila.setGravity(Gravity.CENTER_VERTICAL);
+        jugar = Ui.iconoArte(this, R.drawable.placa_jugar, null, dp(alto));
+        jugar.setContentDescription("Jugar");
         jugar.setOnClickListener(v -> jugar(false));
         fila.addView(jugar);
         latido = ObjectAnimator.ofPropertyValuesHolder(jugar,
@@ -109,15 +109,15 @@ public class Lanzador extends Activity {
         });
         // «Seguir»: entra con el estado guardado más reciente (solo si hay alguno)
         // del mismo tamaño que JUGAR
-        seguir = Ui.iconoArte(this, R.drawable.icono_seguir, "Seguir", dp(grande));
+        seguir = Ui.iconoArte(this, R.drawable.placa_seguir, null, dp(alto));
+        seguir.setContentDescription("Seguir");
         seguir.setVisibility(View.GONE);
         seguir.setOnClickListener(v -> { if (!ocupado) jugar(true); });
         LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ls.leftMargin = dp(estrecha ? 5 : 8);
+        ls.leftMargin = dp(estrecha ? 2 : 4);
         fila.addView(seguir, ls);
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[] iconos = { "Opciones", "Gráficos", "Backup", "Salir" };
         int[] imagenes = { R.drawable.icono_opciones, R.drawable.icono_graficos, R.drawable.icono_backup, R.drawable.icono_salir };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
@@ -125,12 +125,15 @@ public class Lanzador extends Activity {
             this::backup,
             this::salir,
         };
-        for (int i = 0; i < iconos.length; i++) {
-            Button bt = Ui.iconoArte(this, imagenes[i], iconos[i], dp(lado));
+        // sin texto: solo el dibujo (el nombre, para TalkBack)
+        String[] nombres = { "Opciones", "Gráficos", "Backup", "Salir" };
+        for (int i = 0; i < imagenes.length; i++) {
+            Button bt = Ui.iconoArte(this, imagenes[i], null, dp(alto));
+            bt.setContentDescription(nombres[i]);
             Runnable r = acciones[i];
             bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = dp(estrecha ? 5 : 8);
+            lp.leftMargin = dp(estrecha ? 2 : 4);
             fila.addView(bt, lp);
         }
         abajo.addView(fila);

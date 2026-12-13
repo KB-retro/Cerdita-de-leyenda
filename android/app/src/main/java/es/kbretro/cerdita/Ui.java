@@ -101,8 +101,8 @@ final class Ui {
     }
 
     /**
-     * Acceso del lanzador con el arte de @Cerebrosolido (res/drawable-nodpi/icono_*.png): la imagen de
-     * lado × lado px con el nombre debajo (sin nombre si es null). Sin fondo propio: el marco va en la imagen.
+     * Acceso del lanzador con el arte de @Cerebrosolido (res/drawable-nodpi/icono_*.png y placa_*.png): la imagen
+     * de «lado» px de alto (y el ancho que le toque) con el nombre debajo (sin nombre si es null). Sin fondo propio: el marco va en la imagen.
      * Seleccionado con el mando, un brillo dorado que sigue el reborde del icono (late suavemente).
      */
     static Button iconoArte(Context c, int imagen, String nombre, int lado) {
@@ -127,33 +127,38 @@ final class Ui {
         int m = (int) Math.ceil(lado * 0.1f);       // sitio para el brillo
         b.setPadding(m, m, m, nombre != null ? 0 : m);
         Brillo d = new Brillo(c, imagen);
-        d.setBounds(0, 0, lado, lado);
+        d.setBounds(0, 0, Math.round(lado * d.img.getWidth() / (float) d.img.getHeight()), lado);   // alto «lado»
         b.setCompoundDrawables(null, d, null, null);
+        brilloAlFoco(b, () -> (Brilla) b.getCompoundDrawables()[1]);
+        return b;
+    }
+
+    /** Lo que brilla al seleccionarlo con el mando. */
+    interface Brilla { float nivel(); void nivel(float n); }
+
+    /** Con el foco, el brillo late (0,55-1) y el botón crece un 5 %; sin él, se apaga. */
+    static void brilloAlFoco(View b, java.util.function.Supplier<Brilla> d) {
         b.setFocusable(true);
         if (Build.VERSION.SDK_INT >= 26) b.setDefaultFocusHighlightEnabled(false);
         android.animation.ValueAnimator[] anim = new android.animation.ValueAnimator[1];
         b.setOnFocusChangeListener((x, f) -> {
             if (anim[0] != null) anim[0].cancel();
-            Brillo br = (Brillo) ((Button) x).getCompoundDrawables()[1];
             if (f) {
                 anim[0] = android.animation.ValueAnimator.ofFloat(0.55f, 1f);
                 anim[0].setDuration(700);
                 anim[0].setRepeatMode(android.animation.ValueAnimator.REVERSE);
                 anim[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
             } else {
-                anim[0] = android.animation.ValueAnimator.ofFloat(br.nivel, 0f);
+                anim[0] = android.animation.ValueAnimator.ofFloat(d.get().nivel(), 0f);
                 anim[0].setDuration(150);
             }
             anim[0].addUpdateListener(v -> {
-                Brillo bb = (Brillo) ((Button) x).getCompoundDrawables()[1];
-                bb.nivel = (float) v.getAnimatedValue();
-                bb.invalidateSelf();
+                d.get().nivel((float) v.getAnimatedValue());
                 x.invalidate();
             });
             anim[0].start();
             x.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(110).start();
         });
-        return b;
     }
 
     /** Cambia la imagen de un iconoArte (el altavoz de la música según el volumen) sin perder el brillo. */
@@ -167,17 +172,20 @@ final class Ui {
     }
 
     /** La imagen y, detrás, su brillo: el contorno del icono difuminado hacia fuera, en dorado. */
-    static final class Brillo extends Drawable {
+    static final class Brillo extends Drawable implements Brilla {
         final android.graphics.Bitmap img, halo;
         final int ox, oy;
         float nivel;
         final android.graphics.Paint pi = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         final android.graphics.Paint ph = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
+        @Override public float nivel() { return nivel; }
+        @Override public void nivel(float n) { nivel = n; invalidateSelf(); }
+
         Brillo(Context c, int imagen) {
             img = android.graphics.BitmapFactory.decodeResource(c.getResources(), imagen);
             android.graphics.Paint blur = new android.graphics.Paint();
-            blur.setMaskFilter(new android.graphics.BlurMaskFilter(img.getWidth() * 0.06f, android.graphics.BlurMaskFilter.Blur.OUTER));
+            blur.setMaskFilter(new android.graphics.BlurMaskFilter(img.getHeight() * 0.06f, android.graphics.BlurMaskFilter.Blur.OUTER));
             int[] off = new int[2];
             halo = img.extractAlpha(blur, off);
             ox = off[0]; oy = off[1];
