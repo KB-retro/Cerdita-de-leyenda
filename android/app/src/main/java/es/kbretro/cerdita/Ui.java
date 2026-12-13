@@ -224,7 +224,7 @@ final class Ui {
         halo.setStroke(dp(c, 4), 0x88FFD070);
         GradientDrawable borde = new GradientDrawable();
         borde.setCornerRadius(dp(c, radio));
-        borde.setStroke(dp(c, 2.5f), Color.WHITE);
+        borde.setStroke(dp(c, 2.5f), ORO_CLARO);   // dorado, no blanco
         LayerDrawable m = new LayerDrawable(new Drawable[] { halo, borde });
         int in = dp(c, 3);
         m.setLayerInset(1, in, in, in, in);

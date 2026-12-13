@@ -144,6 +144,8 @@ public class Juego extends SDLActivity {
             lf.topMargin = Ui.dp(this, 10);
             lf.leftMargin = Ui.dp(this, 10);
             mLayout.addView(flotante, lf);
+            // donde se dejó la última vez (se mueve manteniéndolo pulsado y arrastrando)
+            mLayout.post(this::colocarFlotante);
         }
         // «Seguir» del lanzador: el estado más reciente (el juego espera a sus primeras imágenes para cargarlo)
         int estado = getIntent().getIntExtra(EXTRA_ESTADO, -1);
@@ -203,8 +205,77 @@ public class Juego extends SDLActivity {
         g.setStroke(Ui.dp(this, 2), Ui.ORO);
         t.setBackground(g);
         t.setAlpha(0.7f);
-        t.setOnClickListener(v -> { if (!menuAbierto) Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
+        // toque = menú; mantener medio segundo y arrastrar = moverlo a otro sitio (se guarda en menu.txt)
+        float[] ini = new float[4];
+        boolean[] moviendo = new boolean[1];
+        Runnable empezar = () -> { moviendo[0] = true; t.setAlpha(1f); t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); };
+        t.setOnTouchListener((v, e) -> {
+            android.widget.RelativeLayout.LayoutParams lp = (android.widget.RelativeLayout.LayoutParams) v.getLayoutParams();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    ini[0] = e.getRawX(); ini[1] = e.getRawY(); ini[2] = lp.leftMargin; ini[3] = lp.topMargin;
+                    moviendo[0] = false;
+                    v.postDelayed(empezar, 500);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (moviendo[0]) {
+                        android.view.View p = (android.view.View) v.getParent();
+                        lp.leftMargin = (int) Math.max(0, Math.min(p.getWidth() - v.getWidth(), ini[2] + e.getRawX() - ini[0]));
+                        lp.topMargin = (int) Math.max(0, Math.min(p.getHeight() - v.getHeight(), ini[3] + e.getRawY() - ini[1]));
+                        v.setLayoutParams(lp);
+                    } else if (Math.hypot(e.getRawX() - ini[0], e.getRawY() - ini[1]) > Ui.dp(this, 12)) {
+                        v.removeCallbacks(empezar);   // se escurrió el dedo: ni menú ni mover
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.removeCallbacks(empezar);
+                    if (moviendo[0]) {
+                        moviendo[0] = false;
+                        t.setAlpha(0.7f);
+                        guardarFlotante();
+                    } else if (Math.hypot(e.getRawX() - ini[0], e.getRawY() - ini[1]) <= Ui.dp(this, 12) && !menuAbierto) {
+                        Mando.pulsar(KeyEvent.KEYCODE_ESCAPE);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.removeCallbacks(empezar);
+                    if (moviendo[0]) { moviendo[0] = false; t.setAlpha(0.7f); guardarFlotante(); }
+                    return true;
+            }
+            return false;
+        });
         return t;
+    }
+
+    private java.io.File archivoFlotante() { return new java.io.File(Datos.carpeta(this), "menu.txt"); }
+
+    /** Guarda dónde está el ☰, en fracciones de la pantalla (vale aunque cambie la resolución). */
+    private void guardarFlotante() {
+        android.view.View p = (android.view.View) flotante.getParent();
+        android.widget.RelativeLayout.LayoutParams lp = (android.widget.RelativeLayout.LayoutParams) flotante.getLayoutParams();
+        float fx = lp.leftMargin / (float) Math.max(1, p.getWidth() - flotante.getWidth());
+        float fy = lp.topMargin / (float) Math.max(1, p.getHeight() - flotante.getHeight());
+        try (java.io.FileWriter w = new java.io.FileWriter(archivoFlotante())) {
+            w.write(fx + " " + fy + "\n");
+        } catch (java.io.IOException ignored) { }
+    }
+
+    private void colocarFlotante() {
+        if (flotante == null) return;
+        java.io.File f = archivoFlotante();
+        if (!f.isFile()) return;
+        try {
+            String linea;
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) { linea = r.readLine(); }
+            String[] v = linea.trim().split("\\s+");
+            float fx = Math.max(0, Math.min(1, Float.parseFloat(v[0]))), fy = Math.max(0, Math.min(1, Float.parseFloat(v[1])));
+            android.view.View p = (android.view.View) flotante.getParent();
+            int lado = Ui.dp(this, 40);
+            android.widget.RelativeLayout.LayoutParams lp = (android.widget.RelativeLayout.LayoutParams) flotante.getLayoutParams();
+            lp.leftMargin = Math.round(fx * Math.max(0, p.getWidth() - lado));
+            lp.topMargin = Math.round(fy * Math.max(0, p.getHeight() - lado));
+            flotante.setLayoutParams(lp);
+        } catch (Exception ignored) { }
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {

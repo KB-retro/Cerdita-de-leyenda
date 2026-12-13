@@ -666,19 +666,27 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..063a3fb 100644
+index 2b786da..9b32664 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -229,6 +229,8 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -229,6 +229,16 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
 +static int g_port_frames, g_port_pending_load = -1;  // frames run, state waiting for them (Seguir)
 +
++// Menu open or paused: a frame every 1/60 s. Before it slept 16 ms after
++// drawing, and with VSync the draw already waits ~16.7 ms: 30 FPS in the menu.
++static void MenuFramePace(uint64 start) {
++  double spent = (SDL_GetPerformanceCounter() - start) / (double)SDL_GetPerformanceFrequency();
++  if (spent < 1.0 / 60 - 0.001)
++    SDL_Delay((uint32)((1.0 / 60 - spent) * 1000.0));
++}
++
  static void DrawPpuFrameWithPerf() {
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
-@@ -253,6 +255,24 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,6 +263,24 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -703,7 +711,7 @@ index 2b786da..063a3fb 100644
    // Pausa scurita: funziona con qualunque metodo di output. The darkening is
    // done in HdMenu_Draw (Host_PauseDimmed), after the HUD and the texts and
    // before the options menu
-@@ -513,6 +533,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +541,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -711,7 +719,7 @@ index 2b786da..063a3fb 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +611,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +619,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -789,7 +797,7 @@ index 2b786da..063a3fb 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +858,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +866,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -821,7 +829,7 @@ index 2b786da..063a3fb 100644
 +      else if (port_cmd == kPortCmd_ReloadShader) {  // the launcher rewrote the .glslp (shader strength)
 +        Host_ReloadShader();
 +        DrawPpuFrameWithPerf();
-+      }
+       }
 +      else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
 +      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) {
 +        // a state loaded right at the start (the launcher's «Seguir») waits for the game's first
@@ -833,8 +841,8 @@ index 2b786da..063a3fb 100644
 +        int bt = (port_cmd >> 4) & 15, ct = port_cmd & 15;
 +        g_config.brightness = (int8)((bt > 8 ? 8 : bt) - 4), g_config.contrast = (int8)((ct > 8 ? 8 : ct) - 4);
 +        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
-       }
-     }
++      }
++    }
 +    if (!g_running)
 +      break;
 +
@@ -845,7 +853,7 @@ index 2b786da..063a3fb 100644
 +      }
 +      SDL_Delay(16);
 +      continue;
-+    }
+     }
  
      bool menu_open = HdMenu_IsOpen();
 +    PlayTime_Frame(g_paused || menu_open);
@@ -858,7 +866,32 @@ index 2b786da..063a3fb 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -993,6 +1141,9 @@ int main(int argc, char** argv) {
+@@ -786,20 +942,22 @@ int main(int argc, char** argv) {
+     // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
+     // sarebbe aperto ma invisibile)
+     if (menu_open) {
++      uint64 menu_start = SDL_GetPerformanceCounter();
+       DrawPpuFrameWithPerf();
+       // closed during the pause: the paused frame (dimmed) is drawn again
+       g_pause_redraw = true;
+-      SDL_Delay(16);
++      MenuFramePace(menu_start);
+       continue;
+     }
+ 
+     if (g_paused) {
+       // menu closed during the pause: drawn again while its blur fades out
++      uint64 pause_start = SDL_GetPerformanceCounter();
+       if (g_pause_redraw || HdFx_MenuBlurAmount() > 0) {
+         g_pause_redraw = false;
+         DrawPpuFrameWithPerf();
+       }
+-      SDL_Delay(16);
++      MenuFramePace(pause_start);
+       continue;
+     }
+ 
+@@ -993,6 +1151,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -868,7 +901,7 @@ index 2b786da..063a3fb 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1656,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1666,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -881,7 +914,7 @@ index 2b786da..063a3fb 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1749,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1759,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -891,7 +924,7 @@ index 2b786da..063a3fb 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1760,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1770,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
@@ -909,8 +942,8 @@ index 2b786da..063a3fb 100644
 +  if (!rumbled)
 +    Port_Vibrate(ms, (low > high ? low : high) * k);
 +#endif
- }
- 
++}
++
 +#if defined(__ANDROID__)
 +#include <jni.h>
 +// Calls a static method of the running activity (Juego.java) from the game's thread
@@ -933,8 +966,8 @@ index 2b786da..063a3fb 100644
 +    (*env)->DeleteLocalRef(env, cls);
 +  (*env)->DeleteLocalRef(env, activity);
 +  return r;
-+}
-+
+ }
+ 
 +static void Port_Vibrate(int ms, float strength) {
 +  Port_CallJuego("vibrar", "(IF)V", ms, strength);
 +}

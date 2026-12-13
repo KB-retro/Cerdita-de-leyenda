@@ -102,3 +102,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Contador de FPS: [Graphics] ShowFps (parche, main.c: imágenes mostradas por segundo, arriba a la izquierda),
   menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
+- Botón flotante ☰: toque = menú; mantener 0,5 s y arrastrar = moverlo (posición en fracciones en menu.txt, `Juego`).
+- Menú del juego abierto o pausa: el parche (main.c, `MenuFramePace`) espera solo lo que falta hasta 1/60 s (antes
+  SDL_Delay(16) tras un dibujo que con VSync ya esperaba ~16,7 ms: el menú iba a 30 FPS).
+- Foco: sin el resaltado gris-blanco de Android (tema, defaultFocusHighlightEnabled=false en v26+); los paneles
+  desplazables no cogen el foco; el borde de foco de los botones (`Ui.foco`) es dorado.

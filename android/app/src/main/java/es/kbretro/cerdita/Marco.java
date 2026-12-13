@@ -51,6 +51,7 @@ abstract class Marco extends Activity {
         panel.setBackground(Ui.marco(this, Ui.AZUL, 10));
         panel.setPadding(dp(6), dp(6), dp(6), dp(6));
         ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);   // el foco, a las tarjetas: el panel entero no se resalta
         lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
         lista.setPadding(dp(8), dp(4), dp(8), dp(8));

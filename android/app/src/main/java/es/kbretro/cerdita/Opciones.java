@@ -95,6 +95,7 @@ public class Opciones extends Activity {
         panel.setPadding(dp(6), dp(6), dp(6), dp(6));
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(true);
+        scroll.setFocusable(false);   // el foco, a las opciones: el panel entero no se resalta
         lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
         lista.setPadding(dp(8), dp(4), dp(8), dp(8));
