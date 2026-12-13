@@ -403,10 +403,10 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..a7e3abd 100644
+index 2b786da..de4b34c 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -590,6 +590,30 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +590,75 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -423,6 +423,51 @@ index 2b786da..a7e3abd 100644
 +    g_port_queue[g_port_tail] = cmd, g_port_tail = next;
 +  SDL_AtomicUnlock(&g_port_lock);
 +}
++// Play time of each save file (1-3) in saves/tiempo.txt, in seconds, for the
++// launcher. Counted while playing (not on the title, the file select, the
++// pause or the menus); a file that is not valid in the SRAM (erased, not yet
++// created) starts again from zero
++static uint32 g_play_secs[3], g_play_ms, g_play_last, g_play_saved;
++static bool g_play_loaded;
++static void PlayTime_Save(void) {
++  if (!g_play_loaded)
++    return;
++  FILE *f = fopen("saves/tiempo.txt", "w");
++  if (f) {
++    fprintf(f, "%u %u %u\n", g_play_secs[0], g_play_secs[1], g_play_secs[2]);
++    fclose(f);
++  }
++}
++static void PlayTime_Frame(bool stopped) {
++  uint32 now = SDL_GetTicks();
++  if (!g_play_loaded) {
++    g_play_loaded = true;
++    FILE *f = fopen("saves/tiempo.txt", "r");
++    if (f) {
++      if (fscanf(f, "%u %u %u", &g_play_secs[0], &g_play_secs[1], &g_play_secs[2]) != 3)
++        g_play_secs[0] = g_play_secs[1] = g_play_secs[2] = 0;
++      fclose(f);
++    }
++    g_play_last = g_play_saved = now;
++  }
++  uint32 dt = now - g_play_last;
++  g_play_last = now;
++  for (int k = 0; k < 3; k++)
++    if (*(uint16 *)(g_zenv.sram + k * 0x500 + 0x3e5) != 0x55aa)
++      g_play_secs[k] = 0;
++  uint8 m = main_module_index;
++  int slot = srm_var1 / 2 - 1;
++  if (!stopped && dt < 1000 && slot >= 0 && slot < 3 && m >= 6 && m != 0x14 && m != 0x19 && m != 0x1a) {
++    g_play_ms += dt;
++    g_play_secs[slot] += g_play_ms / 1000;
++    g_play_ms %= 1000;
++  }
++  if (now - g_play_saved >= 30000) {
++    g_play_saved = now;
++    PlayTime_Save();
++  }
++}
++
 +static int Zelda3Port_NextCommand(void) {
 +  int cmd = 0;
 +  SDL_AtomicLock(&g_port_lock);
@@ -437,7 +482,7 @@ index 2b786da..a7e3abd 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,9 +790,39 @@ int main(int argc, char** argv) {
+@@ -766,12 +835,44 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -447,15 +492,16 @@ index 2b786da..a7e3abd 100644
 +      case SDL_APP_WILLENTERBACKGROUND:
 +        // Android may kill the app in the background: save state if autosave is on
 +        g_port_background = true;
++        PlayTime_Save();
 +        if (g_config.autosave)
 +          HandleCommand(kKeys_Save + 0, true);
 +        break;
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-+      }
-+    }
-+
+       }
+     }
+ 
 +    for (int port_cmd; (port_cmd = Zelda3Port_NextCommand()) != kPortCmd_None; ) {
 +      if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +      else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
@@ -471,13 +517,27 @@ index 2b786da..a7e3abd 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-       }
++      }
 +      SDL_Delay(16);
 +      continue;
-     }
- 
++    }
++
      bool menu_open = HdMenu_IsOpen();
-@@ -1505,6 +1559,12 @@ int Host_GetDisplayMode(void) {
++    PlayTime_Frame(g_paused || menu_open);
+     bool rewinding = g_rewind_held && !g_paused && !menu_open;
+     HdMenu_SetRewinding(rewinding);
+     // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
+@@ -993,6 +1094,9 @@ int main(int argc, char** argv) {
+   g_renderer_funcs.Destroy();
+ 
+   SDL_DestroyWindow(window);
++#if defined(__ANDROID__)
++  PlayTime_Save();
++#endif
+   SDL_Quit();
+   //SaveConfigFile();
+   return 0;
+@@ -1505,6 +1609,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {

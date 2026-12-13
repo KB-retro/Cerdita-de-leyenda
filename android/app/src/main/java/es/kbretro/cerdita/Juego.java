@@ -14,7 +14,9 @@ import org.libsdl.app.SDLActivity;
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
     static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, GUARDAR = 0x100, CARGAR = 0x200;
-    static final int RANURA = 1; // la 0 es la del autoguardado
+    // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
+    // autoguardado)
+    static final int PRIMERA_RANURA = 1, RANURAS = 20;
 
     static native void nativeCommand(int cmd);
 
@@ -68,6 +70,7 @@ public class Juego extends SDLActivity {
     }
 
     private void usandoMando() {
+        if (mando != null && mando.editando()) return;
         if (mando != null && mando.getVisibility() == Mando.VISIBLE) mando.setVisibility(Mando.GONE);
         if (flotante != null && flotante.getVisibility() == android.view.View.VISIBLE) flotante.setVisibility(android.view.View.GONE);
     }
@@ -98,6 +101,10 @@ public class Juego extends SDLActivity {
         // Solo Atrás (botón o gesto) = menú rápido del juego, como Esc en el port de PC (abre y cierra el menú HD).
         // Mantenerlo pulsado abre la pausa del lanzador (estados, botones, volver al lanzador).
         int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BACK && mando != null && mando.editando()) {
+            if (e.getAction() == KeyEvent.ACTION_UP) mando.terminarEdicion();   // Atrás = «Listo»
+            return true;
+        }
         if (k == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
                 if (e.getRepeatCount() == 0) { atrasLargo = false; atrasDesde = e.getEventTime(); }
@@ -138,33 +145,71 @@ public class Juego extends SDLActivity {
         if (mando != null) mando.soltarTodo();
         nativeCommand(PAUSA);
         boolean botones = mando != null && mando.getVisibility() == Mando.VISIBLE;
-        String[] items = {
-            "Continuar",
-            "Opciones del juego (mejoras HD, shaders, controles…)",
-            "Guardar estado",
-            "Cargar estado",
-            botones ? "Ocultar botones en pantalla" : "Mostrar botones en pantalla",
-            "Reiniciar",
-            "Volver al lanzador",
-        };
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Pausa")
-            .setItems(items, (dlg, i) -> {
-                switch (i) {
-                    case 1: seguir(); Mando.pulsar(android.view.KeyEvent.KEYCODE_ESCAPE); return;
-                    case 2: nativeCommand(GUARDAR + RANURA); aviso("Estado guardado"); break;
-                    case 3: nativeCommand(CARGAR + RANURA); break;
-                    case 4: if (mando != null) mando.setVisibility(botones ? Mando.GONE : Mando.VISIBLE); break;
-                    case 5: confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR)); return;
-                    case 6: confirmar("¿Volver al lanzador? Se pierde lo no guardado"
-                            + (autoguardado() ? " (el autoguardado lo guarda)." : "."),
-                            () -> nativeCommand(SALIR)); return;
-                }
+        java.util.List<String> items = new java.util.ArrayList<>();
+        java.util.List<Runnable> hacer = new java.util.ArrayList<>();
+        items.add("Continuar"); hacer.add(this::seguir);
+        items.add("Opciones del juego (mejoras HD, shaders, controles…)");
+        hacer.add(() -> { seguir(); Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
+        items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
+        items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
+        if (mando != null) {
+            items.add(botones ? "Ocultar botones en pantalla" : "Mostrar botones en pantalla");
+            hacer.add(() -> { mando.setVisibility(botones ? Mando.GONE : Mando.VISIBLE); seguir(); });
+            items.add("Colocar botones en pantalla");
+            hacer.add(() -> mando.editar(this::seguir));   // la partida sigue en pausa hasta «Listo»
+        }
+        if (mapa != null && mapa.haySegunda()) {
+            boolean activo = Mapa.activado(this);
+            items.add(activo ? "Quitar el mapa de la segunda pantalla" : "Mapa en la segunda pantalla");
+            hacer.add(() -> {
+                java.io.File f = Mapa.sinMapa(this);
+                try { if (activo) f.createNewFile(); else f.delete(); } catch (java.io.IOException ignored) { }
+                mapa.aplicar();
                 seguir();
+            });
+        }
+        items.add("Reiniciar");
+        hacer.add(() -> confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR)));
+        items.add("Volver al lanzador");
+        hacer.add(() -> confirmar("¿Volver al lanzador? Se pierde lo no guardado"
+            + (autoguardado() ? " (el autoguardado lo guarda)." : "."), () -> nativeCommand(SALIR)));
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Pausa")
+            .setItems(items.toArray(new String[0]), (dlg, i) -> hacer.get(i).run())
+            .setOnCancelListener(dlg -> seguir())
+            .show();
+    }
+
+    /** Elegir ranura para guardar o cargar un estado (con su fecha; cargar pide confirmación). */
+    private void ranuras(boolean guardar) {
+        java.io.File dir = Datos.saves(this);
+        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+        int n = RANURAS - PRIMERA_RANURA;
+        String[] items = new String[n];
+        boolean[] llena = new boolean[n];
+        for (int k = 0; k < n; k++) {
+            java.io.File f = new java.io.File(dir, "save" + (PRIMERA_RANURA + k) + ".sav");
+            llena[k] = f.isFile();
+            items[k] = "Ranura " + (PRIMERA_RANURA + k + 1) + "  ·  " + (llena[k] ? df.format(new java.util.Date(f.lastModified())) : "vacía");
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(guardar ? "Guardar estado en…" : "Cargar estado de…")
+            .setItems(items, (dlg, k) -> {
+                int ranura = PRIMERA_RANURA + k;
+                String nombre = "la ranura " + (ranura + 1);
+                if (guardar) {
+                    Runnable g = () -> { nativeCommand(GUARDAR + ranura); aviso("Estado guardado en " + nombre); };
+                    if (llena[k]) confirmar("¿Guardar encima de " + nombre + "?", g);
+                    else { g.run(); seguir(); }
+                } else if (!llena[k]) {
+                    aviso("La " + nombre.substring(3) + " está vacía");
+                    ranuras(false);
+                } else {
+                    confirmar("¿Cargar " + nombre + "? Se pierde lo no guardado.", () -> nativeCommand(CARGAR + ranura));
+                }
             })
             .setOnCancelListener(dlg -> seguir())
-            .create();
-        d.show();
+            .show();
     }
 
     private void confirmar(String texto, Runnable si) {

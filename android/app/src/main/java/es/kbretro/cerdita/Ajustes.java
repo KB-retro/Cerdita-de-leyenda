@@ -243,6 +243,8 @@ final class Ajustes {
     static void restaurar(Context c) throws IOException {
         ini(c).delete();
         prefs(c).edit().remove("botones_modo").remove("vibrar").remove("opacidad").remove("tamano").apply();
+        Mando.archivo(c).delete();      // botones colocados a mano
+        Mapa.sinMapa(c).delete();       // mapa de la segunda pantalla apagado
         prepararIni(c);
     }
 }

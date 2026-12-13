@@ -114,8 +114,10 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
   Start abajo; **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
   mostrar.
-- **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado, mostrar u ocultar los
-  botones, reiniciar y volver al lanzador.
+- **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado en la ranura que elijas,
+  mostrar u ocultar los botones, colocarlos a tu gusto (arrastrar y cambiar el tamaño de cada grupo),
+  quitar o poner el mapa de la segunda pantalla (consolas dobles), reiniciar y volver al lanzador.
+- **Tiempo de juego** de cada partida en «Copia» (cuenta desde la 0.7.0).
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 
 Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hace falta OpenGL ES 3.0

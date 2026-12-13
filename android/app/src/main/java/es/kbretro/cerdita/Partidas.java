@@ -29,6 +29,10 @@ final class Partidas {
         StringBuilder s = new StringBuilder();
         File sram = new File(d, "sram.dat");
         s.append("Partidas del juego: ").append(sram.isFile() ? f.format(new Date(sram.lastModified())) : "ninguna todavía").append('\n');
+        boolean[] validas = validas(sram);
+        long[] tiempo = tiempo(c);
+        for (int k = 0; k < 3; k++)
+            if (validas[k]) s.append("  Partida ").append(k + 1).append(": ").append(duracion(tiempo[k])).append(" de juego\n");
         File auto = new File(d, "save0.sav");
         if (auto.isFile()) s.append("Continuar donde lo dejaste: ").append(f.format(new Date(auto.lastModified()))).append('\n');
         int n = 0;
@@ -41,6 +45,38 @@ final class Partidas {
         }
         s.append(n == 0 ? "Estados guardados: ninguno\n" : "Estados guardados:\n" + r);
         return s.toString().trim();
+    }
+
+    /** Partidas 1-3 que existen en sram.dat (marca 0x55AA de cada una, como la selección de partida). */
+    static boolean[] validas(File sram) {
+        boolean[] v = new boolean[3];
+        if (!sram.isFile() || sram.length() < 0x1000) return v;
+        byte[] b = new byte[0x1000];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(sram))) {
+            in.readFully(b);
+        } catch (IOException e) { return v; }
+        for (int k = 0; k < 3; k++) {
+            int o = k * 0x500 + 0x3e5;
+            v[k] = (b[o] & 0xff) == 0xaa && (b[o + 1] & 0xff) == 0x55;
+        }
+        return v;
+    }
+
+    /** Segundos jugados en cada partida (saves/tiempo.txt, lo escribe el juego). */
+    static long[] tiempo(Context c) {
+        long[] t = new long[3];
+        File f = new File(Datos.saves(c), "tiempo.txt");
+        if (!f.isFile()) return t;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+            String[] p = r.readLine().trim().split("\\s+");
+            for (int k = 0; k < 3 && k < p.length; k++) t[k] = Long.parseLong(p[k]);
+        } catch (Exception ignored) { }
+        return t;
+    }
+
+    static String duracion(long seg) {
+        long h = seg / 3600, m = seg / 60 % 60;
+        return h > 0 ? h + " h " + m + " min" : m + " min";
     }
 
     static int exportar(Context c, Uri destino) throws IOException {
@@ -71,7 +107,7 @@ final class Partidas {
              ZipInputStream z = new ZipInputStream(in)) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String nombre = new File(e.getName()).getName();   // sin carpetas (y sin "../")
-                if (e.isDirectory() || !(nombre.equals("sram.dat") || nombre.matches("save\\d{1,2}\\.sav"))) continue;
+                if (e.isDirectory() || !(nombre.equals("sram.dat") || nombre.equals("tiempo.txt") || nombre.matches("save\\d{1,2}\\.sav"))) continue;
                 File tmp = new File(d, nombre + ".part");
                 try (OutputStream o = new FileOutputStream(tmp)) {
                     byte[] buf = new byte[1 << 16];
@@ -80,7 +116,7 @@ final class Partidas {
                 File f = new File(d, nombre);
                 if (f.isFile()) f.renameTo(new File(d, nombre + ".bak"));
                 if (!tmp.renameTo(f)) throw new IOException("No se pudo guardar " + nombre);
-                n++;
+                if (!nombre.equals("tiempo.txt")) n++;
             }
         }
         if (n == 0) throw new IOException("Ese .zip no tiene partidas");

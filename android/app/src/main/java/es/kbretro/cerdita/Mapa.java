@@ -21,6 +21,8 @@ import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 
+import java.io.File;
+
 /**
  * Mapa en la segunda pantalla de las consolas de dos pantallas (AYN Thor…): si hay otra pantalla además
  * de la del juego, se abre en ella el mapa del mundo con Link en vivo, hecho con los datos de tu ROM
@@ -47,6 +49,16 @@ final class Mapa {
 
     private static final String TAG = "cerdita-mapa";
 
+    /** Se apaga desde la pausa del juego (archivo sin_mapa en la carpeta de datos). */
+    static File sinMapa(Context c) { return new File(Datos.carpeta(c), "sin_mapa"); }
+    static boolean activado(Context c) { return !sinMapa(c).exists(); }
+
+    /** Pantalla donde puede ir el mapa: otra que no sea la del juego, ni la principal, ni privada. */
+    private static boolean valida(Display d, int propia) {
+        return d.getDisplayId() != propia && d.getDisplayId() != Display.DEFAULT_DISPLAY
+            && (d.getFlags() & Display.FLAG_PRIVATE) == 0;
+    }
+
     /** Lo que Juego crea y destruye con su ciclo de vida. */
     static final class Control implements DisplayManager.DisplayListener {
         private final Activity act;
@@ -72,14 +84,26 @@ final class Mapa {
             cerrar();
         }
 
+        /** ¿Hay una segunda pantalla para el mapa? (la opción de la pausa solo sale entonces) */
+        boolean haySegunda() {
+            if (dm == null) return false;
+            int propia = act.getWindowManager().getDefaultDisplay().getDisplayId();
+            for (Display d : dm.getDisplays()) if (valida(d, propia)) return true;
+            return false;
+        }
+
+        /** Tras cambiar la opción: abre o cierra el mapa. */
+        void aplicar() {
+            if (activado(act)) mostrar(); else cerrar();
+        }
+
         private void mostrar() {
-            if (!activo || ventana != null || dm == null) return;
+            if (!activo || ventana != null || dm == null || !activado(act)) return;
             int propia = act.getWindowManager().getDefaultDisplay().getDisplayId();
             for (Display d : dm.getDisplays()) {
-                // la del juego no; la principal tampoco (Android no deja una Presentation en ella)
-                if (d.getDisplayId() == propia || d.getDisplayId() == Display.DEFAULT_DISPLAY) continue;
-                // ni pantallas privadas (grabadores de pantalla, capturas de otras apps)
-                if ((d.getFlags() & Display.FLAG_PRIVATE) != 0) continue;
+                // la del juego no; la principal tampoco (Android no deja una Presentation en ella); ni
+                // pantallas privadas (grabadores de pantalla, capturas de otras apps)
+                if (!valida(d, propia)) continue;
                 try {
                     Ventana v = new Ventana(act, d);
                     v.setOnDismissListener(x -> {

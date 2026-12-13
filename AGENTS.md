@@ -50,3 +50,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
   (límite diario de descarga de los enlaces de Dropbox).
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
+- Pausa (mantener Atrás / ☰): guardar y cargar estado eligiendo ranura (save1-19 = «Ranura 2-20» del juego; cargar
+  y sobrescribir piden confirmación), colocar botones (`Mando.editar`: grupos movibles y escalables, en
+  `botones.txt`) y, si hay 2.ª pantalla, quitar/poner el mapa (`sin_mapa`). Archivos y no preferencias: el
+  juego va en otro proceso (:juego) y las SharedPreferences no se comparten bien entre procesos.
+- Tiempo de juego por partida: el parche (main.c, `PlayTime_*`) lo cuenta jugando y lo guarda en
+  saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad).
