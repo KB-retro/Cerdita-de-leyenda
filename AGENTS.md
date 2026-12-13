@@ -70,7 +70,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Intensidad de shaders propios: [Graphics] ShaderStrength 1-3; opengl.c (`ApplyShaderStrength`) fija sus
   parámetros tras cargarlos (los .glslp traen los de «media»).
 - Vibración: SDL2 no hace vibrar mandos en Android; el parche (Host_Rumble → Port_Vibrate, JNI) llama a
-  `Juego.vibrar` (mando en uso si tiene motor; si no, el del dispositivo salvo mando externo sin motor).
+  `Juego.vibrar` (mando en uso si tiene motor; si no, el del dispositivo salvo mando externo sin motor en un móvil:
+  en las consolas, `Consola.esPortatil`, el mando integrado sale como externo y vibra la consola). Uso USAGE_GAME.
 - Vibración de serie en «Media» ([Features] Rumble=2; una vez también al actualizar, flag vibracion_defecto).
 - «Seguir» (lanzador): `Juego.EXTRA_ESTADO` = `Partidas.ultimoEstado`; el parche retrasa las cargas hasta 90
   imágenes jugadas (`g_port_pending_load`), por los fallos gráficos de cargar al empezar.

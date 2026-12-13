@@ -54,7 +54,9 @@ public class Juego extends SDLActivity {
             if (d != null) {
                 android.os.Vibrator dv = d.getVibrator();
                 if (dv != null && dv.hasVibrator()) v = dv;
-                else if (android.os.Build.VERSION.SDK_INT >= 29 && d.isExternal()) return;
+                // mando externo sin motor (móvil con mando Bluetooth): no hacer vibrar el móvil. En las consolas el
+                // mando integrado también sale como externo (Anbernic RG477M…): ahí vibra la consola
+                else if (android.os.Build.VERSION.SDK_INT >= 29 && d.isExternal() && !Consola.esPortatil()) return;
             }
         }
         if (v == null) v = (android.os.Vibrator) j.getSystemService(VIBRATOR_SERVICE);
@@ -65,7 +67,9 @@ public class Juego extends SDLActivity {
                 int amp = android.os.VibrationEffect.DEFAULT_AMPLITUDE;
                 if (v.hasAmplitudeControl()) amp = Math.max(1, Math.min(255, Math.round(fuerza * 255)));
                 else ms = Math.max(10, Math.round(ms * Math.min(1f, fuerza * 1.5f)));   // sin fuerza: más corta
-                v.vibrate(android.os.VibrationEffect.createOneShot(ms, amp));
+                // como vibración de juego: la de uso desconocido la pueden apagar los ajustes de respuesta táctil
+                v.vibrate(android.os.VibrationEffect.createOneShot(ms, amp), new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_GAME).build());
             } else {
                 v.vibrate(Math.max(10, Math.round(ms * Math.min(1f, fuerza * 1.5f))));
             }
