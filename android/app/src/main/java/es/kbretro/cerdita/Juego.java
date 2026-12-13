@@ -59,8 +59,12 @@ public class Juego extends SDLActivity {
                 else if (android.os.Build.VERSION.SDK_INT >= 29 && d.isExternal() && !Consola.esPortatil()) return;
             }
         }
-        if (v == null) v = (android.os.Vibrator) j.getSystemService(VIBRATOR_SERVICE);
+        boolean propio = v == null;
+        if (propio) v = (android.os.Vibrator) j.getSystemService(VIBRATOR_SERVICE);
         if (v == null || !v.hasVibrator()) return;
+        // el motor del dispositivo (consolas, móviles) apenas gira por debajo de un tercio: las vibraciones
+        // suaves del juego (golpes pequeños, gancho, bombas lejos) no se notaban. Su fuerza va de 0,4 a 1
+        if (propio) fuerza = 0.4f + 0.6f * Math.min(1f, fuerza);
         ms = Math.min(ms, 1500);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) {

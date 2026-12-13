@@ -74,6 +74,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Vibración: SDL2 no hace vibrar mandos en Android; el parche (Host_Rumble → Port_Vibrate, JNI) llama a
   `Juego.vibrar` (mando en uso si tiene motor; si no, el del dispositivo salvo mando externo sin motor en un móvil:
   en las consolas, `Consola.esPortatil`, el mando integrado sale como externo y vibra la consola). Uso USAGE_GAME.
+  En el motor del dispositivo la fuerza va de 0,4 a 1 (por debajo no se notaba). Como en FSA, solo vibran golpes
+  recibidos, caídas/saltos, martillo, bombas, gancho y momentos de jefes: espada, escudo y menús no.
 - Vibración de serie en «Media» ([Features] Rumble=2; una vez también al actualizar, flag vibracion_defecto).
 - «Seguir» (lanzador): `Juego.EXTRA_ESTADO` = `Partidas.ultimoEstado`; el parche retrasa las cargas hasta 90
   imágenes jugadas (`g_port_pending_load`), por los fallos gráficos de cargar al empezar.
