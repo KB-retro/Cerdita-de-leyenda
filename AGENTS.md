@@ -22,7 +22,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   ROMs → `work/arte/res` (icono adaptable, `tools/preparar_arte.py`; Gradle lo usa si existe). Nombre de la app: Zelda HD.
 - Fondo del lanzador: `fondo*.*` junto a las ROMs → assets/arte/fondo_{cuadrado,panoramico}.jpg (se elige por
   proporción); si no hay, pixel art en código (`Fondo.java`). Encima (sin texto): aura de la espada, hojas, luciérnagas.
-- `arte/` (icono.jpg, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las ROMs (Dropbox manda).
+- `arte/` (icono_emblema.png, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las
+  ROMs (Dropbox manda si repite el nombre). El icono del APK es el emblema (Trifuerza con alas): preparar_arte.py lo
+  prefiere a cualquier icono.* y lo pone al 64 % de la capa adaptable sobre su azul (cabe en redondo y en cuadrado),
+  con silueta de la Trifuerza para los iconos temáticos.
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
   Lanzador: Jugar, Seguir, Opciones, Gráficos, Backup (hacer copia / restaurar), Salir. «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restablecer los ajustes por defecto» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
   GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰. Ya no hay pausa propia (mantener Atrás sacaba a Android en algunas consolas). ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px). Pantallas 1:1 (proporción <1,22): «8:7» = 256x224 original (token del parche).

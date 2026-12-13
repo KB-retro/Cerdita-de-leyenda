@@ -31,7 +31,8 @@ def buscar(carpeta):
     imgs = [p for p in imgs if p not in fondos]
     for p in imgs:
         if os.path.basename(p).lower().startswith(("icono", "icon")):
-            icono = p
+            if icono is None or not os.path.basename(icono).lower().startswith("icono_emblema"):
+                icono = p
     resto = []
     for p in imgs:
         if p == icono:
@@ -115,6 +116,15 @@ MONO = """<?xml version="1.0" encoding="utf-8"?>
 </vector>
 """
 
+MONO_TRIFUERZA = """<?xml version="1.0" encoding="utf-8"?>
+<!-- Silueta para los iconos temáticos de Android 13: la Trifuerza -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,32 L65,51 L43,51 Z M43,51 L54,70 L32,70 Z M65,51 L76,70 L54,70 Z" />
+</vector>
+"""
+
 ADAPTABLE = """<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/icono_juego_fondo" />
@@ -133,20 +143,38 @@ FRENTE = """<?xml version="1.0" encoding="utf-8"?>
 def icono(origen, res):
     im = esquinas_rellenas(recortar_cuadro(Image.open(origen)))
     lado = im.width
-    # Capa de fondo del icono adaptable (108 dp): el dibujo ocupa el 80 % y baja un poco (la espada está
-    # arriba del centro), sobre una copia ampliada y desenfocada. Android recorta la forma (círculo,
-    # squircle…) y siempre deja ver el 66 % central.
-    total = int(lado / 0.80)
-    capa = im.resize((total, total), Image.LANCZOS).filter(ImageFilter.GaussianBlur(total / 50))
-    capa = ImageEnhance.Brightness(capa).enhance(0.8)
-    capa.paste(im, ((total - lado) // 2, (total - lado) // 2 + total // 20))
+    emblema = os.path.basename(origen).lower().startswith("icono_emblema")
+    if emblema:
+        # Emblema sobre fondo liso (icono_emblema.*): el dibujo ocupa el 64 % de la capa de 108 dp, para que
+        # en redondo (72 dp visibles) quepan las alas y en cuadrado se vea entero; los bordes se funden con
+        # el color del fondo, que llena el resto
+        # el color del fondo: el de dentro del emblema (píxeles oscuros, sin el oro)
+        px = im.convert("RGB").load()
+        oscuros = [px[x, y] for x in range(lado // 6, lado * 5 // 6, 6) for y in range(lado // 6, lado * 5 // 6, 6)
+                   if sum(px[x, y]) < 200 and px[x, y][2] >= px[x, y][0]]
+        color = tuple(sorted(c[i] for c in oscuros)[len(oscuros) // 2] for i in range(3))
+        total = int(lado / 0.64)
+        capa = Image.new("RGB", (total, total), color)
+        m = Image.new("L", (lado, lado), 0)
+        f = lado // 16
+        ImageDraw.Draw(m).rounded_rectangle((f, f, lado - 1 - f, lado - 1 - f), radius=f * 2, fill=255)
+        capa.paste(im, ((total - lado) // 2, (total - lado) // 2), m.filter(ImageFilter.GaussianBlur(f / 2)))
+    else:
+        # Capa de fondo del icono adaptable (108 dp): el dibujo ocupa el 80 % y baja un poco (la espada está
+        # arriba del centro), sobre una copia ampliada y desenfocada. Android recorta la forma (círculo,
+        # squircle…) y siempre deja ver el 66 % central.
+        total = int(lado / 0.80)
+        capa = im.resize((total, total), Image.LANCZOS).filter(ImageFilter.GaussianBlur(total / 50))
+        capa = ImageEnhance.Brightness(capa).enhance(0.8)
+        capa.paste(im, ((total - lado) // 2, (total - lado) // 2 + total // 20))
     for nombre, f in DENSIDADES.items():
         d = os.path.join(res, "mipmap-" + nombre)
         os.makedirs(d, exist_ok=True)
         capa.resize((round(108 * f),) * 2, Image.LANCZOS).save(os.path.join(d, "icono_juego_fondo.png"), optimize=True)
         # icono clásico (Android 7): cuadrado redondeado con transparencia
         n = round(48 * f)
-        cl = im.resize((n, n), Image.LANCZOS).convert("RGBA")
+        base = capa.crop((total * 18 // 108, total * 18 // 108, total * 90 // 108, total * 90 // 108)) if emblema else im
+        cl = base.resize((n, n), Image.LANCZOS).convert("RGBA")
         m = Image.new("L", (n * 4, n * 4), 0)
         ImageDraw.Draw(m).rounded_rectangle((0, 0, n * 4 - 1, n * 4 - 1), radius=n * 4 // 5, fill=255)
         cl.putalpha(m.resize((n, n), Image.LANCZOS))
@@ -156,7 +184,7 @@ def icono(origen, res):
         f.write(ADAPTABLE)
     os.makedirs(os.path.join(res, "drawable"), exist_ok=True)
     with open(os.path.join(res, "drawable", "icono_juego_mono.xml"), "w") as f:
-        f.write(MONO)
+        f.write(MONO_TRIFUERZA if emblema else MONO)
     with open(os.path.join(res, "drawable", "icono_juego_frente.xml"), "w") as f:
         f.write(FRENTE)
 
