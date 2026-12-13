@@ -92,7 +92,7 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   **🎨 Gráficos** (estilo **HD**, de serie: Mundo continuo, HUD de GBA y todas las mejoras gráficas de Zelda3 HD;
   o **Clásico**: el aspecto original con ligeros retoques de calidad de vida, paso de zona clásico y HUD clásico),
   **Backup** (ver tus partidas y hacer o restaurar una copia de seguridad en `.zip`) y Salir. Para dejar
-  todo como viene de serie: Opciones → General → «Restaurar todos los ajustes de serie». Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
+  todo como viene de serie: Opciones → General → «Restablecer los ajustes por defecto». Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la
   música del APK a `Android/data/es.kbretro.cerdita/files/`.
 - **Opciones del juego** (menú de Zelda3 HD, como Esc en el port de PC): solo con el botón o gesto
