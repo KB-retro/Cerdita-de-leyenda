@@ -101,6 +101,32 @@ final class Ui {
     }
 
     /**
+     * Acceso del lanzador con el arte de @Cerebrosolido (res/drawable-nodpi/icono_*.png): la imagen de
+     * lado × lado px con el nombre debajo; sin fondo propio (el marco va en la imagen).
+     */
+    static Button iconoArte(Context c, int imagen, String nombre, int lado) {
+        Button b = new Button(c);
+        b.setText(nombre);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(CREMA);
+        b.setShadowLayer(dp(c, 3), 0, dp(c, 1), Color.BLACK);
+        b.setBackground(null);
+        b.setMinWidth(0); b.setMinHeight(0); b.setMinimumWidth(0); b.setMinimumHeight(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setGravity(Gravity.CENTER);
+        Drawable d = c.getResources().getDrawable(imagen, null);
+        d.setFilterBitmap(true);
+        d.setBounds(0, 0, lado, lado);
+        b.setCompoundDrawables(null, d, null, null);
+        b.setCompoundDrawablePadding(dp(c, 1));
+        b.setStateListAnimator(null);
+        foco(b, 12);
+        return b;
+    }
+
+    /**
      * Selección con mando o teclado: halo dorado y un pequeño aumento. Se dibuja encima (foreground) para
      * no tapar el fondo propio de cada botón.
      */

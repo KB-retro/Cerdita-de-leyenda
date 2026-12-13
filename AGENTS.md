@@ -77,7 +77,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Opacidad de los botones: en el editor (botones.txt, 7.ª línea). Batería baja (≤15 % y ≤5 %, sin cargar): aviso y,
   solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).
 - Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica).
-  Sin capturas de pantalla (el usuario no las quiere). «Seguir» = mismo tamaño que JUGAR, en verde.
+  Sin capturas de pantalla (el usuario no las quiere). «Seguir» = mismo tamaño que JUGAR.
+- Iconos del lanzador: arte de @Cerebrosolido (pixel art con marco azul y oro), recortados en
+  res/drawable-nodpi/icono_{jugar,seguir,opciones,graficos,backup,salir,musica}.png (versionados); `Ui.iconoArte`
+  (imagen + nombre debajo). JUGAR y Seguir un 25 % más grandes. Música: el texto dice el nivel.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
   de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag

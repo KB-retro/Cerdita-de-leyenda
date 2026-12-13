@@ -34,7 +34,7 @@ public class Lanzador extends Activity {
     private Fondo fondo;
     private TextView estado, consola;
     private Button jugar, musica, seguir;
-    private static final String[] ICONO_MUSICA = { "🔇", "🔈", "🔉", "🔊" };
+    private static final String[] NIVEL_MUSICA = { "Música: no", "Música: baja", "Música: media", "Música: alta" };
     private ObjectAnimator latido;
     private boolean ocupado;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -59,13 +59,15 @@ public class Lanzador extends Activity {
         raiz.addView(consola, lc);
 
         // arriba a la izquierda: volumen de la melodía (apagada, baja, media, alta)
-        musica = Ui.icono(this, ICONO_MUSICA[Melodia.nivel(this)], "Música");
+        musica = Ui.iconoArte(this, R.drawable.icono_musica, NIVEL_MUSICA[Melodia.nivel(this)], dp(46));
+        musica.setAlpha(Melodia.nivel(this) == 0 ? 0.55f : 1f);
         musica.setOnClickListener(v -> {
             int n = (Melodia.nivel(this) + 1) % Melodia.VOLUMENES.length;
             Melodia.setNivel(this, n);
-            musica.setText(ICONO_MUSICA[n] + "\nMúsica");
+            musica.setText(NIVEL_MUSICA[n]);
+            musica.setAlpha(n == 0 ? 0.55f : 1f);
         });
-        FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(dp(62), dp(50), Gravity.TOP | Gravity.START);
+        FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
         lm.setMargins(dp(12), dp(10), 0, 0);
         raiz.addView(musica, lm);
 
@@ -73,7 +75,9 @@ public class Lanzador extends Activity {
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 2 * 40 - 4 * 16 - 5 * 8) / 6));
+        // iconos de lado «lado» dp; JUGAR y Seguir, un 25 % más grandes
+        int lado = Math.max(40, Math.min(estrecha ? 66 : 80, (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 5 * (estrecha ? 5 : 8)) / 6.6f)));
+        int grande = Math.round(lado * 1.25f);
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -85,10 +89,10 @@ public class Lanzador extends Activity {
         abajo.addView(estado);
 
         LinearLayout fila = new LinearLayout(this);
-        fila.setGravity(Gravity.CENTER_VERTICAL);
-        jugar = Ui.boton(this, "▶", true);
+        fila.setGravity(Gravity.BOTTOM);
+        jugar = Ui.iconoArte(this, R.drawable.icono_jugar, "Jugar", dp(grande));
         jugar.setOnClickListener(v -> jugar(false));
-        fila.addView(jugar, new LinearLayout.LayoutParams(dp(lado + 40), dp(lado)));
+        fila.addView(jugar);
         latido = ObjectAnimator.ofPropertyValuesHolder(jugar,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.05f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.05f));
         latido.setDuration(1100);
@@ -102,22 +106,17 @@ public class Lanzador extends Activity {
             if (realce != null) realce.onFocusChange(v, f);
         });
         // «Seguir»: entra con el estado guardado más reciente (solo si hay alguno)
-        // del mismo tamaño que JUGAR, en verde
-        seguir = Ui.boton(this, "⏩", true);
-        GradientDrawable verde = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] { 0xFFC4F5A8, 0xFF5CC24E, 0xFF2E8A30 });
-        verde.setCornerRadius(dp(14));
-        verde.setStroke(dp(2.5f), 0xFF0E4012);
-        seguir.setBackground(verde);
-        seguir.setTextColor(0xFF06280A);
+        // del mismo tamaño que JUGAR
+        seguir = Ui.iconoArte(this, R.drawable.icono_seguir, "Seguir", dp(grande));
         seguir.setVisibility(View.GONE);
         seguir.setOnClickListener(v -> { if (!ocupado) jugar(true); });
-        LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(dp(lado + 40), dp(lado));
+        LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ls.leftMargin = dp(estrecha ? 5 : 8);
         fila.addView(seguir, ls);
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[][] iconos = { { "⚙", "Opciones" }, { "🎨", "Gráficos" }, { "💾", "Backup" }, { "✕", "Salir" } };
+        String[] iconos = { "Opciones", "Gráficos", "Backup", "Salir" };
+        int[] imagenes = { R.drawable.icono_opciones, R.drawable.icono_graficos, R.drawable.icono_backup, R.drawable.icono_salir };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
             () -> startActivity(new Intent(this, Graficos.class)),
@@ -125,10 +124,10 @@ public class Lanzador extends Activity {
             this::salir,
         };
         for (int i = 0; i < iconos.length; i++) {
-            Button bt = Ui.icono(this, iconos[i][0], iconos[i][1]);
+            Button bt = Ui.iconoArte(this, imagenes[i], iconos[i], dp(lado));
             Runnable r = acciones[i];
             bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado + 16), dp(lado));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = dp(estrecha ? 5 : 8);
             fila.addView(bt, lp);
         }
