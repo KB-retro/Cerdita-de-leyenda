@@ -117,3 +117,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   SDL_Delay(16) tras un dibujo que con VSync ya esperaba ~16,7 ms: el menú iba a 30 FPS).
 - Foco: sin el resaltado gris-blanco de Android (tema, defaultFocusHighlightEnabled=false en v26+); los paneles
   desplazables no cogen el foco; el borde de foco de los botones (`Ui.foco`) es dorado.
+- Rebobinado (zelda_rtl.c, parche): los registros van en un bloque de 128 MB reservado una vez y usado en círculo
+  (`Rewind_Alloc`), no malloc/free por imagen: al llenarse el límite (~20 s andando) liberar y reservar cada imagen
+  hundía la RG477M a ~55 FPS.

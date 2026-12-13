@@ -1545,10 +1545,123 @@ index 2d30fc8..7bc460e 100644
    }
    return true;
 diff --git a/src/zelda_rtl.c b/src/zelda_rtl.c
-index 4e36576..45ec30a 100644
+index 4e36576..012d98b 100644
 --- a/src/zelda_rtl.c
 +++ b/src/zelda_rtl.c
-@@ -2104,6 +2104,7 @@ bool ZeldaRunFrame(int inputs) {
+@@ -1801,8 +1801,7 @@ int InputStateReadFromFile() {
+ // current state back into the one before it.
+ 
+ enum {
+-  kRewindFrames = 60 * 60,          // one minute
+-  kRewindMaxBytes = 256 << 20,      // memory limit, the oldest frames go first
++  kRewindFrames = 60 * 60,          // one minute (or less: kRewindArena)
+ };
+ 
+ typedef struct RewindRec {
+@@ -1828,12 +1827,55 @@ static size_t g_rw_anim_at, g_rw_anim_end;
+ static ByteArray g_rw_anim;
+ bool g_rewind_frame;
+ 
++// Cerdita de Leyenda: the records live in one block taken once and used in a
++// circle (the oldest are written over), not in a malloc and a free for every
++// frame: once the memory limit was reached (about 20 s walking) each frame
++// freed and took big blocks, and on Android that dropped the game to 55 FPS.
++// Records go out oldest first (full) or newest first (Rewind_Step): the used
++// part is always [oldest, g_rw_wpos) around the circle.
++static uint8 *g_rw_arena;
++static size_t g_rw_wpos;
++enum { kRewindArena = 128 << 20 };
++
+ static void Rewind_Drop(int i) {
+-  free(g_rw[i].data);
+   g_rw_bytes -= g_rw[i].size;
+   g_rw[i].data = NULL, g_rw[i].size = 0;
+ }
+ 
++static int Rewind_Oldest(void) {
++  return (g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames;
++}
++
++// Room for a record of |size| bytes after the newest, dropping the oldest
++// records in the way; NULL if it cannot be had
++static uint8 *Rewind_Alloc(size_t size) {
++  if (!g_rw_arena) {
++    g_rw_arena = malloc(kRewindArena);
++    g_rw_wpos = 0;
++  }
++  if (!g_rw_arena || size > kRewindArena)
++    return NULL;
++  size_t pos = g_rw_wpos;
++  if (pos + size > kRewindArena) {
++    // no room at the end: the records still there are the oldest ones
++    while (g_rw_count && (size_t)(g_rw[Rewind_Oldest()].data - g_rw_arena) >= g_rw_wpos) {
++      Rewind_Drop(Rewind_Oldest());
++      g_rw_count--;
++    }
++    pos = 0;
++  }
++  while (g_rw_count) {
++    RewindRec *o = &g_rw[Rewind_Oldest()];
++    size_t at = (size_t)(o->data - g_rw_arena);
++    if (!(at < pos + size && at + (o->size ? o->size : 1) > pos))  // an empty one took a byte
++      break;
++    Rewind_Drop(Rewind_Oldest());
++    g_rw_count--;
++  }
++  g_rw_wpos = pos + size;
++  return g_rw_arena + pos;
++}
++
+ static void Rewind_Clear(void) {
+   while (g_rw_count) {
+     g_rw_head = (g_rw_head + kRewindFrames - 1) % kRewindFrames;
+@@ -1841,6 +1883,7 @@ static void Rewind_Clear(void) {
+     g_rw_count--;
+   }
+   g_rw_head = 0;
++  g_rw_wpos = 0;
+   g_rw_have_cur = false;
+ }
+ 
+@@ -1927,23 +1970,20 @@ void Rewind_Record(void) {
+       Rewind_Drop((g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames);
+       g_rw_count--;
+     }
++    uint8 *data = Rewind_Alloc(g_rw_patch.size ? g_rw_patch.size : 1);
++    if (!data) {
++      Rewind_Clear();
++      return;
++    }
+     RewindRec *r = &g_rw[g_rw_head];
+     *r = g_rw_cur_log;
+     r->size = (uint32)g_rw_patch.size;
+     r->prev_size = (uint32)g_rw_cur.size, r->patch_size = patch_size;
+-    r->data = malloc(r->size ? r->size : 1);
+-    if (!r->data) {
+-      Rewind_Clear();
+-      return;
+-    }
++    r->data = data;
+     memcpy(r->data, g_rw_patch.data, r->size);
+     g_rw_bytes += r->size;
+     g_rw_head = (g_rw_head + 1) % kRewindFrames;
+     g_rw_count++;
+-    while (g_rw_bytes > kRewindMaxBytes && g_rw_count > 1) {
+-      Rewind_Drop((g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames);
+-      g_rw_count--;
+-    }
+   }
+   ByteArray t = g_rw_cur;
+   g_rw_cur = g_rw_new, g_rw_new = t;
+@@ -1974,6 +2014,7 @@ bool Rewind_Step(void) {
+   memcpy(g_rw_cur.data + common, r->data + r->patch_size, r->prev_size - common);
+   g_rw_cur_log = *r;
+   g_rw_cur_log.data = NULL, g_rw_cur_log.size = 0;
++  g_rw_wpos = (size_t)(r->data - g_rw_arena);  // the newest goes: its room is free again
+   Rewind_Drop(i);
+   g_rw_head = i;
+   g_rw_count--;
+@@ -2104,6 +2145,7 @@ bool ZeldaRunFrame(int inputs) {
          StateRecorder_RecordPatchByte(&state_recorder, kRam_BugsFixed, &g_ram[kRam_BugsFixed], 1);
        }
  
