@@ -115,25 +115,24 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 - **Controles**: cruceta (8 direcciones) a la izquierda; A, B, X, Y a la derecha; L y R arriba; Select y
   Start abajo; **⟲** (mantener para rebobinar; actívalo en las opciones del juego) arriba en el centro. Con un mando conectado los botones en pantalla se ocultan; tocar la pantalla los vuelve a
   mostrar.
-- **Pausa del lanzador** (mantener **Atrás** pulsado): guardar y cargar estado en la ranura que elijas,
-  mostrar u ocultar los botones, colocarlos a tu gusto (arrastrar y cambiar el tamaño de cada grupo),
-  cambiar su opacidad, hacer una captura de pantalla (a la galería, en Imágenes/Zelda HD), quitar o poner
-  el mapa de la segunda pantalla (consolas dobles), reiniciar y volver al lanzador.
+- **Todo en el menú del juego** (Atrás), cada cosa en su sección: **General** → hacer una captura (a la
+  galería, en Imágenes/Zelda HD); **Gráficos** → intensidad del shader, escalado entero, brillo y
+  contraste; **Interfaz → Mapas** → mapa de la segunda pantalla (consolas dobles); **Controles** →
+  mostrar u ocultar los botones en pantalla y colocarlos (arrastrar, tamaño, opacidad, vibración);
+  **Guardados** → los 20 estados del juego; en el inicio del menú, **reiniciar la partida**.
 - **Lanzador**: botón de la música (apagada, baja, media, alta) y **Capturas** para ver, compartir o
-  borrar las capturas. La pausa enseña la hora y la batería. En el editor de botones también se elige la
-  vibración (no, suave, media, fuerte).
+  borrar las capturas.
 - **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
+- **Imagen** (Gráficos): intensidad de los shaders propios (suave / media / fuerte), escalado entero (píxeles
+  exactos) y brillo y contraste (OpenGL; valen con cualquier shader).
 - **Tiempo de juego**, **muertes** y **% completado** (corazones, colgantes, cristales, objetos) de cada
   partida en «Copia» (el tiempo cuenta desde la 0.7.0).
 - **Resumen de la sesión** al volver al lanzador: lo jugado, muertes, lo conseguido y lo jugado hoy.
-- **Intensidad de los shaders propios** (suave / normal / fuerte) desde la pausa.
 - **Vibración** del menú del juego también en Android (de serie en «Media»): al mando si tiene motor; si no, al dispositivo.
 - **Seguir** en el lanzador: entra con el estado guardado más reciente (se carga tras las primeras imágenes).
-- **Brillo y contraste** desde la pausa, con vista previa (OpenGL; vale con cualquier shader).
 - **Mapa de la 2.ª pantalla**: marca los trozos de corazón que faltan en el exterior y las casas o cuevas
   (de una sala con salida) con cofres o corazones sin coger, en el mundo en el que estás.
 - **Aviso de temperatura alta**: pausa la partida y avisa (Android 10+ o batería a 45 °C).
-- **Escalado entero** (píxeles exactos) desde la pausa: el mayor múltiplo entero que cabe, sin deformar.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 
 Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hace falta OpenGL ES 3.0

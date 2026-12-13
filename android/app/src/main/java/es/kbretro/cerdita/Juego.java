@@ -14,10 +14,10 @@ import org.libsdl.app.SDLActivity;
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
     static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5,
-        ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, TONO = 0x300, GUARDAR = 0x100, CARGAR = 0x200;
+        ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
-    static final int PRIMERA_RANURA = 1, RANURAS = 20;
+    static final int RANURAS = 20;
     /** Ranura (save0-19) que cargar al empezar: «Seguir» del lanzador. */
     static final String EXTRA_ESTADO = "estado";
 
@@ -72,6 +72,54 @@ public class Juego extends SDLActivity {
         } catch (RuntimeException ignored) { }
     }
 
+    /** Lo que el menú del juego pide a la app (hd_menu.c del parche, Host_PortAction), desde el hilo del juego. */
+    static void accionPort(int accion) {
+        Juego j = activo;
+        if (j != null) j.runOnUiThread(() -> j.accion(accion));
+    }
+
+    /** Para el menú del juego: 1 hay botones en pantalla, 2 se ven, 4 hay segunda pantalla, 8 su mapa está puesto. */
+    static int estadoPort() {
+        Juego j = activo;
+        if (j == null) return 0;
+        int e = 0;
+        if (j.mando != null) e |= 1;
+        if (j.mando != null && j.mando.getVisibility() == Mando.VISIBLE) e |= 2;
+        if (j.mapa != null && j.mapa.haySegunda()) e |= 4;
+        if (Mapa.activado(j)) e |= 8;
+        return e;
+    }
+
+    private void accion(int accion) {
+        switch (accion) {
+            case 1: captura(); break;   // el menú ya se cerró: la imagen es la del juego
+            case 2:   // mostrar u ocultar los botones en pantalla
+                if (mando != null) {
+                    mando.setVisibility(mando.getVisibility() == Mando.VISIBLE ? Mando.GONE : Mando.VISIBLE);
+                }
+                break;
+            case 3:   // colocar los botones: la partida en pausa hasta «Listo»
+                if (mando == null || menuAbierto) break;
+                menuAbierto = true;
+                nativeCommand(PAUSA);
+                mando.setVisibility(Mando.VISIBLE);
+                mando.editar(this::seguir);
+                break;
+            case 4: {  // mapa de la segunda pantalla
+                java.io.File f = Mapa.sinMapa(this);
+                try { if (Mapa.activado(this)) f.createNewFile(); else f.delete(); } catch (java.io.IOException ignored) { }
+                if (mapa != null) mapa.aplicar();
+                break;
+            }
+            case 5:   // reiniciar, preguntando
+                if (menuAbierto) break;
+                menuAbierto = true;
+                nativeCommand(PAUSA);
+                confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR));
+                break;
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         activo = this;
@@ -89,12 +137,9 @@ public class Juego extends SDLActivity {
             lf.leftMargin = Ui.dp(this, 10);
             mLayout.addView(flotante, lf);
         }
-        // brillo y contraste guardados; «Seguir» del lanzador: el estado más reciente (el juego espera a
-        // sus primeras imágenes para cargarlo)
-        int[] t = tono(this);
+        // «Seguir» del lanzador: el estado más reciente (el juego espera a sus primeras imágenes para cargarlo)
         int estado = getIntent().getIntExtra(EXTRA_ESTADO, -1);
         try {
-            if (t[0] != 4 || t[1] != 4) nativeCommand(TONO + t[0] * 16 + t[1]);
             if (estado >= 0 && estado < RANURAS) nativeCommand(CARGAR + estado);
         } catch (UnsatisfiedLinkError ignored) { }
         mapa = new Mapa.Control(this);   // mapa en la segunda pantalla (AYN Thor…), si la hay
@@ -144,33 +189,20 @@ public class Juego extends SDLActivity {
         t.setBackground(g);
         t.setAlpha(0.7f);
         t.setOnClickListener(v -> { if (!menuAbierto) Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
-        t.setOnLongClickListener(v -> { menuRapido(); return true; });
         return t;
     }
 
-    private long atrasDesde;
-    private boolean atrasLargo;
-
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         boolean deMando = esMando(e.getDevice(), e.getSource());
-        // Solo Atrás (botón o gesto) = menú rápido del juego, como Esc en el port de PC (abre y cierra el menú HD).
-        // Mantenerlo pulsado abre la pausa del lanzador (estados, botones, volver al lanzador).
+        // Solo Atrás (botón o gesto) = menú del juego, como Esc en el port de PC (abre y cierra el menú HD).
+        // Todo lo del port está en ese menú, cada cosa en su sección (accionPort / estadoPort).
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BACK && mando != null && mando.editando()) {
             if (e.getAction() == KeyEvent.ACTION_UP) mando.terminarEdicion();   // Atrás = «Listo»
             return true;
         }
         if (k == KeyEvent.KEYCODE_BACK) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                if (e.getRepeatCount() == 0) { atrasLargo = false; atrasDesde = e.getEventTime(); }
-                else if (!atrasLargo && e.getEventTime() - atrasDesde >= 600) { atrasLargo = true; menuRapido(); }
-            } else if (e.getAction() == KeyEvent.ACTION_UP) {
-                if (!atrasLargo && !menuAbierto) {
-                    if (e.getEventTime() - atrasDesde >= 600) menuRapido();
-                    else Mando.pulsar(KeyEvent.KEYCODE_ESCAPE);
-                }
-                atrasLargo = false;
-            }
+            if (e.getAction() == KeyEvent.ACTION_UP && !menuAbierto) Mando.pulsar(KeyEvent.KEYCODE_ESCAPE);
             if (deMando) usandoMando(e.getDeviceId());
             return true;
         }
@@ -193,161 +225,6 @@ public class Juego extends SDLActivity {
             return true;
         }
         return super.dispatchTouchEvent(e);
-    }
-
-    private void menuRapido() {
-        if (menuAbierto) return;
-        menuAbierto = true;
-        if (mando != null) mando.soltarTodo();
-        nativeCommand(PAUSA);
-        boolean botones = mando != null && mando.getVisibility() == Mando.VISIBLE;
-        java.util.List<String> items = new java.util.ArrayList<>();
-        java.util.List<Runnable> hacer = new java.util.ArrayList<>();
-        items.add("Continuar"); hacer.add(this::seguir);
-        items.add("Opciones del juego (mejoras HD, shaders, controles…)");
-        hacer.add(() -> { seguir(); Mando.pulsar(KeyEvent.KEYCODE_ESCAPE); });
-        items.add("Captura de pantalla"); hacer.add(this::captura);
-        boolean entero = escaladoEntero();
-        items.add(entero ? "Escalado entero (píxeles exactos): sí" : "Escalado entero (píxeles exactos): no");
-        hacer.add(() -> { escaladoEntero(!entero); seguir(); });
-        String shader = shaderActual();
-        if (Intensidad.propio(shader)) {
-            int n = Intensidad.nivel(this);
-            items.add("Intensidad del shader: " + Intensidad.NIVELES[n]);
-            hacer.add(() -> {
-                try { Intensidad.fijar(this, (n + 1) % Intensidad.NIVELES.length); } catch (java.io.IOException ignored) { }
-                nativeCommand(RECARGAR_SHADER);
-                seguir();
-                aviso("Intensidad del shader: " + Intensidad.NIVELES[Intensidad.nivel(this)]);
-            });
-        }
-        items.add("Brillo y contraste…"); hacer.add(this::brilloContraste);
-        items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
-        items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
-        if (mando != null) {
-            items.add(botones ? "Ocultar botones en pantalla" : "Mostrar botones en pantalla");
-            hacer.add(() -> { mando.setVisibility(botones ? Mando.GONE : Mando.VISIBLE); seguir(); });
-            items.add("Colocar botones en pantalla");
-            hacer.add(() -> mando.editar(this::seguir));   // la partida sigue en pausa hasta «Listo»
-        }
-        if (mapa != null && mapa.haySegunda()) {
-            boolean activo = Mapa.activado(this);
-            items.add(activo ? "Quitar el mapa de la segunda pantalla" : "Mapa en la segunda pantalla");
-            hacer.add(() -> {
-                java.io.File f = Mapa.sinMapa(this);
-                try { if (activo) f.createNewFile(); else f.delete(); } catch (java.io.IOException ignored) { }
-                mapa.aplicar();
-                seguir();
-            });
-        }
-        items.add("Reiniciar");
-        hacer.add(() -> confirmar("¿Reiniciar la partida? Se pierde lo no guardado.", () -> nativeCommand(REINICIAR)));
-        items.add("Volver al lanzador");
-        hacer.add(() -> confirmar("¿Volver al lanzador? Se pierde lo no guardado"
-            + (autoguardado() ? " (el autoguardado lo guarda)." : "."), () -> nativeCommand(SALIR)));
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(tituloPausa())
-            .setItems(items.toArray(new String[0]), (dlg, i) -> hacer.get(i).run())
-            .setOnCancelListener(dlg -> seguir())
-            .show();
-    }
-
-    private String shaderActual() {
-        try { return Ajustes.abrir(this).get("Graphics", "Shader", ""); } catch (java.io.IOException e) { return ""; }
-    }
-
-    /** Brillo y contraste (0-8, 4 = tal cual) en tono.txt: los aplica el juego (opengl.c del parche). */
-    static int[] tono(android.content.Context c) {
-        int[] t = { 4, 4 };
-        java.io.File f = new java.io.File(Datos.carpeta(c), "tono.txt");
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
-            String[] p = r.readLine().trim().split("\\s+");
-            for (int i = 0; i < 2; i++) t[i] = Math.max(0, Math.min(8, Integer.parseInt(p[i])));
-        } catch (Exception ignored) { }
-        return t;
-    }
-
-    private void guardarTono(int[] t) {
-        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(Datos.carpeta(this), "tono.txt"))) {
-            o.write((t[0] + " " + t[1]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        } catch (java.io.IOException ignored) { }
-    }
-
-    /** Dos barras abajo y sin oscurecer: el juego (en pausa) se redibuja con cada cambio. */
-    private void brilloContraste() {
-        int[] t = tono(this);
-        android.widget.LinearLayout caja = new android.widget.LinearLayout(this);
-        caja.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int m = Ui.dp(this, 18);
-        caja.setPadding(m, Ui.dp(this, 6), m, 0);
-        String[] nombres = { "Brillo", "Contraste" };
-        for (int i = 0; i < 2; i++) {
-            final int cual = i;
-            android.widget.TextView nombre = Ui.texto(this, "", 14, Ui.CREMA, false);
-            android.widget.SeekBar barra = new android.widget.SeekBar(this);
-            barra.setMax(8);
-            barra.setProgress(t[i]);
-            Runnable rotulo = () -> nombre.setText(nombres[cual] + ": " + (t[cual] == 4 ? "normal" : (t[cual] > 4 ? "+" : "") + (t[cual] - 4)));
-            rotulo.run();
-            barra.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean deUsuario) {
-                    t[cual] = v;
-                    rotulo.run();
-                    nativeCommand(TONO + t[0] * 16 + t[1]);
-                }
-                @Override public void onStartTrackingTouch(android.widget.SeekBar s) { }
-                @Override public void onStopTrackingTouch(android.widget.SeekBar s) { }
-            });
-            caja.addView(nombre);
-            caja.addView(barra);
-            barras[i] = barra;
-        }
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Brillo y contraste")
-            .setView(caja)
-            .setPositiveButton("Listo", (x, w) -> { guardarTono(t); seguir(); })
-            .setNeutralButton("Normal", null)
-            .setOnCancelListener(x -> { guardarTono(t); seguir(); })
-            .create();
-        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            barras[0].setProgress(4);
-            barras[1].setProgress(4);
-        }));
-        android.view.Window w = d.getWindow();
-        if (w != null) {
-            w.setGravity(android.view.Gravity.BOTTOM);
-            w.setDimAmount(0f);
-        }
-        d.show();
-    }
-
-    private final android.widget.SeekBar[] barras = new android.widget.SeekBar[2];
-
-    /** [Graphics] IntegerScale del zelda3.ini (el parche lo lee al empezar; la orden lo cambia ya). */
-    private boolean escaladoEntero() {
-        try { return Ajustes.abrir(this).getBool("Graphics", "IntegerScale", false); } catch (java.io.IOException e) { return false; }
-    }
-
-    /** Píxeles exactos: el mayor múltiplo entero de la imagen del juego que cabe (algo más de borde, nada deformado). */
-    private void escaladoEntero(boolean si) {
-        try {
-            Ini ini = Ajustes.abrir(this);
-            ini.set("Graphics", "IntegerScale", si ? "1" : "0");
-            ini.guardar();
-        } catch (java.io.IOException ignored) { }
-        nativeCommand(si ? ESCALADO_SI : ESCALADO_NO);
-    }
-
-    /** «Pausa · 21:34 · 🔋 76 %»: el juego va a pantalla completa, sin la barra con la hora y la batería. */
-    private String tituloPausa() {
-        String t = "Pausa  ·  " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date());
-        android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
-        if (b != null) {
-            int nivel = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), escala = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
-            if (nivel >= 0 && escala > 0)
-                t += "  ·  🔋 " + (nivel * 100 / escala) + " %" + (b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0 ? " ⚡" : "");
-        }
-        return t;
     }
 
     /** La imagen del juego tal cual (sin la pausa encima) a la galería, en PNG. */
@@ -400,7 +277,6 @@ public class Juego extends SDLActivity {
             .setTitle("🌡 El dispositivo está muy caliente")
             .setMessage(detalle + ". Conviene dejarlo enfriar un rato; la partida está en pausa.")
             .setPositiveButton("Seguir jugando", (d, w) -> seguir())
-            .setNegativeButton("Abrir la pausa", (d, w) -> { menuAbierto = false; menuRapido(); })
             .setOnCancelListener(d -> seguir())
             .show();
     }
@@ -428,40 +304,6 @@ public class Juego extends SDLActivity {
                 + (jugando ? ": estado guardado en la ranura 1" : ""), android.widget.Toast.LENGTH_LONG).show();
         }
     };
-
-    /** Elegir ranura para guardar o cargar un estado (con su fecha; cargar pide confirmación). */
-    private void ranuras(boolean guardar) {
-        java.io.File dir = Datos.saves(this);
-        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
-        // cargar también de la ranura 1 (autoguardado y batería baja); guardar, de la 2 en adelante
-        int desde = guardar ? PRIMERA_RANURA : 0, n = RANURAS - desde;
-        String[] items = new String[n];
-        boolean[] llena = new boolean[n];
-        for (int k = 0; k < n; k++) {
-            java.io.File f = new java.io.File(dir, "save" + (desde + k) + ".sav");
-            llena[k] = f.isFile();
-            items[k] = "Ranura " + (desde + k + 1) + (desde + k == 0 ? " (automática)" : "") + "  ·  "
-                + (llena[k] ? df.format(new java.util.Date(f.lastModified())) : "vacía");
-        }
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(guardar ? "Guardar estado en…" : "Cargar estado de…")
-            .setItems(items, (dlg, k) -> {
-                int ranura = desde + k;
-                String nombre = "la ranura " + (ranura + 1);
-                if (guardar) {
-                    Runnable g = () -> { nativeCommand(GUARDAR + ranura); aviso("Estado guardado en " + nombre); };
-                    if (llena[k]) confirmar("¿Guardar encima de " + nombre + "?", g);
-                    else { g.run(); seguir(); }
-                } else if (!llena[k]) {
-                    aviso("La " + nombre.substring(3) + " está vacía");
-                    ranuras(false);
-                } else {
-                    confirmar("¿Cargar " + nombre + "? Se pierde lo no guardado.", () -> nativeCommand(CARGAR + ranura));
-                }
-            })
-            .setOnCancelListener(dlg -> seguir())
-            .show();
-    }
 
     private void confirmar(String texto, Runnable si) {
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)

@@ -258,9 +258,6 @@ final class Ajustes {
         prefs(c).edit().remove("botones_modo").remove("vibrar").remove("opacidad").remove("tamano").apply();
         Mando.archivo(c).delete();      // botones colocados a mano
         Mapa.sinMapa(c).delete();       // mapa de la segunda pantalla apagado
-        new java.io.File(Datos.carpeta(c), "tono.txt").delete();             // brillo y contraste
-        new java.io.File(Datos.carpeta(c), "intensidad_shader").delete();    // intensidad de los shaders
-        try { Intensidad.aplicar(c); } catch (java.io.IOException ignored) { }
         prepararIni(c);
     }
 }

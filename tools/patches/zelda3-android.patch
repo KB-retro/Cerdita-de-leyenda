@@ -1,5 +1,5 @@
 diff --git a/src/config.c b/src/config.c
-index 433b096..b1bf5c5 100644
+index 433b096..868a032 100644
 --- a/src/config.c
 +++ b/src/config.c
 @@ -353,6 +353,7 @@ static const PlainOption kPlainOptions[] = {
@@ -10,7 +10,24 @@ index 433b096..b1bf5c5 100644
    OPT(2, "AlbwMusic", albw_music),
    BIT(4, "SwordAndItemsInteraction", SwordAndItems),
    OPT(4, "ItemOnLR", item_on_lr), OPT(4, "GbaHud", gba_hud),
-@@ -538,7 +539,13 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -463,6 +464,16 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+     } else if (StringEqualsNoCase(key, "Shader")) {
+       g_config.shader = *value ? value : NULL;
+       return true;
++#if defined(__ANDROID__)
++    } else if (StringEqualsNoCase(key, "Brightness") || StringEqualsNoCase(key, "Contrast")) {
++      int v = strtol(value, (char**)NULL, 10);
++      *(StringEqualsNoCase(key, "Brightness") ? &g_config.brightness : &g_config.contrast) = (int8)(v < -4 ? -4 : v > 4 ? 4 : v);
++      return true;
++    } else if (StringEqualsNoCase(key, "ShaderStrength")) {
++      int v = strtol(value, (char**)NULL, 10);
++      g_config.shader_strength = (uint8)(v < 1 || v > 3 ? 2 : v);
++      return true;
++#endif
+     } else if (StringEqualsNoCase(key, "ShaderCustom")) {
+       g_config.shader_custom = *value ? value : NULL;
+       return true;
+@@ -538,7 +549,13 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
          else if (strcmp(s, "3:2") == 0)
            num = 3, den = 2;  // 336x224, 360x240 con extend_y
          else if (strcmp(s, "4:3") == 0)
@@ -25,14 +42,16 @@ index 433b096..b1bf5c5 100644
            nospr = true;
          else if (strcmp(s, "no_visual_fixes") == 0)
 diff --git a/src/config.h b/src/config.h
-index 061ad80..0026e9d 100644
+index 061ad80..2227b98 100644
 --- a/src/config.h
 +++ b/src/config.h
-@@ -58,6 +58,7 @@ typedef struct Config {
+@@ -58,6 +58,9 @@ typedef struct Config {
    bool sharp_triforce;
    bool new_renderer;
    bool ignore_aspect_ratio;
 +  bool integer_scale;  // Cerdita de Leyenda (Android): pixel perfect, whole multiples of the picture
++  int8 brightness, contrast;  // Cerdita de Leyenda (Android): -4..4, 0 = as is (opengl.c, DrawTone)
++  uint8 shader_strength;  // Cerdita de Leyenda (Android): own shaders, 1 light, 2 (or 0) normal, 3 strong
    uint8 fullscreen;
    uint8 window_scale;
    bool enable_audio;
@@ -158,10 +177,10 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..59fc6d9 100644
+index d2b8fb4..8aa4d77 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
-@@ -713,6 +713,19 @@ static const char *Tr(const char *it) {
+@@ -713,6 +713,32 @@ static const char *Tr(const char *it) {
    // Spanish: the names of the GBA version (its dialogues and its ending), the
    // others as in the Spanish translation of pull request #2
    static const char *const kTrEs[][2] = {
@@ -177,11 +196,24 @@ index d2b8fb4..59fc6d9 100644
 +    { "Schermo LCD", "Pantalla LCD" },
 +    { "Pixel art morbido", "Pixel art suave" },
 +    { "Colore da TV", "Color de tele" },
++    { "Immagine", "Imagen" },
++    { "Scala intera (pixel esatti)", "Escalado entero (p\xc3\xadxeles exactos)" },
++    { "Luminosit\xc3\xa0", "Brillo" },
++    { "Contrasto", "Contraste" },
++    { "Intensit\xc3\xa0 dello shader", "Intensidad del shader" },
++    { "Normale", "Normal" },
++    { "Ricomincia la partida", "Reiniciar la partida" },
++    { "Cattura dello schermo", "Captura de pantalla" },
++    { "Cattura", "Captura" },
++    { "Fai una cattura", "Hacer captura" },
++    { "Pulsanti sullo schermo", "Botones en pantalla" },
++    { "Colloca i pulsanti sullo schermo", "Colocar los botones en pantalla" },
++    { "Mappa nel secondo schermo", "Mapa en la segunda pantalla" },
 +#endif
      { "Transizioni veloci", "Transiciones r\xc3\xa1pidas" },
      { "Mondo continuo", "Mundo continuo" },
      { "HUD moderno", "HUD moderno" },
-@@ -884,6 +897,18 @@ static const char *Tr(const char *it) {
+@@ -884,6 +910,31 @@ static const char *Tr(const char *it) {
      { "Canali", "Canales" },
      { "Riprendi MSU", "Reanudar MSU" },
      { "Muto", "Silencio" },
@@ -196,11 +228,37 @@ index d2b8fb4..59fc6d9 100644
 +    { "Schermo LCD", "LCD screen" },
 +    { "Pixel art morbido", "Smooth pixel art" },
 +    { "Colore da TV", "TV colour" },
++    { "Immagine", "Picture" },
++    { "Scala intera (pixel esatti)", "Integer scaling (exact pixels)" },
++    { "Luminosit\xc3\xa0", "Brightness" },
++    { "Contrasto", "Contrast" },
++    { "Intensit\xc3\xa0 dello shader", "Shader strength" },
++    { "Normale", "Normal" },
++    { "Ricomincia la partida", "Restart the game" },
++    { "Cattura dello schermo", "Screenshot" },
++    { "Cattura", "Screenshot" },
++    { "Fai una cattura", "Take a screenshot" },
++    { "Pulsanti sullo schermo", "On-screen buttons" },
++    { "Colloca i pulsanti sullo schermo", "Place the on-screen buttons" },
++    { "Mappa nel secondo schermo", "Map on the second screen" },
 +#endif
    };
    if (HudIt_Active())
      return it;
-@@ -1110,6 +1135,14 @@ static const ShaderChoice kShaders[] = {
+@@ -963,6 +1014,12 @@ static void SaveSettings() {
+   AddIni(v, &n, "[Graphics]", "HdText", "%d", g_config.hd_text);
+   AddIni(v, &n, "[Graphics]", "ModernText", "%d", g_config.modern_text);
+   AddIniStr(v, &n, "[Graphics]", "Shader", g_config.shader ? g_config.shader : "");
++#if defined(__ANDROID__)
++  AddIni(v, &n, "[Graphics]", "IntegerScale", "%d", g_config.integer_scale);
++  AddIni(v, &n, "[Graphics]", "Brightness", "%d", g_config.brightness);
++  AddIni(v, &n, "[Graphics]", "Contrast", "%d", g_config.contrast);
++  AddIni(v, &n, "[Graphics]", "ShaderStrength", "%d", (g_config.shader_strength < 1 || g_config.shader_strength > 3) ? 2 : g_config.shader_strength);
++#endif
+   if (g_config.shader_custom && *g_config.shader_custom)
+     AddIniStr(v, &n, "[Graphics]", "ShaderCustom", g_config.shader_custom);
+   AddIni(v, &n, "[Graphics]", "OfficialArtwork", "%d", g_config.official_artwork);
+@@ -1110,6 +1167,14 @@ static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
@@ -215,12 +273,26 @@ index d2b8fb4..59fc6d9 100644
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1154,7 +1187,11 @@ static bool GfxAvailable(int id) {
+@@ -1143,6 +1208,9 @@ static const char *ShaderName(const char *path) {
+ 
+ // Options that cannot be changed right now are not listed, so Activate
+ // never receives them (DoAction rebuilds the list just before it)
++#if defined(__ANDROID__)
++bool OpenGLRenderer_IsOwnShader(void);  // opengl.c (Cerdita de Leyenda)
++#endif
+ static bool GfxAvailable(int id) {
+   if (!g_config.new_renderer && (id == 2 || id == 5 || id == 6 || (id >= 7 && id <= 17) || id == 23 || id == 24))
+     return false;  // servono gli strati e lo spostamento della vista
+@@ -1154,7 +1222,15 @@ static bool GfxAvailable(int id) {
      return false;  // Link biondo: non con un Link personalizzato
    if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
      return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
 -  if (id == 15 && g_zenv.ppu->extraLeftRight == 0)
 +#if defined(__ANDROID__)
++  if ((id == 41 || id == 42 || id == 43) && !Host_IsOpenGL())
++    return false;  // brightness, contrast and shader strength: drawn by OpenGL
++  if (id == 43 && !OpenGLRenderer_IsOwnShader())
++    return false;  // only the port's own shaders have a strength
 +  if (id == 15 && g_zenv.ppu->extraLeftRight <= 32)  // 4:3 real (21 o 32 px): sin sitio
 +#else
 +  if (id == 15 && g_zenv.ppu->extraLeftRight == 0)
@@ -228,7 +300,90 @@ index d2b8fb4..59fc6d9 100644
      return false;  // suggerimenti dei tasti: solo schermo largo
    return true;
  }
-@@ -1456,6 +1493,22 @@ static void BuildItemsRaw(void) {
+@@ -1223,7 +1299,22 @@ static void AddGfx(int id, int off) {
+   case 24: label = "Triforza e cristalli in 3D", value = YesNo(g_config.sharp_triforce); break;
+   case 3: label = "Prestazioni nel titolo", value = YesNo(g_config.display_perf_title); break;
+   case 25: label = "VSync", value = YesNo(g_config.vsync); break;
+-  case 28: label = "Shader", value = ShaderName(g_config.shader); break;
++  case 28: label = "Shader", value = ShaderName(g_config.shader); break;
++#if defined(__ANDROID__)
++  // Cerdita de Leyenda: picture of the Android port (opengl.c)
++  case 40: label = "Scala intera (pixel esatti)", value = YesNo(g_config.integer_scale); break;
++  case 41: case 42: {
++    int v = id == 41 ? g_config.brightness : g_config.contrast;
++    if (v) snprintf(buf, sizeof(buf), "%+d", v);
++    label = id == 41 ? "Luminosit\xc3\xa0" : "Contrasto", value = v ? buf : "Normale";
++    break;
++  }
++  case 43: {
++    int s = g_config.shader_strength;
++    label = "Intensit\xc3\xa0 dello shader", value = kLevelNames[(s < 1 || s > 3) ? 2 : s];
++    break;
++  }
++#endif
+   case 4: label = "Testo nitido nei dialoghi", value = YesNo(g_config.hd_text); break;
+   case 22: label = "Testo moderno", value = YesNo(g_config.modern_text); break;
+   case 5: label = "Fluidit\xc3\xa0 oltre i 60 Hz", value = YesNo(g_config.high_refresh); break;
+@@ -1272,6 +1363,9 @@ static void BuildItemsRaw(void) {
+     AddItem(kPage_Audio, "Audio", ">");
+     AddItem(kPage_Controls, "Controlli", ">");
+     AddItem(kPage_Saves, "Salvataggi", ">");
++#if defined(__ANDROID__)
++    AddItem(98, "Ricomincia la partita", NULL);
++#endif
+     AddItem(99, "Esci dal gioco", NULL);
+     break;
+   case kPage_General:
+@@ -1283,6 +1377,10 @@ static void BuildItemsRaw(void) {
+     AddGfx(3, kGfxInGame);
+     AddHeader("Lingua");
+     AddItem(101, "Lingua", LanguageName(CurrentLanguage()));
++#if defined(__ANDROID__)
++    AddHeader("Cattura dello schermo");
++    AddItem(120, "Fai una cattura", NULL);  // to the gallery (Juego.java)
++#endif
+     break;
+   case kPage_Graphics:
+     // stesso ordine e sezioni della pagina Grafica del launcher
+@@ -1293,6 +1391,13 @@ static void BuildItemsRaw(void) {
+     AddGfx(24, 0);
+     AddHeader("Shader");
+     AddGfx(28, 0);
++#if defined(__ANDROID__)
++    AddGfx(43, 0);
++    AddHeader("Immagine");
++    AddGfx(40, 0);
++    AddGfx(41, 0);
++    AddGfx(42, 0);
++#endif
+     AddHeader("Stile e colori");
+     AddGfx(26, 0);
+     AddGfx(19, 0);
+@@ -1318,6 +1423,10 @@ static void BuildItemsRaw(void) {
+     AddItem(112, "Mappa dei labirinti moderna", YesNo(g_config.modern_map));
+     AddFeature(kFeatures0_ProgressiveMap);
+     AddItem(113, "Mappa come A Link Between Worlds", YesNo(g_config.lake_clearing));
++#if defined(__ANDROID__)
++    if (Host_PortState() & kPortState_SecondScreen)
++      AddItem(121, "Mappa nel secondo schermo", YesNo(Host_PortState() & kPortState_MapOn));
++#endif
+     AddHeader("Dialoghi");
+     AddItem(100, "Velocit\xc3\xa0", kTextSpeedNames[g_config.text_speed % 3]);
+     AddGfx(4, kGfxInGame);
+@@ -1441,6 +1550,12 @@ static void BuildItemsRaw(void) {
+       buf[0] = 0;
+     AddItem(15, "Riavvolgi", buf);
+     AddItem(14, "Vibrazione del controller", kLevelNames[g_config.rumble & 3]);
++#if defined(__ANDROID__)
++    if (Host_PortState() & kPortState_TouchPad) {
++      AddItem(122, "Pulsanti sullo schermo", YesNo(Host_PortState() & kPortState_ButtonsShown));
++      AddItem(123, "Colloca i pulsanti sullo schermo", NULL);
++    }
++#endif
+     AddItem(13, "Ripristina tasti predefiniti", NULL);
+     break;
+   case kPage_Saves:
+@@ -1456,10 +1571,40 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -251,7 +406,54 @@ index d2b8fb4..59fc6d9 100644
  // dir: -1/+1 per sinistra/destra, 0 per conferma
  static void Activate(int id, int dir) {
    if (id == kHeaderId)
-@@ -1621,6 +1674,13 @@ static void Activate(int id, int dir) {
+     return;
++#if defined(__ANDROID__)
++  // Cerdita de Leyenda: what the Android app does (Juego.java): actions with A, switches either way
++  if ((g_page == kPage_General && id == 120) || (g_page == kPage_Controls && id == 123)) {
++    if (dir == 0) {
++      HdMenu_Close();
++      Host_PortAction(id == 120 ? kPortAction_Screenshot : kPortAction_PlaceButtons);
++    }
++    return;
++  }
++  if ((g_page == kPage_Interface && id == 121) || (g_page == kPage_Controls && id == 122)) {
++    Host_PortAction(id == 121 ? kPortAction_ToggleMap : kPortAction_ToggleButtons);
++    return;
++  }
++#endif
+   // nelle pagine delle opzioni A non cambia niente (solo Sinistra e Destra,
+   // come dice la riga di aiuto): A serve a entrare nelle pagine e per le azioni
+   int page = g_page;
+@@ -1477,11 +1622,28 @@ static void Activate(int id, int dir) {
+       return;
+     if (id == 0) HdMenu_Close();
+     else if (id == 99) { HdMenu_Close(); Host_Quit(); }
++#if defined(__ANDROID__)
++    else if (id == 98) { HdMenu_Close(); Host_PortAction(kPortAction_Reset); }  // asks first (Juego.java)
++#endif
+     else { g_page = id; g_scroll = 0; }
+     break;
+   case kPage_Graphics:
+     if (id == 1) {
+       Host_SetDisplayMode((Host_GetDisplayMode() + (dir < 0 ? 2 : 1)) % 3);
++#if defined(__ANDROID__)
++    } else if (id == 40) {
++      Host_SetIntegerScale(!g_config.integer_scale);
++    } else if (id == 41 || id == 42) {
++      int8 *v = id == 41 ? &g_config.brightness : &g_config.contrast;
++      *v = (int8)(*v + (dir < 0 ? -1 : 1));
++      if (*v < -4) *v = 4;
++      if (*v > 4) *v = -4;
++    } else if (id == 43) {
++      int s = g_config.shader_strength;
++      s = (s < 1 || s > 3) ? 2 : s;
++      g_config.shader_strength = (uint8)((s - 1 + (dir < 0 ? 2 : 1)) % 3 + 1);
++      Host_ReloadShader();
++#endif
+     } else if (id == 26) {
+       // the palaces' medallion changes when its graphics are loaded again
+       g_config.official_artwork = !g_config.official_artwork;
+@@ -1621,6 +1783,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -265,7 +467,7 @@ index d2b8fb4..59fc6d9 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1693,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1802,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -294,7 +496,7 @@ index d2b8fb4..59fc6d9 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -2139,7 +2215,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -2139,7 +2324,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -307,6 +509,35 @@ index d2b8fb4..59fc6d9 100644
  }
  
  static void DrawButtonHints(Canvas *cv) {
+@@ -2559,7 +2748,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+ // Voci con piu' di due valori: si scorrono con Sinistra e Destra
+ static bool IsChoiceItem(int id) {
+   switch (g_page) {
+-  case kPage_Graphics: return id == 28;          // shader
++  case kPage_Graphics: return id == 28 || id == 41 || id == 42 || id == 43;  // shader (+ Android: picture)
+   case kPage_Interface: return id == 100;        // velocita' dei dialoghi
+   case kPage_General: return id == kGfxInGame + 1 || id == 101;  // display mode, language
+   // volume, MSU version, frequency, buffer
+diff --git a/src/hd_menu.h b/src/hd_menu.h
+index 9e758b9..d895831 100644
+--- a/src/hd_menu.h
++++ b/src/hd_menu.h
+@@ -40,6 +40,15 @@ bool Host_PauseDimmed();
+ // The game is paused (any pause, dimmed or not)
+ bool Host_Paused();
+ void Host_Quit();
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: the Android app (Juego.java), through JNI
++enum { kPortAction_Screenshot = 1, kPortAction_ToggleButtons, kPortAction_PlaceButtons, kPortAction_ToggleMap,
++       kPortAction_Reset };
++enum { kPortState_TouchPad = 1, kPortState_ButtonsShown = 2, kPortState_SecondScreen = 4, kPortState_MapOn = 8 };
++void Host_PortAction(int action);
++int Host_PortState(void);
++void Host_SetIntegerScale(bool on);
++#endif
+ 
+ void HdMenu_ApplyConfig();
+ bool HdMenu_IsOpen();
 diff --git a/src/hd_world.c b/src/hd_world.c
 index 3c28359..7a3c5ac 100644
 --- a/src/hd_world.c
@@ -432,7 +663,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..d9bc6d6 100644
+index 2b786da..8f67c47 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,6 +229,28 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -443,7 +674,7 @@ index 2b786da..d9bc6d6 100644
 +// captura.ppm; the app turns it into a PNG in the gallery)
 +static bool g_port_shot;
 +static int g_port_frames, g_port_pending_load = -1;  // frames run, state waiting for them (Seguir)
-+void OpenGLRenderer_SetTone(int brightness, int contrast);
++
 +static void PortShot_Write(const uint8 *pixels, int pitch, int w, int h) {
 +  FILE *f = fopen("captura.tmp", "wb");
 +  if (!f)
@@ -561,7 +792,7 @@ index 2b786da..d9bc6d6 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +864,70 @@ int main(int argc, char** argv) {
+@@ -766,12 +864,69 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -588,9 +819,7 @@ index 2b786da..d9bc6d6 100644
 +      else if (port_cmd == kPortCmd_Quit) g_running = false;
 +      else if (port_cmd == kPortCmd_Screenshot) g_port_shot = true, DrawPpuFrameWithPerf();
 +      else if (port_cmd == kPortCmd_IntegerScaleOff || port_cmd == kPortCmd_IntegerScaleOn) {
-+        g_config.integer_scale = port_cmd == kPortCmd_IntegerScaleOn;
-+        if (g_renderer)
-+          SDL_RenderSetIntegerScale(g_renderer, g_config.integer_scale && !g_config.ignore_aspect_ratio);
++        Host_SetIntegerScale(port_cmd == kPortCmd_IntegerScaleOn);
 +        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
 +      }
 +      else if (port_cmd == kPortCmd_ReloadShader) {  // the launcher rewrote the .glslp (shader strength)
@@ -605,7 +834,8 @@ index 2b786da..d9bc6d6 100644
 +        else HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
 +      }
 +      else if ((port_cmd & ~0xff) == kPortCmd_Tone) {
-+        OpenGLRenderer_SetTone((port_cmd >> 4) & 15, port_cmd & 15);
++        int bt = (port_cmd >> 4) & 15, ct = port_cmd & 15;
++        g_config.brightness = (int8)((bt > 8 ? 8 : bt) - 4), g_config.contrast = (int8)((ct > 8 ? 8 : ct) - 4);
 +        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
 +      }
 +    }
@@ -632,7 +862,7 @@ index 2b786da..d9bc6d6 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -993,6 +1149,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1148,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -642,7 +872,7 @@ index 2b786da..d9bc6d6 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1664,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1663,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -655,7 +885,7 @@ index 2b786da..d9bc6d6 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1757,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1756,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -665,7 +895,7 @@ index 2b786da..d9bc6d6 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1768,39 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1767,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
@@ -687,20 +917,44 @@ index 2b786da..d9bc6d6 100644
  
 +#if defined(__ANDROID__)
 +#include <jni.h>
-+static void Port_Vibrate(int ms, float strength) {
++// Calls a static method of the running activity (Juego.java) from the game's thread
++static jint Port_CallJuego(const char *name, const char *sig, jint a, jfloat f) {
 +  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
 +  jobject activity = (jobject)SDL_AndroidGetActivity();
++  jint r = 0;
 +  if (!env || !activity)
-+    return;
++    return 0;
 +  jclass cls = (*env)->GetObjectClass(env, activity);
-+  jmethodID m = cls ? (*env)->GetStaticMethodID(env, cls, "vibrar", "(IF)V") : NULL;
-+  if (m)
-+    (*env)->CallStaticVoidMethod(env, cls, m, (jint)ms, (jfloat)strength);
++  jmethodID m = cls ? (*env)->GetStaticMethodID(env, cls, name, sig) : NULL;
++  if (m) {
++    if (!strcmp(sig, "(IF)V")) (*env)->CallStaticVoidMethod(env, cls, m, a, f);
++    else if (!strcmp(sig, "(I)V")) (*env)->CallStaticVoidMethod(env, cls, m, a);
++    else if (!strcmp(sig, "()I")) r = (*env)->CallStaticIntMethod(env, cls, m);
++  }
 +  if ((*env)->ExceptionCheck(env))
 +    (*env)->ExceptionClear(env);
 +  if (cls)
 +    (*env)->DeleteLocalRef(env, cls);
 +  (*env)->DeleteLocalRef(env, activity);
++  return r;
++}
++
++static void Port_Vibrate(int ms, float strength) {
++  Port_CallJuego("vibrar", "(IF)V", ms, strength);
++}
++
++void Host_PortAction(int action) {
++  Port_CallJuego("accionPort", "(I)V", action, 0);
++}
++
++int Host_PortState(void) {
++  return Port_CallJuego("estadoPort", "()I", 0, 0);
++}
++
++void Host_SetIntegerScale(bool on) {
++  g_config.integer_scale = on;
++  if (g_renderer)
++    SDL_RenderSetIntegerScale(g_renderer, on && !g_config.ignore_aspect_ratio);
 +}
 +#endif
 +
@@ -894,10 +1148,20 @@ index c1bb129..a9cee70 100644
 +}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..74a08c0 100644
+index 2d30fc8..7bc460e 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
-@@ -20,6 +20,17 @@ static unsigned int g_program, g_VAO, g_VBO;
+@@ -9,6 +9,9 @@
+ #include "hd_menu.h"
+ #include "hd_fx.h"
+ #include "hd_triforce.h"
++#include <string.h>
++
++static void ApplyShaderStrength(GlslShader *gs, const char *path);  // Cerdita de Leyenda (Android)
+ 
+ #define CODE(...) #__VA_ARGS__
+ 
+@@ -20,6 +23,17 @@ static unsigned int g_program, g_VAO, g_VBO;
  static GlTextureWithSize g_texture;
  static GlslShader *g_glsl_shader;
  static bool g_opengl_es;
@@ -915,7 +1179,7 @@ index 2d30fc8..74a08c0 100644
  static unsigned int g_overlay_texture, g_tri_texture;
  
  static void GL_APIENTRY MessageCallback(GLenum source,
-@@ -138,8 +149,9 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
+@@ -138,8 +152,9 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
    }
  );
  
@@ -926,7 +1190,71 @@ index 2d30fc8..74a08c0 100644
    out vec4 FragColor;
    in vec2 TexCoord;
    // texture samplers
-@@ -501,8 +513,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -173,12 +188,62 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
+     printf("%s\n", infolog);
+   }
+ 
+-  if (g_config.shader)
++  if (g_config.shader) {
+     g_glsl_shader = GlslShader_CreateFromFile(g_config.shader, g_opengl_es);
++    ApplyShaderStrength(g_glsl_shader, g_config.shader);
++  }
+   
+   return true;
+ }
+ 
++// Cerdita de Leyenda (Android): strength of the port's own shaders (shaders/, MIT), [Graphics]
++// ShaderStrength 1 light / 2 normal (the .glslp values) / 3 strong: their parameters, set after loading
++static void ApplyShaderStrength(GlslShader *gs, const char *path) {
++#if defined(__ANDROID__)
++  static const struct { const char *dir, *param; float v[3]; } kStrength[] = {
++    { "scanlines", "SCAN_STRENGTH", { 0.25f, 0.45f, 0.65f } }, { "scanlines", "SCAN_SHARP", { 2.0f, 2.0f, 2.5f } },
++    { "scanlines", "SCAN_BOOST", { 1.05f, 1.10f, 1.18f } },
++    { "nitido", "NIT_SHARP", { 0.35f, 0.60f, 0.85f } },
++    { "lcd", "LCD_GRID", { 0.20f, 0.35f, 0.55f } }, { "lcd", "LCD_RGB", { 0.12f, 0.25f, 0.40f } },
++    { "lcd", "LCD_BRIGHT", { 1.08f, 1.15f, 1.25f } },
++    { "suave", "SUAVE_FUERZA", { 0.50f, 1.00f, 1.00f } }, { "suave", "SUAVE_UMBRAL", { 0.06f, 0.10f, 0.16f } },
++    { "tele", "TELE_SAT", { 1.10f, 1.20f, 1.35f } }, { "tele", "TELE_CALIDO", { 0.03f, 0.06f, 0.10f } },
++    { "tele", "TELE_GAMMA", { 1.05f, 1.10f, 1.18f } }, { "tele", "TELE_NEGRO", { 0.010f, 0.020f, 0.035f } },
++  };
++  int s = g_config.shader_strength;
++  s = (s < 1 || s > 3) ? 1 : s - 1;
++  if (!gs || !path)
++    return;
++  for (size_t i = 0; i < sizeof(kStrength) / sizeof(kStrength[0]); i++) {
++    char want[48];
++    snprintf(want, sizeof(want), "shaders/%s/%s.glslp", kStrength[i].dir, kStrength[i].dir);
++    if (!strstr(path, want))
++      continue;
++    for (GlslParam *p = gs->first_param; p; p = p->next)
++      if (!strcmp(p->id, kStrength[i].param)) {
++        float v = kStrength[i].v[s];
++        p->value = v < p->min ? p->min : v > p->max ? p->max : v;
++        p->has_value = true;
++      }
++  }
++#endif
++}
++
++bool OpenGLRenderer_IsOwnShader(void) {
++#if defined(__ANDROID__)
++  static const char *const kOwn[] = { "scanlines", "nitido", "lcd", "suave", "tele" };
++  if (!g_glsl_shader || !g_config.shader)
++    return false;
++  for (size_t i = 0; i < sizeof(kOwn) / sizeof(kOwn[0]); i++) {
++    char want[48];
++    snprintf(want, sizeof(want), "shaders/%s/%s.glslp", kOwn[i], kOwn[i]);
++    if (strstr(g_config.shader, want))
++      return true;
++  }
++#endif
++  return false;
++}
++
+ static void OpenGLRenderer_Destroy() {
+ }
+ 
+@@ -501,8 +566,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    if (!*tex)
      glGenTextures(1, tex);
    glBindTexture(GL_TEXTURE_2D, *tex);
@@ -937,20 +1265,15 @@ index 2d30fc8..74a08c0 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -521,6 +534,57 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -521,6 +587,54 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    glBindTexture(GL_TEXTURE_2D, g_texture.gl_texture);
  }
  
 +// Cerdita de Leyenda (Android): brightness and contrast from the pause, levels 0-8 (4 = as is), applied
 +// after everything (shader, sharp text) with blending: no shader of its own, so it works with any of them.
 +// out = (in - 0.5) * contrast + 0.5, then * brightness
-+static int g_tone_brightness = 4, g_tone_contrast = 4;
++// ([Graphics] Brightness / Contrast, -4..4, set in the game menu or by the launcher's pause)
 +static unsigned int g_tone_texture;
-+
-+void OpenGLRenderer_SetTone(int brightness, int contrast) {
-+  g_tone_brightness = brightness > 8 ? 8 : brightness;
-+  g_tone_contrast = contrast > 8 ? 8 : contrast;
-+}
 +
 +static void ToneQuad(float v) {  // a quad of grey v (0-1) with the blending already set
 +  uint8 g = (uint8)(v < 0 ? 0 : v > 1 ? 255 : v * 255 + 0.5f);
@@ -968,9 +1291,11 @@ index 2d30fc8..74a08c0 100644
 +static void DrawTone(int x, int y, int w, int h) {
 +  static const float kBright[9] = { 0.70f, 0.78f, 0.86f, 0.93f, 1.0f, 1.08f, 1.16f, 1.25f, 1.35f };
 +  static const float kContrast[9] = { 0.70f, 0.78f, 0.86f, 0.93f, 1.0f, 1.08f, 1.16f, 1.25f, 1.35f };
-+  if (g_tone_brightness == 4 && g_tone_contrast == 4)
++  int bi = g_config.brightness + 4, ci = g_config.contrast + 4;
++  if (bi == 4 && ci == 4)
 +    return;
-+  float b = kBright[g_tone_brightness], k = kContrast[g_tone_contrast];
++  bi = bi < 0 ? 0 : bi > 8 ? 8 : bi, ci = ci < 0 ? 0 : ci > 8 ? 8 : ci;
++  float b = kBright[bi], k = kContrast[ci];
 +  float m = k * b, o = 0.5f * (1.0f - k) * b;
 +  glViewport(x, y, w, h);
 +  glEnable(GL_BLEND);
@@ -995,7 +1320,7 @@ index 2d30fc8..74a08c0 100644
  static void OpenGLRenderer_EndDraw() {
    int drawable_width, drawable_height;
  
-@@ -535,18 +599,25 @@ static void OpenGLRenderer_EndDraw() {
+@@ -535,18 +649,25 @@ static void OpenGLRenderer_EndDraw() {
    
    int viewport_width = drawable_width, viewport_height = drawable_height;
  
@@ -1024,7 +1349,7 @@ index 2d30fc8..74a08c0 100644
    g_mc_view[0] = (float)viewport_x, g_mc_view[1] = (float)viewport_y;
    g_mc_view[2] = (float)viewport_width, g_mc_view[3] = (float)viewport_height;
    g_mc_game[0] = (float)(g_draw_width / game_scale), g_mc_game[1] = (float)lines;
-@@ -556,14 +627,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -556,14 +677,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else
@@ -1042,7 +1367,7 @@ index 2d30fc8..74a08c0 100644
    }
  
    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-@@ -609,6 +681,8 @@ static void OpenGLRenderer_EndDraw() {
+@@ -609,6 +731,8 @@ static void OpenGLRenderer_EndDraw() {
      DrawOverlay(&g_overlay_texture, overlay_pixels, rx, ry, rw, rh, 4,
                  viewport_x, viewport_y, viewport_width, viewport_height);
  
@@ -1051,3 +1376,11 @@ index 2d30fc8..74a08c0 100644
    if (compose) {
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
      if (g_config.motion_clarity == 2)
+@@ -642,6 +766,7 @@ bool OpenGLRenderer_ReloadShader(void) {
+   }
+   if (g_config.shader && *g_config.shader) {
+     g_glsl_shader = GlslShader_CreateFromFile(g_config.shader, g_opengl_es);
++    ApplyShaderStrength(g_glsl_shader, g_config.shader);
+     return g_glsl_shader != NULL;
+   }
+   return true;

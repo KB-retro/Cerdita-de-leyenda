@@ -339,6 +339,12 @@ public class Opciones extends Activity {
                     new String[] { "", "shaders/foursword/foursword.glslp", "shaders/crt-mit/crt-mit.glslp",
                         "shaders/scanlines/scanlines.glslp", "shaders/nitido/nitido.glslp",
                         "shaders/lcd/lcd.glslp", "shaders/suave/suave.glslp", "shaders/tele/tele.glslp" }, 0));
+                // las del port en el menú del juego (parche, hd_menu.c): solo los shaders propios tienen intensidad
+                o.add(lista(GR, "ShaderStrength", "Intensidad del shader", new String[] { "Suave", "Media", "Fuerte" }, new String[] { "1", "2", "3" }, 1));
+                o.add("Imagen");
+                o.add(si(GR, "IntegerScale", "Escalado entero (píxeles exactos)", false));
+                o.add(lista(GR, "Brightness", "Brillo", new String[] { "-4", "-3", "-2", "-1", "Normal", "+1", "+2", "+3", "+4" }, new String[] { "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4" }, 4));
+                o.add(lista(GR, "Contrast", "Contraste", new String[] { "-4", "-3", "-2", "-1", "Normal", "+1", "+2", "+3", "+4" }, new String[] { "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4" }, 4));
                 o.add("Estilo y colores");
                 o.add(si(GR, "OfficialArtwork", "Aspecto de las ilustraciones oficiales", false));
                 o.add(si(GR, "BlondLink", "Link rubio", false));
