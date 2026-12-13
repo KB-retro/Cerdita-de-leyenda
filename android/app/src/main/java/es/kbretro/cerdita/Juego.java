@@ -151,7 +151,14 @@ public class Juego extends SDLActivity {
             if (estado >= 0 && estado < RANURAS) nativeCommand(CARGAR + estado);
         } catch (UnsatisfiedLinkError ignored) { }
         mapa = new Mapa.Control(this);   // mapa en la segunda pantalla (AYN Thor…), si la hay
-        Consola.maximaFrecuencia(this);   // 120 Hz en la Odin 2 Portal (con "Fluidez por encima de 60 Hz")
+        // 60 Hz para jugar; más solo con «Fluidez por encima de 60 Hz» o la página negra/blanca (LinearFiltering 2/3)
+        boolean alta = false;
+        try {
+            Ini ini = Ajustes.abrir(this);
+            String lf = ini.get("Graphics", "LinearFiltering", "0").trim();
+            alta = ini.getBool("Graphics", "HighRefreshInterpolation", false) || lf.equals("2") || lf.equals("3");
+        } catch (Exception ignored) { }
+        Consola.frecuenciaJuego(this, alta);
         Ui.pantallaCompleta(this);
     }
 

@@ -113,7 +113,7 @@ final class Ajustes {
         setFormato(ini, Consola.formatoPantalla(c));
         ini.set("Graphics", "OutputMethod", "OpenGL ES");
         ini.set("General", "VSync", true);
-        ini.set("Graphics", "HighRefreshInterpolation", Consola.hz(c) >= 90f);
+        ini.set("Graphics", "HighRefreshInterpolation", false);   // a 60 Hz va fino; la fluidez, a mano
         prefs(c).edit().putInt("botones_modo", 0).apply();
     }
 
@@ -139,10 +139,11 @@ final class Ajustes {
     /**
      * Estilo gráfico del lanzador. HD: Mundo continuo, HUD de GBA y todas las mejoras gráficas. Clásico: el
      * aspecto original (paso de zona clásico con transiciones rápidas, HUD clásico, sin mejoras gráficas);
-     * las opciones de calidad de vida, «Menos destellos» y la fluidez a más de 60 Hz (según la pantalla) no se tocan.
+     * en los dos, sin «Fluidez por encima de 60 Hz». Las opciones de calidad de vida y «Menos destellos» no se tocan.
      */
     static void estilo(Ini ini, boolean hd) {
         for (String k : MEJORAS) ini.set("Graphics", k, hd);
+        ini.set("Graphics", "HighRefreshInterpolation", false);   // en los dos estilos, sin fluidez >60 Hz
         ini.set("Features", "ContinuousWorld", hd);
         ini.set("Features", "ModernHud", false);
         ini.set("Features", "GbaHud", hd);
@@ -229,6 +230,11 @@ final class Ajustes {
             estilo(ini, true);
             prefs(c).edit().putBoolean("estilo_hd_defecto", true).apply();
         }
+        // Una vez (también al actualizar desde 1.0.2): sin «Fluidez por encima de 60 Hz» (tirones en la RG477M)
+        if (!prefs(c).getBoolean("fluidez_no", false)) {
+            ini.set("Graphics", "HighRefreshInterpolation", false);
+            prefs(c).edit().putBoolean("fluidez_no", true).apply();
+        }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
             setMusica(c, ini, musicaPorDefecto(c));
@@ -250,6 +256,9 @@ final class Ajustes {
         ini.set("Graphics", "Fullscreen", "1");
         ini.set("Graphics", "WindowSize", "Auto");
         ini.set("Graphics", "WindowScale", "1");
+        // a 60 Hz con VSync, el VSync marca el paso (Juego pide 60 Hz); a más hercios o sin VSync el juego sigue
+        // esperando por su cuenta (main.c)
+        ini.set("General", "DisableFrameDelay", "1");
         if (motor(ini) == 0) ini.set("Graphics", "OutputMethod", "OpenGL ES");
         ini.set("Sound", "MSUPath", "msu/alttp_msu-");
         // Si cambió el formato del pack MSU (pcm/opuz), ajustar EnableMSU y la frecuencia

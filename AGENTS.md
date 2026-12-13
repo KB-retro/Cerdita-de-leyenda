@@ -87,4 +87,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
   de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag
   estilo_hd_defecto). Si se cambió a mano sale «personalizado».
+- Frecuencia al jugar: `Consola.frecuenciaJuego` pide 60 Hz (misma resolución) salvo con HighRefreshInterpolation o
+  LinearFiltering 2/3 (entonces el máximo). [General] DisableFrameDelay=1 (a 60 Hz + VSync marca el paso el VSync; a
+  más Hz main.c sigue esperando). Fluidez >60 Hz apagada de serie y en los dos estilos (flag fluidez_no): a 120 Hz
+  la RG477M iba a ~43 FPS con tirones.
+- Contador de FPS: [Graphics] ShowFps (parche, main.c: imágenes mostradas por segundo, arriba a la izquierda),
+  menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).

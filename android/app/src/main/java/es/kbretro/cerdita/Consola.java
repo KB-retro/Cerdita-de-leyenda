@@ -99,17 +99,28 @@ final class Consola {
         return r;
     }
 
-    /** Pide el modo de pantalla con más hercios a la misma resolución (120 Hz en la Odin 2 Portal). */
-    static void maximaFrecuencia(Activity a) {
+    /**
+     * Frecuencia de la pantalla al jugar. Sin «Fluidez por encima de 60 Hz» (ni la página negra/blanca, que pide
+     * 100 Hz o más) el juego va a 60 imágenes por segundo: se pide un modo de 60 Hz a la misma resolución, para que
+     * el VSync marque el paso. A 120 Hz el juego se pasaba esperando con SDL_Delay entre refrescos y daba tirones
+     * (en la RG477M iba a unos 43 FPS). Con la fluidez, el modo con más hercios (120 Hz en la Odin 2 Portal).
+     */
+    static void frecuenciaJuego(Activity a, boolean alta) {
         if (Build.VERSION.SDK_INT < 23) return;
         Window w = a.getWindow();
         Display d = a.getWindowManager().getDefaultDisplay();
-        Display.Mode actual = d.getMode(), mejor = actual;
-        for (Display.Mode m : d.getSupportedModes())
-            if (m.getPhysicalWidth() == actual.getPhysicalWidth() && m.getPhysicalHeight() == actual.getPhysicalHeight()
-                    && m.getRefreshRate() > mejor.getRefreshRate() + 0.5f) mejor = m;
+        Display.Mode actual = d.getMode(), mejor = null;
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() != actual.getPhysicalWidth() || m.getPhysicalHeight() != actual.getPhysicalHeight()) continue;
+            if (alta) {
+                if (mejor == null || m.getRefreshRate() > mejor.getRefreshRate() + 0.5f) mejor = m;
+            } else if (m.getRefreshRate() > 59f && m.getRefreshRate() < 61f) {
+                mejor = m;
+            }
+        }
         WindowManager.LayoutParams lp = w.getAttributes();
-        lp.preferredDisplayModeId = mejor.getModeId();
+        if (mejor != null) lp.preferredDisplayModeId = mejor.getModeId();
+        if (!alta) lp.preferredRefreshRate = 60f;
         w.setAttributes(lp);
     }
 
