@@ -147,6 +147,8 @@ public class Lanzador extends Activity {
             actualizarEstado();
         }
         jugar.requestFocus();
+        String sesion = Sesion.terminar(this);   // al volver del juego
+        if (sesion != null) Toast.makeText(this, sesion, Toast.LENGTH_LONG).show();
     }
 
     @Override protected void onPause() {
@@ -183,6 +185,7 @@ public class Lanzador extends Activity {
             return;
         }
         Melodia.soltar();
+        Sesion.empezar(this);
         startActivity(new Intent(this, Juego.class));
     }
 

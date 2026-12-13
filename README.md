@@ -123,7 +123,12 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   borrar las capturas. La pausa enseña la hora y la batería. En el editor de botones también se elige la
   vibración (no, suave, media, fuerte).
 - **Batería baja**: al 15 % y al 5 % (sin cargar) avisa y guarda el estado en la ranura 1.
-- **Tiempo de juego** y **muertes** de cada partida en «Copia» (el tiempo cuenta desde la 0.7.0).
+- **Tiempo de juego**, **muertes** y **% completado** (corazones, colgantes, cristales, objetos) de cada
+  partida en «Copia» (el tiempo cuenta desde la 0.7.0).
+- **Resumen de la sesión** al volver al lanzador: lo jugado, muertes, lo conseguido y lo jugado hoy.
+- **Intensidad de los shaders propios** (suave / normal / fuerte) desde la pausa.
+- **Vibración** del menú del juego también en Android: al mando si tiene motor; si no, al dispositivo.
+- **Aviso de temperatura alta**: pausa la partida y avisa (Android 10+ o batería a 45 °C).
 - **Escalado entero** (píxeles exactos) desde la pausa: el mayor múltiplo entero que cabe, sin deformar.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
 

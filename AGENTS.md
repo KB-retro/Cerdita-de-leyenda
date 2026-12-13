@@ -57,6 +57,13 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Tiempo de juego por partida: el parche (main.c, `PlayTime_*`) lo cuenta jugando y lo guarda en
   saves/tiempo.txt; `Partidas.resumen` lo enseña en «Copia» (va en la copia de seguridad) con las muertes de la SRAM
   (+0x3e7 por mazmorra sin la 4, +0x403 contador, +0x405 total al acabar).
+- «Copia»: `Partidas.fichas` lee de la SRAM muertes, corazones (+0x36c/+0x36b), colgantes, cristales y objetos
+  (% propio, aproximado). `Sesion`: totales al pulsar Jugar y resumen (Toast) al volver; «hoy» en prefs.
+- Intensidad de shaders propios: `Intensidad` reescribe sus .glslp en la carpeta de datos (archivo
+  intensidad_shader; también tras copiar los del APK) y la orden 8 recarga el shader.
+- Vibración: SDL2 no hace vibrar mandos en Android; el parche (Host_Rumble → Port_Vibrate, JNI) llama a
+  `Juego.vibrar` (mando en uso si tiene motor; si no, el del dispositivo salvo mando externo sin motor).
+- Calor: `Juego.calor` (estado térmico ≥ SEVERE en Android 10+, o batería ≥ 45 °C) pausa y avisa, una vez hasta enfriarse.
 - Escalado entero: `[Graphics] IntegerScale` (parche, opengl.c/SDL_RenderSetIntegerScale); se cambia en la pausa
   (Ini + órdenes 6 no / 7 sí, en vivo).
 - Captura (pausa): orden 5 → el parche escribe captura.ppm (imagen del juego sin shader, DrawPpuFrameWithPerf) y

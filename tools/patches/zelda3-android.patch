@@ -432,7 +432,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..03245d4 100644
+index 2b786da..dbc9618 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,6 +229,26 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -552,13 +552,13 @@ index 2b786da..03245d4 100644
 +  return cmd;
 +}
 +enum { kPortCmd_None, kPortCmd_Pause, kPortCmd_Resume, kPortCmd_Reset, kPortCmd_Quit, kPortCmd_Screenshot,
-+       kPortCmd_IntegerScaleOff, kPortCmd_IntegerScaleOn,
++       kPortCmd_IntegerScaleOff, kPortCmd_IntegerScaleOn, kPortCmd_ReloadShader,
 +       kPortCmd_SaveState = 0x100, kPortCmd_LoadState = 0x200 };
 +
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +861,51 @@ int main(int argc, char** argv) {
+@@ -766,12 +861,55 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -589,7 +589,11 @@ index 2b786da..03245d4 100644
 +        if (g_renderer)
 +          SDL_RenderSetIntegerScale(g_renderer, g_config.integer_scale && !g_config.ignore_aspect_ratio);
 +        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
-       }
++      }
++      else if (port_cmd == kPortCmd_ReloadShader) {  // the launcher rewrote the .glslp (shader strength)
++        Host_ReloadShader();
++        DrawPpuFrameWithPerf();
++      }
 +      else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
 +      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
 +    }
@@ -600,7 +604,7 @@ index 2b786da..03245d4 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-+      }
+       }
 +      SDL_Delay(16);
 +      continue;
      }
@@ -610,7 +614,7 @@ index 2b786da..03245d4 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -993,6 +1127,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1131,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -620,7 +624,7 @@ index 2b786da..03245d4 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1642,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1646,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -633,6 +637,58 @@ index 2b786da..03245d4 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
+@@ -1592,6 +1739,9 @@ void Host_AdjustVolume(int step) {
+   HandleVolumeAdjustment(step);
+ }
+ 
++#if defined(__ANDROID__)
++static void Port_Vibrate(int ms, float strength);
++#endif
+ void Host_Rumble(float low, float high, int ms) {
+   static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
+   float k = kScale[g_config.rumble & 3];
+@@ -1600,13 +1750,39 @@ void Host_Rumble(float low, float high, int ms) {
+   low = low < 0 ? 0 : low > 1 ? 1 : low;
+   high = high < 0 ? 0 : high > 1 ? 1 : high;
+   // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
++  bool rumbled = false;
+   for (int i = 0; i < SDL_NumJoysticks(); i++) {
+     SDL_GameController *gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+-    if (gc)
+-      SDL_GameControllerRumble(gc, (uint16)(low * k * 0xffff), (uint16)(high * k * 0xffff), (uint32)ms);
++    if (gc && SDL_GameControllerRumble(gc, (uint16)(low * k * 0xffff), (uint16)(high * k * 0xffff), (uint32)ms) == 0)
++      rumbled = true;
+   }
++#if defined(__ANDROID__)
++  // Cerdita de Leyenda: no controller that rumbles (touch, or handhelds whose built-in pad has
++  // no rumble for SDL): the device's own motor, Juego.vibrar(ms, strength)
++  if (!rumbled)
++    Port_Vibrate(ms, (low > high ? low : high) * k);
++#endif
+ }
+ 
++#if defined(__ANDROID__)
++#include <jni.h>
++static void Port_Vibrate(int ms, float strength) {
++  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
++  jobject activity = (jobject)SDL_AndroidGetActivity();
++  if (!env || !activity)
++    return;
++  jclass cls = (*env)->GetObjectClass(env, activity);
++  jmethodID m = cls ? (*env)->GetStaticMethodID(env, cls, "vibrar", "(IF)V") : NULL;
++  if (m)
++    (*env)->CallStaticVoidMethod(env, cls, m, (jint)ms, (jfloat)strength);
++  if ((*env)->ExceptionCheck(env))
++    (*env)->ExceptionClear(env);
++  if (cls)
++    (*env)->DeleteLocalRef(env, cls);
++  (*env)->DeleteLocalRef(env, activity);
++}
++#endif
++
+ bool Host_IsOpenGL() {
+   return g_config.output_method == kOutputMethod_OpenGL || g_config.output_method == kOutputMethod_OpenGL_ES;
+ }
 diff --git a/src/messaging.c b/src/messaging.c
 index c1bb129..dbeab50 100644
 --- a/src/messaging.c

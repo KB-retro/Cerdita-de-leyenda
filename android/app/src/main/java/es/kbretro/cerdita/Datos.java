@@ -138,6 +138,7 @@ final class Datos {
         File dir = carpeta(c);
         p.avance("Preparando los shaders…");
         copiarCarpeta(c, "zelda3/shaders", new File(dir, "shaders"));
+        Intensidad.aplicar(c);   // la intensidad elegida en la pausa
         if (enApk(c, ASSETS)) {
             p.avance("Preparando los datos del juego…");
             copiar(c.getAssets().open(ASSETS), new File(dir, ASSETS));

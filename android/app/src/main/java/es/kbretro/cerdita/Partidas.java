@@ -29,15 +29,17 @@ final class Partidas {
         StringBuilder s = new StringBuilder();
         File sram = new File(d, "sram.dat");
         s.append("Partidas del juego: ").append(sram.isFile() ? f.format(new Date(sram.lastModified())) : "ninguna todavía").append('\n');
-        boolean[] validas = validas(sram);
         long[] tiempo = tiempo(c);
-        int[] muertes = muertes(sram);
-        for (int k = 0; k < 3; k++)
-            if (validas[k]) {
-                s.append("  Partida ").append(k + 1).append(": ").append(duracion(tiempo[k])).append(" de juego");
-                if (muertes[k] >= 0) s.append(" · ").append(muertes[k]).append(muertes[k] == 1 ? " muerte" : " muertes");
-                s.append('\n');
-            }
+        Ficha[] fichas = fichas(sram);
+        for (int k = 0; k < 3; k++) {
+            Ficha p = fichas[k];
+            if (p == null) continue;
+            s.append("  Partida ").append(k + 1).append(": ").append(duracion(tiempo[k])).append(" de juego · ")
+                .append(p.muertes).append(p.muertes == 1 ? " muerte" : " muertes").append('\n')
+                .append("    ").append(p.porcentaje()).append(" % completado: ").append(p.corazones()).append(" ♥, ")
+                .append(p.colgantes).append("/3 colgantes, ").append(p.cristales).append("/7 cristales, ")
+                .append(p.objetos).append('/').append(Ficha.OBJETOS).append(" objetos\n");
+        }
         File auto = new File(d, "save0.sav");
         if (auto.isFile()) s.append("Continuar donde lo dejaste: ").append(f.format(new Date(auto.lastModified()))).append('\n');
         int n = 0;
@@ -52,43 +54,82 @@ final class Partidas {
         return s.toString().trim();
     }
 
-    /** Partidas 1-3 que existen en sram.dat (marca 0x55AA de cada una, como la selección de partida). */
-    static boolean[] validas(File sram) {
-        boolean[] v = new boolean[3];
-        if (!sram.isFile() || sram.length() < 0x1000) return v;
-        byte[] b = new byte[0x1000];
-        try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(sram))) {
-            in.readFully(b);
-        } catch (IOException e) { return v; }
-        for (int k = 0; k < 3; k++) {
-            int o = k * 0x500 + 0x3e5;
-            v[k] = (b[o] & 0xff) == 0xaa && (b[o + 1] & 0xff) == 0x55;
-        }
-        return v;
-    }
 
     /**
-     * Muertes de cada partida, como las cuenta el juego para el final: por mazmorra en +0x3e7 (14 palabras; la 4
-     * repite el contador), el contador desde la última en +0x403 y, ya acabado, el total en +0x405. -1 si no vale.
+     * Lo que dice la partida guardada de cada archivo (null si está vacío). Direcciones de la SRAM = las de
+     * variables.h menos 0x7ef000, en el archivo k a k*0x500.
      */
-    static int[] muertes(File sram) {
-        int[] m = { -1, -1, -1 };
-        if (!sram.isFile() || sram.length() < 0x1000) return m;
+    static final class Ficha {
+        /** Objetos del menú (+0x340-0x357 sin el índice de botella, con guantes 2 niveles) y 4 botellas. */
+        static final int OBJETOS = 22 + 2 + 4;
+        /** Para el %: objetos, espada 4, escudo 3, túnica 2, 17 corazones más, 3 colgantes y 7 cristales. */
+        private static final int TOTAL = OBJETOS + 4 + 3 + 2 + 17 + 3 + 7;
+
+        int muertes, cuartos, colgantes, cristales, objetos, espada, escudo, tunica;
+
+        /** Corazones con los trozos: «14¾». */
+        String corazones() {
+            return (cuartos / 4) + new String[] { "", "¼", "½", "¾" }[cuartos % 4];
+        }
+
+        int porcentaje() {
+            double hecho = objetos + espada + escudo + tunica + Math.max(0, cuartos - 12) / 4.0 + colgantes + cristales;
+            return (int) Math.min(100, Math.floor(hecho * 100 / TOTAL));
+        }
+    }
+
+    static Ficha[] fichas(File sram) {
+        Ficha[] f = new Ficha[3];
+        if (!sram.isFile() || sram.length() < 0x1000) return f;
         byte[] b = new byte[0x1000];
         try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(sram))) {
             in.readFully(b);
-        } catch (IOException e) { return m; }
+        } catch (IOException e) { return f; }
         for (int k = 0; k < 3; k++) {
-            int base = k * 0x500, total = palabra(b, base + 0x405);
-            if (total == 0xffff) {
-                total = palabra(b, base + 0x403);
+            int o = k * 0x500;
+            if (palabra(b, o + 0x3e5) != 0x55aa) continue;
+            Ficha p = new Ficha();
+            // muertes, como las cuenta el juego para el final: por mazmorra en +0x3e7 (14 palabras; la 4 repite
+            // el contador), el contador desde la última en +0x403 y, ya acabado, el total en +0x405
+            p.muertes = palabra(b, o + 0x405);
+            if (p.muertes == 0xffff) {
+                p.muertes = palabra(b, o + 0x403);
                 for (int i = 0; i < 14; i++)
-                    if (i != 4) total += palabra(b, base + 0x3e7 + 2 * i);
+                    if (i != 4) p.muertes += palabra(b, o + 0x3e7 + 2 * i);
             }
-            m[k] = total;
+            for (int a = 0x340; a <= 0x357; a++) {
+                if (a == 0x34f) continue;   // índice de la botella elegida
+                int v = b[o + a] & 0xff;
+                if (a == 0x354) p.objetos += Math.min(v, 2);   // guante, manoplas
+                else if (v != 0) p.objetos++;
+            }
+            for (int a = 0x35c; a <= 0x35f; a++)
+                if (b[o + a] != 0) p.objetos++;   // botellas
+            p.espada = acotar(b[o + 0x359] & 0xff, 4);
+            p.escudo = acotar(b[o + 0x35a] & 0xff, 3);
+            p.tunica = acotar(b[o + 0x35b] & 0xff, 2);
+            p.cuartos = (b[o + 0x36c] & 0xff) / 8 * 4 + Math.min(3, b[o + 0x36b] & 0xff);
+            p.colgantes = Integer.bitCount(b[o + 0x374] & 0x07);
+            p.cristales = Integer.bitCount(b[o + 0x37a] & 0x7f);
+            f[k] = p;
         }
-        return m;
+        return f;
     }
+
+    /** Para el resumen de la sesión: segundos, muertes, cuartos de corazón, colgantes, cristales y objetos. */
+    static long[] totales(Context c) {
+        long[] t = new long[6];
+        long[] seg = tiempo(c);
+        Ficha[] f = fichas(new File(Datos.saves(c), "sram.dat"));
+        for (int k = 0; k < 3; k++) {
+            t[0] += seg[k];
+            if (f[k] == null) continue;
+            t[1] += f[k].muertes; t[2] += f[k].cuartos; t[3] += f[k].colgantes; t[4] += f[k].cristales; t[5] += f[k].objetos;
+        }
+        return t;
+    }
+
+    private static int acotar(int v, int max) { return v > max ? 0 : v; }
 
     private static int palabra(byte[] b, int o) { return (b[o] & 0xff) | (b[o + 1] & 0xff) << 8; }
 

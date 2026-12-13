@@ -14,7 +14,7 @@ import org.libsdl.app.SDLActivity;
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
     static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5,
-        ESCALADO_NO = 6, ESCALADO_SI = 7, GUARDAR = 0x100, CARGAR = 0x200;
+        ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
     static final int PRIMERA_RANURA = 1, RANURAS = 20;
@@ -32,8 +32,47 @@ public class Juego extends SDLActivity {
         return new String[] { Datos.carpeta(this).getAbsolutePath() };
     }
 
+    /** La actividad en marcha y el último mando usado (-1: táctil): para la vibración que pide el juego. */
+    private static volatile Juego activo;
+    private static volatile int ultimoMando = -1;
+
+    /**
+     * La vibración del juego (Host_Rumble, nivel de «Vibración del mando» del menú del juego), desde el hilo del
+     * juego: SDL2 no hace vibrar los mandos en Android. Al mando que se está usando si tiene motor; si no, al del
+     * dispositivo (táctil o consolas cuyo mando integrado no vibra), salvo con un mando externo sin motor.
+     */
+    @SuppressWarnings("deprecation")
+    static void vibrar(int ms, float fuerza) {
+        Juego j = activo;
+        if (j == null || ms <= 0 || fuerza < 0.02f) return;
+        android.os.Vibrator v = null;
+        int id = ultimoMando;
+        if (id >= 0) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null) {
+                android.os.Vibrator dv = d.getVibrator();
+                if (dv != null && dv.hasVibrator()) v = dv;
+                else if (android.os.Build.VERSION.SDK_INT >= 29 && d.isExternal()) return;
+            }
+        }
+        if (v == null) v = (android.os.Vibrator) j.getSystemService(VIBRATOR_SERVICE);
+        if (v == null || !v.hasVibrator()) return;
+        ms = Math.min(ms, 1500);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                int amp = android.os.VibrationEffect.DEFAULT_AMPLITUDE;
+                if (v.hasAmplitudeControl()) amp = Math.max(1, Math.min(255, Math.round(fuerza * 255)));
+                else ms = Math.max(10, Math.round(ms * Math.min(1f, fuerza * 1.5f)));   // sin fuerza: más corta
+                v.vibrate(android.os.VibrationEffect.createOneShot(ms, amp));
+            } else {
+                v.vibrate(Math.max(10, Math.round(ms * Math.min(1f, fuerza * 1.5f))));
+            }
+        } catch (RuntimeException ignored) { }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        activo = this;
         if (mLayout != null) {
             mando = new Mando(this);
             mando.setVisibility(Ajustes.botonesAlEmpezar(this) ? Mando.VISIBLE : Mando.GONE);
@@ -56,12 +95,14 @@ public class Juego extends SDLActivity {
     @Override protected void onResume() {
         super.onResume();
         registerReceiver(bateria, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        escucharTemperatura(true);
         Ui.pantallaCompleta(this);
         if (mapa != null) mapa.empezar();
     }
 
     @Override protected void onPause() {
         try { unregisterReceiver(bateria); } catch (IllegalArgumentException ignored) { }
+        escucharTemperatura(false);
         if (mapa != null) mapa.parar();
         super.onPause();
     }
@@ -72,7 +113,8 @@ public class Juego extends SDLActivity {
             || (d != null && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD);
     }
 
-    private void usandoMando() {
+    private void usandoMando(int id) {
+        ultimoMando = id;
         if (mando != null && mando.editando()) return;
         if (mando != null && mando.getVisibility() == Mando.VISIBLE) mando.setVisibility(Mando.GONE);
         if (flotante != null && flotante.getVisibility() == android.view.View.VISIBLE) flotante.setVisibility(android.view.View.GONE);
@@ -119,20 +161,21 @@ public class Juego extends SDLActivity {
                 }
                 atrasLargo = false;
             }
-            if (deMando) usandoMando();
+            if (deMando) usandoMando(e.getDeviceId());
             return true;
         }
-        if (deMando) usandoMando();
+        if (deMando) usandoMando(e.getDeviceId());
         return super.dispatchKeyEvent(e);
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if (esMando(e.getDevice(), e.getSource())) usandoMando();
+        if (esMando(e.getDevice(), e.getSource())) usandoMando(e.getDeviceId());
         return super.dispatchGenericMotionEvent(e);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         // Tocar la pantalla vuelve a mostrar los botones si estaban ocultos por usar un mando
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ultimoMando = -1;
         if (flotante != null && e.getActionMasked() == MotionEvent.ACTION_DOWN) flotante.setVisibility(android.view.View.VISIBLE);
         if (mando != null && mando.getVisibility() != Mando.VISIBLE && Ajustes.botones(this)
                 && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -157,6 +200,17 @@ public class Juego extends SDLActivity {
         boolean entero = escaladoEntero();
         items.add(entero ? "Escalado entero (píxeles exactos): sí" : "Escalado entero (píxeles exactos): no");
         hacer.add(() -> { escaladoEntero(!entero); seguir(); });
+        String shader = shaderActual();
+        if (Intensidad.propio(shader)) {
+            int n = Intensidad.nivel(this);
+            items.add("Intensidad del shader: " + Intensidad.NIVELES[n]);
+            hacer.add(() -> {
+                try { Intensidad.fijar(this, (n + 1) % Intensidad.NIVELES.length); } catch (java.io.IOException ignored) { }
+                nativeCommand(RECARGAR_SHADER);
+                seguir();
+                aviso("Intensidad del shader: " + Intensidad.NIVELES[Intensidad.nivel(this)]);
+            });
+        }
         items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
         items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
         if (mando != null) {
@@ -185,6 +239,10 @@ public class Juego extends SDLActivity {
             .setItems(items.toArray(new String[0]), (dlg, i) -> hacer.get(i).run())
             .setOnCancelListener(dlg -> seguir())
             .show();
+    }
+
+    private String shaderActual() {
+        try { return Ajustes.abrir(this).get("Graphics", "Shader", ""); } catch (java.io.IOException e) { return ""; }
     }
 
     /** [Graphics] IntegerScale del zelda3.ini (el parche lo lee al empezar; la orden lo cambia ya). */
@@ -230,11 +288,52 @@ public class Juego extends SDLActivity {
 
     // ---- batería baja: aviso y estado guardado (al 15 % y al 5 %, sin cargar) ----
     private int avisosBateria;
+    private boolean avisadoCalor, termicoCaliente;
+    private Object escuchaTermica;   // PowerManager.OnThermalStatusChangedListener (Android 10+)
+
+    /** Temperatura del sistema (Android 10+): «grave» o más = aviso; vuelve a avisar tras enfriarse. */
+    private void escucharTemperatura(boolean si) {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null) return;
+        if (si && escuchaTermica == null) {
+            android.os.PowerManager.OnThermalStatusChangedListener l = estado -> {
+                termicoCaliente = estado >= android.os.PowerManager.THERMAL_STATUS_SEVERE;
+                if (termicoCaliente) calor("El sistema avisa de temperatura alta");
+                else if (estado < android.os.PowerManager.THERMAL_STATUS_MODERATE) avisadoCalor = false;
+            };
+            escuchaTermica = l;
+            pm.addThermalStatusListener(getMainExecutor(), l);
+        } else if (!si && escuchaTermica != null) {
+            pm.removeThermalStatusListener((android.os.PowerManager.OnThermalStatusChangedListener) escuchaTermica);
+            escuchaTermica = null;
+        }
+    }
+
+    /** El dispositivo se calienta demasiado: pausa y aviso (una vez hasta que se enfríe). */
+    private void calor(String detalle) {
+        if (avisadoCalor || menuAbierto || isFinishing()) return;
+        if (mando != null && mando.editando()) return;
+        avisadoCalor = true;
+        menuAbierto = true;
+        if (mando != null) mando.soltarTodo();
+        nativeCommand(PAUSA);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("🌡 El dispositivo está muy caliente")
+            .setMessage(detalle + ". Conviene dejarlo enfriar un rato; la partida está en pausa.")
+            .setPositiveButton("Seguir jugando", (d, w) -> seguir())
+            .setNegativeButton("Abrir la pausa", (d, w) -> { menuAbierto = false; menuRapido(); })
+            .setOnCancelListener(d -> seguir())
+            .show();
+    }
     private final android.content.BroadcastReceiver bateria = new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context c, android.content.Intent i) {
             int nivel = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
             int escala = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
             boolean cargando = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            int temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0);   // décimas de °C
+            if (temp >= 450) calor(String.format(java.util.Locale.getDefault(), "La batería está a %.0f °C", temp / 10f));
+            else if (temp > 0 && temp < 420 && !termicoCaliente) avisadoCalor = false;
             if (nivel < 0 || escala <= 0) return;
             int pct = nivel * 100 / escala;
             if (cargando || pct > 15) { avisosBateria = 0; return; }
@@ -310,6 +409,7 @@ public class Juego extends SDLActivity {
     @Override protected void onDestroy() {
         super.onDestroy();
         // Proceso propio (:juego): al salir se cierra entero para empezar limpio la próxima vez
+        if (activo == this) activo = null;
         if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid());
     }
 
