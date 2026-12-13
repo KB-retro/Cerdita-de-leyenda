@@ -75,12 +75,13 @@ public class Lanzador extends Activity {
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
         // JUGAR y Seguir (placas de 2,34 × alto) y los 4 iconos (alto × alto), todos de la misma altura: según el
-        // ancho (con el sitio del brillo, un 10 % por lado) y sin pasar del 15 % del alto de la pantalla
+        // ancho (con el sitio del brillo, un 10 % por lado)
         int altoDp = getResources().getConfiguration().screenHeightDp;
         // separación entre iconos (y, como mínimo, tres veces eso entre Seguir y los de la derecha)
         int hueco = estrecha ? 6 : 12;
-        int alto = Math.max(32, Math.min(Math.min(estrecha ? 56 : 70, altoDp * 15 / 100),
-            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 6 * hueco) / 10.0f)));
+        // (más bien pequeños: hasta 48/60 dp y el 13 % del alto; la fila ocupa ~85 % del ancho como mucho)
+        int alto = Math.max(28, Math.min(Math.min(estrecha ? 48 : 60, altoDp * 13 / 100),
+            (int) ((anchoDp - 2 * (estrecha ? 14 : 26) - 6 * hueco) * 0.85f / 9.8f)));  // placa 2,54 altos e icono 1,17 (con el brillo)
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
