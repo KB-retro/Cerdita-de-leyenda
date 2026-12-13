@@ -385,7 +385,7 @@ public class Opciones extends Activity {
                 o.add("Mazmorras");
                 o.add(si(F, "IcePalaceGba", "Palacio 6 como en GBA", false));
                 o.add("Partidas e inicio");
-                o.add(si(G, "Autosave", "Continuar donde lo dejaste", true));
+                o.add(si(G, "Autosave", "Continuar donde lo dejaste", false));
                 o.add(si(F, "SkipIntroOnKeypress", "Saltar la intro con un botón", true));
                 o.add(si(F, "SaveHeartsAndMagic", "Guardar corazones y magia", false));
                 o.add("Correcciones");

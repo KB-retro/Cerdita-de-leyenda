@@ -133,7 +133,7 @@ Requisitos: Android 7.0 o superior, arm64. Para los efectos HD y los shaders hac
 | Ruta | Qué es |
 |---|---|
 | `tools/fetch_deps.sh` | Descarga Zelda3 HD (arcadematicas/zelda3, rama `linux-hd`) y SDL2 en commits fijos y aplica `tools/patches/zelda3-android.patch` |
-| `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir), autoguardado al pasar a segundo plano y OpenGL ES válido en Adreno y Mali |
+| `tools/patches/zelda3-android.patch` | Órdenes desde Android (pausa, reiniciar, guardar y cargar estado, salir), autoguardado al pasar a segundo plano (si activas «Continuar donde lo dejaste», que viene apagado) y OpenGL ES válido en Adreno y Mali |
 | `tools/preparar_roms.py` | Busca tus ROMs por SHA-1 en una carpeta o ZIP y aplica el parche de traducción |
 | `tools/aplicar_parche.py` | Aplica parches IPS y BPS |
 | `tools/make_assets.sh` | Genera `zelda3_assets.dat` (con español si está) y el pack MSU para el APK |

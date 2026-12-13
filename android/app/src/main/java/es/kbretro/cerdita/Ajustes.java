@@ -124,6 +124,8 @@ final class Ajustes {
     static void defectosPort(Ini ini) {
         ini.set("Features", "ContinuousWorld", true);
         interfazGba(ini);
+        // «Continuar donde lo dejaste» apagado: al volver a veces quedaban fallos gráficos (se puede activar)
+        ini.set("General", "Autosave", false);
     }
 
     /** Interfaz de GBA (va en todos los formatos; no junto con la moderna). */
@@ -166,7 +168,6 @@ final class Ajustes {
         Ini ini = new Ini(f);
         if (nuevo) {
             // Valores de partida para el móvil
-            ini.set("General", "Autosave", true);          // Android puede cerrar la app en segundo plano
             ini.set("Graphics", "OutputMethod", "OpenGL ES");
             setMusica(c, ini, musicaPorDefecto(c));
             defectosPort(ini);
@@ -181,6 +182,11 @@ final class Ajustes {
         if (!prefs(c).getBoolean("gba_defecto", false)) {
             interfazGba(ini);
             prefs(c).edit().putBoolean("gba_defecto", true).apply();
+        }
+        // Una vez (también al actualizar desde 0.7.2): «Continuar donde lo dejaste» apagado de serie
+        if (!prefs(c).getBoolean("autosave_no", false)) {
+            ini.set("General", "Autosave", false);
+            prefs(c).edit().putBoolean("autosave_no", true).apply();
         }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {

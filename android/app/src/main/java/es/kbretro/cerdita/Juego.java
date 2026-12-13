@@ -237,18 +237,20 @@ public class Juego extends SDLActivity {
     private void ranuras(boolean guardar) {
         java.io.File dir = Datos.saves(this);
         java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
-        int n = RANURAS - PRIMERA_RANURA;
+        // cargar también de la ranura 1 (autoguardado y batería baja); guardar, de la 2 en adelante
+        int desde = guardar ? PRIMERA_RANURA : 0, n = RANURAS - desde;
         String[] items = new String[n];
         boolean[] llena = new boolean[n];
         for (int k = 0; k < n; k++) {
-            java.io.File f = new java.io.File(dir, "save" + (PRIMERA_RANURA + k) + ".sav");
+            java.io.File f = new java.io.File(dir, "save" + (desde + k) + ".sav");
             llena[k] = f.isFile();
-            items[k] = "Ranura " + (PRIMERA_RANURA + k + 1) + "  ·  " + (llena[k] ? df.format(new java.util.Date(f.lastModified())) : "vacía");
+            items[k] = "Ranura " + (desde + k + 1) + (desde + k == 0 ? " (automática)" : "") + "  ·  "
+                + (llena[k] ? df.format(new java.util.Date(f.lastModified())) : "vacía");
         }
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(guardar ? "Guardar estado en…" : "Cargar estado de…")
             .setItems(items, (dlg, k) -> {
-                int ranura = PRIMERA_RANURA + k;
+                int ranura = desde + k;
                 String nombre = "la ranura " + (ranura + 1);
                 if (guardar) {
                     Runnable g = () -> { nativeCommand(GUARDAR + ranura); aviso("Estado guardado en " + nombre); };
