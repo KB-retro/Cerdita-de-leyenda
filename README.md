@@ -88,7 +88,7 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 ## En el móvil
 
 - **Pantalla de inicio** («Zelda HD»): tu fondo (o uno en pixel art dibujado en código) con el aura de la
-  espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: **⏩ Seguir** (último estado guardado), Opciones,
+  espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: **⏩ Seguir** (botón verde: último estado guardado), Opciones,
   **🎨 Gráficos** (estilo **HD**, de serie: Mundo continuo, HUD de GBA y todas las mejoras gráficas de Zelda3 HD;
   o **Clásico**: el aspecto original con ligeros retoques de calidad de vida, paso de zona clásico y HUD clásico),
   **Backup** (ver tus partidas y hacer o restaurar una copia de seguridad en `.zip`) y Salir. Para dejar
