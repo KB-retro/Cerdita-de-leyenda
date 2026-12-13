@@ -59,14 +59,14 @@ def placa(W):
             if not cerca[y, x] and out[y, x, 3] > 200:
                 out[y, x, :3] = out[ya, x, :3]
     # la línea azul clara del borde interior (como en el icono), de adorno a adorno
-    luz = [(46, 94, 135), (59, 111, 151), (57, 107, 147)]          # de dentro afuera
+    luz = [(48, 97, 138), (60, 112, 152), (64, 117, 156), (64, 117, 156), (58, 108, 148)]   # de dentro afuera (la barra se reduce)
     xi, xd = x0 + 1, xb - 2                                          # columnas de las líneas verticales
     for k, c in enumerate(luz):
         for x in range(x0 + 38, xb - 38):
-            for y in (23 - k, 219 + k):
+            for y in (25 - k, 217 + k):
                 if not cerca[y, x]: out[y, x, :3] = c
         for y in range(56, 185):
-            for x in (xi + 2 - k, xd - 2 + k):
+            for x in (xi + 4 - k, xd - 4 + k):
                 if not cerca[y, x]: out[y, x, :3] = c
     return out
 for n in ('jugar', 'seguir'):
