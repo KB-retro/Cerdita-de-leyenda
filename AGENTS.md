@@ -82,8 +82,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica).
   Sin capturas de pantalla (el usuario no las quiere). «Seguir» = mismo tamaño que JUGAR.
 - Iconos del lanzador: arte de @Cerebrosolido (pixel art con marco azul y oro) en res/drawable-nodpi (versionados):
-  icono_{opciones,graficos,backup,salir}.png, icono_musica0-3 (0-3 ondas, `tools/musica_niveles.py`) y
-  placa_{jugar,seguir}.png (marco del icono estirado a lo ancho con el dibujo y el nombre, `tools/placas.py`).
+  icono_{opciones,graficos,backup,salir}.png, icono_musica0-3 (altavoz tachado y 1-3 ondas) y
+  placa_{jugar,seguir}.png (marco del icono de ajustes estirado a lo ancho con el dibujo y, en una cartela hundida, el nombre
+  con las letras de la hoja: `tools/placas.py tools/iconos …/drawable-nodpi`).
   Todos sin texto y de la misma altura (≤ 70 dp, 56 en estrechas, ≤ 15 % del alto); `Ui.iconoArte`. Selección:
   brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER sobre el alfa) y late; nada encima.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
