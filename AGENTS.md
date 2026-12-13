@@ -27,7 +27,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   prefiere a cualquier icono.* y lo pone al 64 % de la capa adaptable sobre su azul (cabe en redondo y en cuadrado),
   con silueta de la Trifuerza para los iconos temáticos.
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
-  Lanzador: Jugar, Seguir, Opciones, Gráficos, Backup (hacer copia / restaurar), Salir. «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restablecer los ajustes por defecto» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
+  Lanzador: Jugar, Seguir, Opciones, Gráficos, Backup (hacer copia / restaurar), Salir. Gráficos, Backup y Salir son
+  actividades sobre `Marco` (fondo, pestaña dorada, panel azul, tarjetas, pie); el pie (`Marco.pie`, también en Opciones):
+  la ayuda de botones no coge el foco y «✕ Salir» sí (se baja a él con el mando). Al volver de una sección sigue
+  marcado su icono (`Lanzador.ultimo`). «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restablecer los ajustes por defecto» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
   GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰. Ya no hay pausa propia (mantener Atrás sacaba a Android en algunas consolas). ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px). Pantallas 1:1 (proporción <1,22): «8:7» = 256x224 original (token del parche).
 - De serie (`Ajustes.defectosPort`): «Continuar donde lo dejaste» (Autosave) APAGADO (al volver dejaba fallos gráficos; una vez también al actualizar, flag autosave_no), interfaz de GBA (GbaHud=1, ModernHud=0; una vez también al actualizar), Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
@@ -86,7 +89,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   placa_{jugar,seguir}.png (el icono entero y una barra que sale de él —marco del icono de ajustes estirado— con el
   nombre en las letras doradas de la hoja: `tools/placas.py tools/iconos …/drawable-nodpi`).
   Una sola fila (Jugar/Seguir a la izquierda, el resto a la derecha), sin texto y de la misma altura (≤ 60 dp, 48 en estrechas, ≤ 13 % del alto, ~85 % del ancho como mucho); `Ui.iconoArte`. Selección:
-  brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER sobre el alfa) y late; nada encima.
+  brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER del 9 % sobre el alfa, pintado 4 veces) y late
+  (0,75-1); nada encima.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
   de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag

@@ -4,10 +4,8 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -29,7 +27,9 @@ import android.widget.Toast;
  * Con el mando: cruceta para elegir, A para entrar, B para salir de los diálogos, START = jugar.
  */
 public class Lanzador extends Activity {
-    private static final int EXPORTAR = 3, IMPORTAR = 4;
+    private static final int SALIR = 5;
+    /** El último icono pulsado: al volver de su sección sigue marcado (no salta a JUGAR). */
+    private View ultimo;
 
     private Fondo fondo;
     private TextView estado, consola;
@@ -136,7 +136,7 @@ public class Lanzador extends Activity {
             Button bt = Ui.iconoArte(this, imagenes[i], null, dp(alto));
             bt.setContentDescription(nombres[i]);
             Runnable r = acciones[i];
-            bt.setOnClickListener(v -> { if (!ocupado) r.run(); });
+            bt.setOnClickListener(v -> { if (!ocupado) { ultimo = v; r.run(); } });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) lp.leftMargin = dp(hueco);
             fila.addView(bt, lp);
@@ -166,7 +166,8 @@ public class Lanzador extends Activity {
         } else {
             actualizarEstado();
         }
-        jugar.requestFocus();
+        View foco = ultimo != null && ultimo.getVisibility() == View.VISIBLE ? ultimo : jugar;
+        foco.requestFocus();
         String sesion = Sesion.terminar(this);   // al volver del juego
         if (sesion != null) Toast.makeText(this, sesion, Toast.LENGTH_LONG).show();
     }
@@ -211,6 +212,7 @@ public class Lanzador extends Activity {
             return;
         }
         Melodia.soltar();
+        ultimo = desdeEstado ? seguir : jugar;
         Sesion.empezar(this);
         Intent i = new Intent(this, Juego.class);
         int estado = desdeEstado ? Partidas.ultimoEstado(this) : -1;
@@ -218,67 +220,16 @@ public class Lanzador extends Activity {
         startActivity(i);
     }
 
-    private AlertDialog.Builder dialogo() {
-        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
-    }
+    private void backup() { startActivity(new Intent(this, Backup.class)); }
 
-    /** Copia de seguridad de las partidas (batería, autoguardado y estados) en un .zip. */
-    /** Backup: las partidas (tiempo, muertes, % completado) y las dos opciones, hacer copia o restaurarla. */
-    private void backup() {
-        dialogo()
-            .setTitle("💾 Backup")
-            .setMessage(Partidas.resumen(this) + "\n\nLa copia se guarda en un .zip donde elijas.")
-            .setPositiveButton("Hacer copia", (d, w) -> {
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/zip");
-                i.putExtra(Intent.EXTRA_TITLE, "zelda-hd-partidas.zip");
-                startActivityForResult(i, EXPORTAR);
-            })
-            .setNeutralButton("Restaurar", (d, w) -> restaurarPartida())
-            .setNegativeButton("Cancelar", null)
-            .show();
-    }
-
-    private void restaurarPartida() {
-        dialogo()
-            .setTitle("📥 Restaurar partida")
-            .setMessage("Elige un .zip de copia de seguridad. Las partidas actuales se sustituyen (quedan como .bak).")
-            .setPositiveButton("Elegir copia", (d, w) -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                startActivityForResult(i, IMPORTAR);
-            })
-            .setNegativeButton("Cancelar", null)
-            .show();
-    }
-
-    private void salir() {
-        dialogo()
-            .setMessage("¿Salir de Zelda HD?")
-            .setPositiveButton("Salir", (d, w) -> { Melodia.soltar(); finishAffinity(); })
-            .setNegativeButton("Cancelar", null)
-            .show();
-    }
+    private void salir() { startActivityForResult(new Intent(this, Salir.class), SALIR); }
 
     @Override public void onBackPressed() { salir(); }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (res != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        switch (req) {
-            case EXPORTAR:
-                enSegundoPlano("Guardando la copia…", () -> aviso(Partidas.exportar(this, uri) + " archivos guardados en la copia"));
-                break;
-            case IMPORTAR:
-                enSegundoPlano("Restaurando…", () -> aviso(Partidas.importar(this, uri) + " partidas restauradas"));
-                break;
-        }
+        if (req == SALIR && res == RESULT_OK) { Melodia.soltar(); finishAffinity(); }
     }
-
-    private void aviso(String s) { ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show()); }
 
     interface Tarea { void run() throws Exception; }
 

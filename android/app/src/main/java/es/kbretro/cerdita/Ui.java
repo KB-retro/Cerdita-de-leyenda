@@ -144,7 +144,7 @@ final class Ui {
         b.setOnFocusChangeListener((x, f) -> {
             if (anim[0] != null) anim[0].cancel();
             if (f) {
-                anim[0] = android.animation.ValueAnimator.ofFloat(0.55f, 1f);
+                anim[0] = android.animation.ValueAnimator.ofFloat(0.75f, 1f);
                 anim[0].setDuration(700);
                 anim[0].setRepeatMode(android.animation.ValueAnimator.REVERSE);
                 anim[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
@@ -185,11 +185,11 @@ final class Ui {
         Brillo(Context c, int imagen) {
             img = android.graphics.BitmapFactory.decodeResource(c.getResources(), imagen);
             android.graphics.Paint blur = new android.graphics.Paint();
-            blur.setMaskFilter(new android.graphics.BlurMaskFilter(img.getHeight() * 0.06f, android.graphics.BlurMaskFilter.Blur.OUTER));
+            blur.setMaskFilter(new android.graphics.BlurMaskFilter(img.getHeight() * 0.09f, android.graphics.BlurMaskFilter.Blur.OUTER));
             int[] off = new int[2];
             halo = img.extractAlpha(blur, off);
             ox = off[0]; oy = off[1];
-            ph.setColor(0xFFFFE070);
+            ph.setColor(0xFFFFE890);
         }
 
         @Override public void draw(android.graphics.Canvas c) {
@@ -200,8 +200,7 @@ final class Ui {
                 c.save();
                 c.translate(b.left, b.top);
                 c.scale(s, s);
-                c.drawBitmap(halo, ox, oy, ph);
-                c.drawBitmap(halo, ox, oy, ph);      // dos veces: más intenso cerca del borde
+                for (int i = 0; i < 4; i++) c.drawBitmap(halo, ox, oy, ph);   // varias veces: fuerte cerca del borde
                 c.restore();
             }
             c.drawBitmap(img, null, b, pi);
