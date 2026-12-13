@@ -106,9 +106,19 @@ public class Opciones extends Activity {
 
         TextView ayuda = Ui.ayudaBotones(this, "✥ Elegir    ◀ ▶ / Ⓐ Cambiar    L / R Sección    Ⓑ Volver");
         ayuda.setOnClickListener(v -> finish());
+        // abajo: la ayuda de los botones y, a su lado, «Salir» de las opciones (vuelve al lanzador)
+        LinearLayout pie = new LinearLayout(this);
+        pie.setGravity(Gravity.CENTER_VERTICAL);
+        pie.addView(ayuda, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.Button salir = Ui.boton(this, "✕ Salir", false);
+        salir.setOnClickListener(v -> finish());
+        salir.setFocusable(false);   // con el mando ya está Ⓑ: que no le quite el foco a la lista
+        LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        ls.leftMargin = dp(10);
+        pie.addView(salir, ls);
         LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         la.gravity = Gravity.CENTER_HORIZONTAL;
-        col.addView(ayuda, la);
+        col.addView(pie, la);
 
         raiz.addView(col);
         setContentView(raiz);
