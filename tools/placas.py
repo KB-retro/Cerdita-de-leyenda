@@ -53,6 +53,11 @@ def placa(W):
             t = (x - xa) / (xb - xa); c = (1 - t) * l + t * r
             c = c * (1 + 0.10 * np.sin(np.pi * t))         # algo más claro en medio, como el icono
             out[y, x, :3] = np.clip(c + rng.normal(0, 2.5, 3), 0, 255); out[y, x, 3] = 255
+    # la franja de abajo, entre el azul y el borde dorado, como la de arriba (en el icono es gris oscuro)
+    for y, ya in zip(range(222, 231), (20, 19, 18, 17, 16, 15, 14, 13, 13)):
+        for x in range(4, W - 4):
+            if not cerca[y, x] and out[y, x, 3] > 200:
+                out[y, x, :3] = out[ya, x, :3]
     return out
 for n in ('jugar', 'seguir'):
     ic = Image.open(f'{D}/{n}.png').convert('RGBA')
