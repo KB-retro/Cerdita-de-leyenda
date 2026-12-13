@@ -24,7 +24,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   proporción); si no hay, pixel art en código (`Fondo.java`). Encima (sin texto): aura de la espada, hojas, luciérnagas.
 - `arte/` (icono.jpg, fondo_*.jpg): arte propio de @Cerebrosolido, versionado; make_assets.sh lo copia junto a las ROMs (Dropbox manda).
 - Opciones del lanzador = solo las de `src/hd_menu.c` (secciones/textos kTrEs), nada inventado; + Créditos.
-  Lanzador: Jugar, Seguir, Opciones, Backup (hacer copia / restaurar), Salir. «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restaurar todos los ajustes de serie» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
+  Lanzador: Jugar, Seguir, Opciones, Gráficos, Backup (hacer copia / restaurar), Salir. «Por defecto» (Ajustes.restaurar) está en Opciones → General, «Restaurar todos los ajustes de serie» (pedido por el usuario). Menú del juego SOLO con Atrás (= Escape/HdMenu;
   GamepadMap HdMenu vacío, sin R3) o, sin mando, con el botón flotante ☰. Ya no hay pausa propia (mantener Atrás sacaba a Android en algunas consolas). ExtendedAspectRatio se fija a la pantalla en cada `prepararIni`; en Android «4:3» es 4:3 real sin estirar (parche: 298x224 / 320x240 con extend_y; los suggerimenti solo con bandas >32 px). Pantallas 1:1 (proporción <1,22): «8:7» = 256x224 original (token del parche).
 - De serie (`Ajustes.defectosPort`): «Continuar donde lo dejaste» (Autosave) APAGADO (al volver dejaba fallos gráficos; una vez también al actualizar, flag autosave_no), interfaz de GBA (GbaHud=1, ModernHud=0; una vez también al actualizar), Mundo continuo (sin bandas negras al cambiar de zona en panorámico) y el
   pack MSU del APK (Deluxe si trae pistas >61). En Android «Versión MSU» del juego solo alterna normal/Deluxe
@@ -77,4 +77,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   solo jugando (`Mapa.nativeEstado`), estado en la ranura 1 (save0, la del autoguardado).
 - Lanzador: altavoz arriba a la izquierda = volumen de la melodía (prefs melodia_nivel 0-3; 0 ni la descodifica).
   Sin capturas de pantalla (el usuario no las quiere).
+- «Gráficos» (lanzador): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
+  Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
+  de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag
+  estilo_hd_defecto). Si se cambió a mano sale «personalizado».
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).

@@ -89,6 +89,8 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
 
 - **Pantalla de inicio** («Zelda HD»): tu fondo (o uno en pixel art dibujado en código) con el aura de la
   espada, hojas y luciérnagas; **▶** (jugar) y los iconos de abajo: **⏩ Seguir** (último estado guardado), Opciones,
+  **🎨 Gráficos** (estilo **HD**, de serie: Mundo continuo, HUD de GBA y todas las mejoras gráficas de Zelda3 HD;
+  o **Clásico**: el aspecto original con ligeros retoques de calidad de vida, paso de zona clásico y HUD clásico),
   **Backup** (ver tus partidas y hacer o restaurar una copia de seguridad en `.zip`) y Salir. Para dejar
   todo como viene de serie: Opciones → General → «Restaurar todos los ajustes de serie». Suena la Fuente de las hadas de tu pack MSU (pista 11), si lo pones. Todo se maneja con el
   mando (cruceta, A, B; START = jugar). La primera vez (y tras cada actualización) copia los datos y la

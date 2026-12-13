@@ -25,8 +25,7 @@ import android.widget.Toast;
 
 /**
  * Pantalla de inicio de Zelda HD, como la de Mewgatitos: fondo animado a pantalla completa (pixel art,
- * Fondo.java), JUGAR que late y una fila de iconos abajo (Opciones, copia y restaurar partida, opciones por
- * defecto, Salir).
+ * Fondo.java), JUGAR que late y una fila de iconos abajo (Seguir, Opciones, Gráficos, Backup, Salir).
  * Con el mando: cruceta para elegir, A para entrar, B para salir de los diálogos, START = jugar.
  */
 public class Lanzador extends Activity {
@@ -74,7 +73,7 @@ public class Lanzador extends Activity {
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 4 * (16 + 5)) / 5));
+        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 5 * (16 + 5)) / 6));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -111,9 +110,10 @@ public class Lanzador extends Activity {
         fila.addView(seguir, ls);
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        String[][] iconos = { { "⚙", "Opciones" }, { "💾", "Backup" }, { "✕", "Salir" } };
+        String[][] iconos = { { "⚙", "Opciones" }, { "🎨", "Gráficos" }, { "💾", "Backup" }, { "✕", "Salir" } };
         Runnable[] acciones = {
             () -> startActivity(new Intent(this, Opciones.class)),
+            this::graficos,
             this::backup,
             this::salir,
         };
@@ -204,6 +204,53 @@ public class Lanzador extends Activity {
 
     private AlertDialog.Builder dialogo() {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
+    }
+
+    /**
+     * Gráficos: estilo Clásico (el aspecto original con ligeros retoques de calidad de vida) o HD (Mundo continuo,
+     * HUD de GBA y las mejoras gráficas de Zelda3 HD). Ajustes.estilo cambia solo esas opciones del zelda3.ini.
+     */
+    private void graficos() {
+        int actual;
+        try {
+            Ajustes.prepararIni(this);
+            actual = Ajustes.estilo(new Ini(Ajustes.ini(this)));
+        } catch (Exception e) { aviso("No se pudo leer zelda3.ini: " + e.getMessage()); return; }
+        CharSequence[] modos = {
+            modo("Clásico", "Su aspecto original con ligeros retoques de calidad de vida: paso de zona clásico "
+                + "(con transiciones rápidas), HUD clásico y sin efectos gráficos mejorados."),
+            modo("HD", "Mundo continuo (sin cortes al cambiar de zona) · HUD de GBA · iluminación dinámica · "
+                + "Modo 7 mejorado · Trifuerza y cristales en 3D · calor y llamas · rayos de sol por las ventanas · "
+                + "brillo de los objetos recibidos · lluvia y relámpagos · niebla · agua y cascadas · remolinos de "
+                + "Zoras · desenfoque tras menús · sombras · habitación bajo los pozos."),
+        };
+        int[] elegido = { actual };
+        AlertDialog d = dialogo()
+            .setTitle("🎨 Gráficos" + (actual < 0 ? "  (ahora: personalizado)" : ""))
+            .setSingleChoiceItems(modos, actual, (dd, w) -> elegido[0] = w)
+            .setPositiveButton("Aplicar", (dd, w) -> {
+                if (elegido[0] < 0) return;
+                try {
+                    Ini ini = new Ini(Ajustes.ini(this));
+                    Ajustes.estilo(ini, elegido[0] == 1);
+                    ini.guardar();
+                    aviso(elegido[0] == 1 ? "Estilo HD activado" : "Estilo Clásico activado");
+                } catch (Exception e) { aviso("No se pudo guardar: " + e.getMessage()); }
+            })
+            .setNegativeButton("Cancelar", null)
+            .create();
+        d.show();
+    }
+
+    /** Nombre en grande y la descripción debajo, más pequeña. */
+    private static CharSequence modo(String nombre, String texto) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(nombre + "\n" + texto);
+        int n = nombre.length();
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, n, 0);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(1.15f), 0, n, 0);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), n + 1, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFB8B8B8), n + 1, sb.length(), 0);
+        return sb;
     }
 
     /** Copia de seguridad de las partidas (batería, autoguardado y estados) en un .zip. */

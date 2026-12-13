@@ -128,6 +128,35 @@ final class Ajustes {
         ini.set("General", "Autosave", false);
         // vibración del juego en «Media»: en Android ahora sí llega (al mando o al dispositivo, Juego.vibrar)
         ini.set("Features", "Rumble", "2");
+        estilo(ini, true);          // estilo gráfico «HD» de serie
+    }
+
+    /** Mejoras gráficas que cambia el estilo (Graphics): todas a Sí en «HD» y a No en «Clásico». */
+    static final String[] MEJORAS = { "DynamicLighting", "EnhancedMode7", "SharpTriforce",
+        "FxHeatAndFlames", "FxWindowRays", "FxItemGlow", "FxRain", "FxForestFog", "FxWater",
+        "FxWhirlpoolGlow", "FxMenuBlur", "FxSpriteShadows", "FxPitDepth" };
+
+    /**
+     * Estilo gráfico del lanzador. HD: Mundo continuo, HUD de GBA y todas las mejoras gráficas. Clásico: el
+     * aspecto original (paso de zona clásico con transiciones rápidas, HUD clásico, sin mejoras gráficas);
+     * las opciones de calidad de vida, «Menos destellos» y la fluidez a más de 60 Hz (según la pantalla) no se tocan.
+     */
+    static void estilo(Ini ini, boolean hd) {
+        for (String k : MEJORAS) ini.set("Graphics", k, hd);
+        ini.set("Features", "ContinuousWorld", hd);
+        ini.set("Features", "ModernHud", false);
+        ini.set("Features", "GbaHud", hd);
+        if (!hd && formato(ini) != SIN_BANDAS) ini.set("Features", "FastTransitions", true);
+    }
+
+    /** 1 = HD, 0 = Clásico, -1 = personalizado (cambiado a mano en Opciones o en el menú del juego). */
+    static int estilo(Ini ini) {
+        int si = 0;
+        for (String k : MEJORAS) if (ini.getBool("Graphics", k, false)) si++;
+        boolean continuo = ini.getBool("Features", "ContinuousWorld", false), gba = ini.getBool("Features", "GbaHud", false);
+        if (si == MEJORAS.length && continuo && gba) return 1;
+        if (si == 0 && !continuo && !gba && !ini.getBool("Features", "ModernHud", false)) return 0;
+        return -1;
     }
 
     /** Interfaz de GBA (va en todos los formatos; no junto con la moderna). */
@@ -194,6 +223,11 @@ final class Ajustes {
         if (!prefs(c).getBoolean("vibracion_defecto", false)) {
             ini.set("Features", "Rumble", "2");
             prefs(c).edit().putBoolean("vibracion_defecto", true).apply();
+        }
+        // Una vez (también al actualizar desde 0.8.1): estilo gráfico «HD» de serie
+        if (!prefs(c).getBoolean("estilo_hd_defecto", false)) {
+            estilo(ini, true);
+            prefs(c).edit().putBoolean("estilo_hd_defecto", true).apply();
         }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
