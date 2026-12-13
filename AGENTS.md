@@ -99,6 +99,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   LinearFiltering 2/3 (entonces el máximo). [General] DisableFrameDelay=1 (a 60 Hz + VSync marca el paso el VSync; a
   más Hz main.c sigue esperando). Fluidez >60 Hz apagada de serie y en los dos estilos (flag fluidez_no): a 120 Hz
   la RG477M iba a ~43 FPS con tirones.
+- Fluidez >60 Hz en Android: si 3 s seguidos no llega al 80 % de la frecuencia de la pantalla (la consola se calienta:
+  RG477M 120 → 65-80 FPS con tirones), el parche (main.c, `g_hr_gave_up`) vuelve a 60 estables hasta la próxima
+  partida y avisa; el ajuste no cambia.
 - Contador de FPS: [Graphics] ShowFps (parche, main.c: imágenes mostradas por segundo, arriba a la izquierda),
   menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
