@@ -53,6 +53,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Solo las librerías y el wrapper de Gradle (~/.gradle): nada del juego. Así no hay que bajarlo
+          # todo de Maven en cada compilación (fallaba con 429 Too Many Requests).
+          cache: gradle
 
       - name: Herramientas
         run: |
@@ -118,7 +121,13 @@ jobs:
           CERDITA_KEY_ALIAS: cerdita
         run: |
           cd android
-          ./gradlew --no-daemon assembleRelease
+          # Si Maven contesta 429 (demasiadas peticiones), esperar y reintentar sin volver a bajar los datos
+          for i in 1 2 3; do
+            ./gradlew --no-daemon assembleRelease && break
+            [ "$i" = 3 ] && exit 1
+            echo "::warning::Gradle falló (intento $i); reintento en $((i * 90)) s"
+            sleep $((i * 90))
+          done
           v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/ZeldaHD-$v.apk"
