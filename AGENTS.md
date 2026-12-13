@@ -63,6 +63,13 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   intensidad_shader; también tras copiar los del APK) y la orden 8 recarga el shader.
 - Vibración: SDL2 no hace vibrar mandos en Android; el parche (Host_Rumble → Port_Vibrate, JNI) llama a
   `Juego.vibrar` (mando en uso si tiene motor; si no, el del dispositivo salvo mando externo sin motor).
+- Vibración de serie en «Media» ([Features] Rumble=2; una vez también al actualizar, flag vibracion_defecto).
+- «Seguir» (lanzador): `Juego.EXTRA_ESTADO` = `Partidas.ultimoEstado`; el parche retrasa las cargas hasta 90
+  imágenes jugadas (`g_port_pending_load`), por los fallos gráficos de cargar al empezar.
+- Brillo/contraste: tono.txt (0-8, 4 = tal cual) → orden 0x300 + b*16 + c → `OpenGLRenderer_SetTone`/`DrawTone`
+  (opengl.c: mezcla con una textura 1x1, sin shader propio). Solo OpenGL.
+- Mapa: `CerditaMapa_Pendientes` (messaging.c): 0xEB/0xEA de las listas del exterior sin el bit 0x40 del área y
+  salas con salida (kExitData*, sin las de mazmorras) con cofres o corazones sin coger → `Mapa.pendiente`.
 - Calor: `Juego.calor` (estado térmico ≥ SEVERE en Android 10+, o batería ≥ 45 °C) pausa y avisa, una vez hasta enfriarse.
 - Escalado entero: `[Graphics] IntegerScale` (parche, opengl.c/SDL_RenderSetIntegerScale); se cambia en la pausa
   (Ini + órdenes 6 no / 7 sí, en vivo).

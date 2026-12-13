@@ -14,10 +14,12 @@ import org.libsdl.app.SDLActivity;
 public class Juego extends SDLActivity {
     // Órdenes para el bucle del juego (tools/patches/zelda3-android.patch)
     static final int PAUSA = 1, SEGUIR = 2, REINICIAR = 3, SALIR = 4, CAPTURA = 5,
-        ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, GUARDAR = 0x100, CARGAR = 0x200;
+        ESCALADO_NO = 6, ESCALADO_SI = 7, RECARGAR_SHADER = 8, TONO = 0x300, GUARDAR = 0x100, CARGAR = 0x200;
     // Ranuras de estado: saves/save1..save19.sav = «Ranura 2-20» del menú del juego (la 1, save0, es la del
     // autoguardado)
     static final int PRIMERA_RANURA = 1, RANURAS = 20;
+    /** Ranura (save0-19) que cargar al empezar: «Seguir» del lanzador. */
+    static final String EXTRA_ESTADO = "estado";
 
     static native void nativeCommand(int cmd);
 
@@ -87,6 +89,14 @@ public class Juego extends SDLActivity {
             lf.leftMargin = Ui.dp(this, 10);
             mLayout.addView(flotante, lf);
         }
+        // brillo y contraste guardados; «Seguir» del lanzador: el estado más reciente (el juego espera a
+        // sus primeras imágenes para cargarlo)
+        int[] t = tono(this);
+        int estado = getIntent().getIntExtra(EXTRA_ESTADO, -1);
+        try {
+            if (t[0] != 4 || t[1] != 4) nativeCommand(TONO + t[0] * 16 + t[1]);
+            if (estado >= 0 && estado < RANURAS) nativeCommand(CARGAR + estado);
+        } catch (UnsatisfiedLinkError ignored) { }
         mapa = new Mapa.Control(this);   // mapa en la segunda pantalla (AYN Thor…), si la hay
         Consola.maximaFrecuencia(this);   // 120 Hz en la Odin 2 Portal (con "Fluidez por encima de 60 Hz")
         Ui.pantallaCompleta(this);
@@ -211,6 +221,7 @@ public class Juego extends SDLActivity {
                 aviso("Intensidad del shader: " + Intensidad.NIVELES[Intensidad.nivel(this)]);
             });
         }
+        items.add("Brillo y contraste…"); hacer.add(this::brilloContraste);
         items.add("Guardar estado…"); hacer.add(() -> ranuras(true));
         items.add("Cargar estado…"); hacer.add(() -> ranuras(false));
         if (mando != null) {
@@ -244,6 +255,73 @@ public class Juego extends SDLActivity {
     private String shaderActual() {
         try { return Ajustes.abrir(this).get("Graphics", "Shader", ""); } catch (java.io.IOException e) { return ""; }
     }
+
+    /** Brillo y contraste (0-8, 4 = tal cual) en tono.txt: los aplica el juego (opengl.c del parche). */
+    static int[] tono(android.content.Context c) {
+        int[] t = { 4, 4 };
+        java.io.File f = new java.io.File(Datos.carpeta(c), "tono.txt");
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+            String[] p = r.readLine().trim().split("\\s+");
+            for (int i = 0; i < 2; i++) t[i] = Math.max(0, Math.min(8, Integer.parseInt(p[i])));
+        } catch (Exception ignored) { }
+        return t;
+    }
+
+    private void guardarTono(int[] t) {
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(Datos.carpeta(this), "tono.txt"))) {
+            o.write((t[0] + " " + t[1]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException ignored) { }
+    }
+
+    /** Dos barras abajo y sin oscurecer: el juego (en pausa) se redibuja con cada cambio. */
+    private void brilloContraste() {
+        int[] t = tono(this);
+        android.widget.LinearLayout caja = new android.widget.LinearLayout(this);
+        caja.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int m = Ui.dp(this, 18);
+        caja.setPadding(m, Ui.dp(this, 6), m, 0);
+        String[] nombres = { "Brillo", "Contraste" };
+        for (int i = 0; i < 2; i++) {
+            final int cual = i;
+            android.widget.TextView nombre = Ui.texto(this, "", 14, Ui.CREMA, false);
+            android.widget.SeekBar barra = new android.widget.SeekBar(this);
+            barra.setMax(8);
+            barra.setProgress(t[i]);
+            Runnable rotulo = () -> nombre.setText(nombres[cual] + ": " + (t[cual] == 4 ? "normal" : (t[cual] > 4 ? "+" : "") + (t[cual] - 4)));
+            rotulo.run();
+            barra.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean deUsuario) {
+                    t[cual] = v;
+                    rotulo.run();
+                    nativeCommand(TONO + t[0] * 16 + t[1]);
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar s) { }
+                @Override public void onStopTrackingTouch(android.widget.SeekBar s) { }
+            });
+            caja.addView(nombre);
+            caja.addView(barra);
+            barras[i] = barra;
+        }
+        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Brillo y contraste")
+            .setView(caja)
+            .setPositiveButton("Listo", (x, w) -> { guardarTono(t); seguir(); })
+            .setNeutralButton("Normal", null)
+            .setOnCancelListener(x -> { guardarTono(t); seguir(); })
+            .create();
+        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            barras[0].setProgress(4);
+            barras[1].setProgress(4);
+        }));
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setGravity(android.view.Gravity.BOTTOM);
+            w.setDimAmount(0f);
+        }
+        d.show();
+    }
+
+    private final android.widget.SeekBar[] barras = new android.widget.SeekBar[2];
 
     /** [Graphics] IntegerScale del zelda3.ini (el parche lo lee al empezar; la orden lo cambia ya). */
     private boolean escaladoEntero() {

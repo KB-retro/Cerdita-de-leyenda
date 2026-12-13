@@ -447,7 +447,7 @@ public class Opciones extends Activity {
                 }
                 break;
             case 6: // Controles (los botones se cambian dentro del juego, en su menú de Controles)
-                o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 0));
+                o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 2));
                 o.add(new Accion("Restaurar teclas predeterminadas", () -> {
                     try { Ajustes.restaurarTeclas(this, ini); ini = Ajustes.abrir(this); Toast.makeText(this, "Teclas predeterminadas", Toast.LENGTH_SHORT).show(); }
                     catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show(); }

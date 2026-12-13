@@ -116,6 +116,18 @@ final class Partidas {
         return f;
     }
 
+    /** La ranura (0-19) del estado guardado más reciente, o -1. */
+    static int ultimoEstado(Context c) {
+        File d = Datos.saves(c);
+        int mejor = -1;
+        long cuando = 0;
+        for (int i = 0; i < 20; i++) {
+            File e = new File(d, "save" + i + ".sav");
+            if (e.isFile() && e.length() > 0 && e.lastModified() > cuando) { cuando = e.lastModified(); mejor = i; }
+        }
+        return mejor;
+    }
+
     /** Para el resumen de la sesión: segundos, muertes, cuartos de corazón, colgantes, cristales y objetos. */
     static long[] totales(Context c) {
         long[] t = new long[6];

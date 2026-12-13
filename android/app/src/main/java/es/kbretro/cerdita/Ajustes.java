@@ -126,6 +126,8 @@ final class Ajustes {
         interfazGba(ini);
         // «Continuar donde lo dejaste» apagado: al volver a veces quedaban fallos gráficos (se puede activar)
         ini.set("General", "Autosave", false);
+        // vibración del juego en «Media»: en Android ahora sí llega (al mando o al dispositivo, Juego.vibrar)
+        ini.set("Features", "Rumble", "2");
     }
 
     /** Interfaz de GBA (va en todos los formatos; no junto con la moderna). */
@@ -187,6 +189,11 @@ final class Ajustes {
         if (!prefs(c).getBoolean("autosave_no", false)) {
             ini.set("General", "Autosave", false);
             prefs(c).edit().putBoolean("autosave_no", true).apply();
+        }
+        // Una vez (también al actualizar desde 0.7.5): la vibración del juego en «Media»
+        if (!prefs(c).getBoolean("vibracion_defecto", false)) {
+            ini.set("Features", "Rumble", "2");
+            prefs(c).edit().putBoolean("vibracion_defecto", true).apply();
         }
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
@@ -251,6 +258,9 @@ final class Ajustes {
         prefs(c).edit().remove("botones_modo").remove("vibrar").remove("opacidad").remove("tamano").apply();
         Mando.archivo(c).delete();      // botones colocados a mano
         Mapa.sinMapa(c).delete();       // mapa de la segunda pantalla apagado
+        new java.io.File(Datos.carpeta(c), "tono.txt").delete();             // brillo y contraste
+        new java.io.File(Datos.carpeta(c), "intensidad_shader").delete();    // intensidad de los shaders
+        try { Intensidad.aplicar(c); } catch (java.io.IOException ignored) { }
         prepararIni(c);
     }
 }

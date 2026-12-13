@@ -38,6 +38,7 @@ final class Mapa {
     static native boolean nativeImagen(int oscuro, int[] pixeles);
     static native void nativeEstado(int[] estado);
     static native int nativeObjetivos(int[] salida);
+    static native int nativePendientes(int oscuro, int[] salida);
     static native boolean nativeMazmorra(int[] cab, byte[] salas);
 
     /** Nombres de las mazmorras (cur_palace_index_x2 / 2). */
@@ -254,6 +255,18 @@ final class Mapa {
                 float escala = lado / (float) bm.getWidth();
                 float t = (SystemClock.uptimeMillis() % 1200) / 1200f;
                 float lat = (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2));
+                // lo que falta en este mundo: trozos de corazón y casas o cuevas con algo (una vez por segundo)
+                if (modo != 0) {
+                    long ahora = SystemClock.uptimeMillis();
+                    if (ahora - pendientesDesde > 1000 || pendientesMundo != oscuro) {
+                        pendientesDesde = ahora;
+                        pendientesMundo = oscuro;
+                        try { nPendientes = nativePendientes(oscuro, pendientes); } catch (UnsatisfiedLinkError e) { nPendientes = 0; }
+                    }
+                    for (int i = 0; i < nPendientes; i++)
+                        pendiente(c, x0 + (8 + pendientes[i * 3] / 16f) * escala, y0 + (8 + pendientes[i * 3 + 1] / 16f) * escala,
+                            pendientes[i * 3 + 2], d);
+                }
                 // colgantes y cristales que faltan (como en el mapa del juego)
                 int n = 0;
                 if (modo == 1) {
@@ -283,6 +296,37 @@ final class Mapa {
                 c.drawText("Cargando el mapa…", w / 2f, y0 + lado / 2f, p);
             }
             postInvalidateDelayed(66);   // ~15 veces por segundo
+        }
+
+        private final int[] pendientes = new int[64 * 3];
+        private int nPendientes, pendientesMundo = -1;
+        private long pendientesDesde;
+
+        /** Lo que falta: corazón (trozo o contenedor) o cofre (casa o cueva con algo dentro), pequeños. */
+        private void pendiente(Canvas c, float x, float y, int tipo, float d) {
+            android.graphics.Path f = forma;
+            f.reset();
+            float r = 3.6f * d;
+            int color;
+            if (tipo == 1) {
+                color = 0xFFF04A5A;
+                f.moveTo(x, y + r);
+                f.cubicTo(x - r * 1.6f, y - r * 0.1f, x - r * 0.7f, y - r * 1.4f, x, y - r * 0.45f);
+                f.cubicTo(x + r * 0.7f, y - r * 1.4f, x + r * 1.6f, y - r * 0.1f, x, y + r);
+                f.close();
+            } else {
+                color = 0xFFD9A441;
+                f.addRect(x - r, y - r * 0.75f, x + r, y + r * 0.75f, android.graphics.Path.Direction.CW);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(color);
+            c.drawPath(f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.2f * d);
+            p.setColor(Color.BLACK);
+            c.drawPath(f, p);
+            if (tipo == 2) c.drawLine(x - r, y - r * 0.1f, x + r, y - r * 0.1f, p);   // la tapa del cofre
+            p.setStyle(Paint.Style.FILL);
         }
 
         /** Marca de un objetivo: colgante (verde, azul, rojo), espada, cristal o torre. */

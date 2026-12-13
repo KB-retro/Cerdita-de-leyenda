@@ -108,6 +108,22 @@ JNIEXPORT void JNICALL Java_es_kbretro_cerdita_Mapa_nativeEstado(JNIEnv *env, jc
 // parche; adaptado de Dj0-ops/Zelda3-3dsport, MIT).
 int CerditaMapa_Objetivos(uint16 *xy, uint8 *kind, int max);
 int CerditaMapa_Mazmorra(int *cab, uint8 *salas);
+int CerditaMapa_Pendientes(int dark, uint16 *xy, uint8 *kind, int max);
+
+// Lo que falta en el mundo indicado (0 luz, 1 oscuro): x, y, tipo (1 corazón, 2 casa o cueva) hasta 64.
+JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativePendientes(JNIEnv *env, jclass cls, jint oscuro, jintArray salida) {
+  if ((*env)->GetArrayLength(env, salida) < 64 * 3 || !MapaJugando())
+    return 0;
+  uint16 xy[128];
+  uint8 tipo[64];
+  int n = CerditaMapa_Pendientes(oscuro, xy, tipo, 64);
+  jint o[64 * 3];
+  for (int i = 0; i < n; i++)
+    o[i * 3] = xy[i * 2], o[i * 3 + 1] = xy[i * 2 + 1], o[i * 3 + 2] = tipo[i];
+  if (n > 0)
+    (*env)->SetIntArrayRegion(env, salida, 0, n * 3, o);
+  return n;
+}
 
 // salida: x, y, tipo por objetivo (hasta 7). Devuelve cuántos hay.
 JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativeObjetivos(JNIEnv *env, jclass cls, jintArray salida) {

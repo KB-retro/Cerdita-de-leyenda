@@ -432,16 +432,18 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..dbc9618 100644
+index 2b786da..d9bc6d6 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -229,6 +229,26 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -229,6 +229,28 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
 +// Android: screenshot asked from the pause (the frame on the screen, in
 +// captura.ppm; the app turns it into a PNG in the gallery)
 +static bool g_port_shot;
++static int g_port_frames, g_port_pending_load = -1;  // frames run, state waiting for them (Seguir)
++void OpenGLRenderer_SetTone(int brightness, int contrast);
 +static void PortShot_Write(const uint8 *pixels, int pitch, int w, int h) {
 +  FILE *f = fopen("captura.tmp", "wb");
 +  if (!f)
@@ -462,7 +464,7 @@ index 2b786da..dbc9618 100644
  static void DrawPpuFrameWithPerf() {
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
-@@ -259,6 +279,10 @@ static void DrawPpuFrameWithPerf() {
+@@ -259,6 +281,10 @@ static void DrawPpuFrameWithPerf() {
    HdTri_BeforeMenu(pixel_buffer, pitch);  // the sharp Triforce stays under it
    HdMenu_Draw(pixel_buffer, pitch, g_snes_width * render_scale, g_snes_height * render_scale, render_scale);
    HdTri_AfterMenu(pixel_buffer, pitch);
@@ -473,7 +475,7 @@ index 2b786da..dbc9618 100644
    g_renderer_funcs.EndDraw();
  }
  
-@@ -513,6 +537,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +539,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -481,7 +483,7 @@ index 2b786da..dbc9618 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +615,76 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +617,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -553,12 +555,13 @@ index 2b786da..dbc9618 100644
 +}
 +enum { kPortCmd_None, kPortCmd_Pause, kPortCmd_Resume, kPortCmd_Reset, kPortCmd_Quit, kPortCmd_Screenshot,
 +       kPortCmd_IntegerScaleOff, kPortCmd_IntegerScaleOn, kPortCmd_ReloadShader,
++       kPortCmd_Tone = 0x300,  // + brightness * 16 + contrast (0-8, 4 = as is)
 +       kPortCmd_SaveState = 0x100, kPortCmd_LoadState = 0x200 };
 +
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +861,55 @@ int main(int argc, char** argv) {
+@@ -766,12 +864,70 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -575,9 +578,9 @@ index 2b786da..dbc9618 100644
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-+      }
-+    }
-+
+       }
+     }
+ 
 +    for (int port_cmd; (port_cmd = Zelda3Port_NextCommand()) != kPortCmd_None; ) {
 +      if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +      else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
@@ -595,7 +598,16 @@ index 2b786da..dbc9618 100644
 +        DrawPpuFrameWithPerf();
 +      }
 +      else if ((port_cmd & ~0xff) == kPortCmd_SaveState) HandleCommand(kKeys_Save + (port_cmd & 0xff), true);
-+      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
++      else if ((port_cmd & ~0xff) == kPortCmd_LoadState) {
++        // a state loaded right at the start (the launcher's «Seguir») waits for the game's first
++        // pictures: loading before them (as Autosave does) could leave graphics glitches
++        if (g_port_frames < 90) g_port_pending_load = port_cmd & 0xff;
++        else HandleCommand(kKeys_Load + (port_cmd & 0xff), true);
++      }
++      else if ((port_cmd & ~0xff) == kPortCmd_Tone) {
++        OpenGLRenderer_SetTone((port_cmd >> 4) & 15, port_cmd & 15);
++        DrawPpuFrameWithPerf();  // seen at once, also with the game paused
++      }
 +    }
 +    if (!g_running)
 +      break;
@@ -604,17 +616,23 @@ index 2b786da..dbc9618 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-       }
++      }
 +      SDL_Delay(16);
 +      continue;
-     }
- 
++    }
++
      bool menu_open = HdMenu_IsOpen();
 +    PlayTime_Frame(g_paused || menu_open);
++    if (g_port_frames < 90)
++      g_port_frames++;
++    else if (g_port_pending_load >= 0) {
++      HandleCommand(kKeys_Load + g_port_pending_load, true);
++      g_port_pending_load = -1;
++    }
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -993,6 +1131,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1149,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -624,7 +642,7 @@ index 2b786da..dbc9618 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1646,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1664,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -637,7 +655,7 @@ index 2b786da..dbc9618 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1739,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1757,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -647,7 +665,7 @@ index 2b786da..dbc9618 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1750,39 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1768,39 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
@@ -690,10 +708,10 @@ index 2b786da..dbc9618 100644
    return g_config.output_method == kOutputMethod_OpenGL || g_config.output_method == kOutputMethod_OpenGL_ES;
  }
 diff --git a/src/messaging.c b/src/messaging.c
-index c1bb129..dbeab50 100644
+index c1bb129..a9cee70 100644
 --- a/src/messaging.c
 +++ b/src/messaging.c
-@@ -3945,3 +3945,111 @@ void DisplaySelectMenu() {
+@@ -3945,3 +3945,181 @@ void DisplaySelectMenu() {
    saved_module_for_menu = main_module_index;
    main_module_index = 14;
  }
@@ -804,9 +822,79 @@ index c1bb129..dbeab50 100644
 +  }
 +  return 1;
 +}
++
++// Lo que falta en el mundo en el que está Link (0 luz, 1 oscuro), para el mapa: trozos y contenedores de
++// corazón del exterior (tipo 1) y casas o cuevas con cofres cerrados o trozos de corazón (tipo 2, en la
++// puerta por la que se sale). Las cuevas de varias salas solo cuentan las que dan al exterior, y las salas
++// de las mazmorras no (su plano ya enseña los cofres con la brújula).
++static bool CerditaMapa_CofreOCorazon(int room) {
++  if (room < 0 || room >= 0x128)
++    return false;
++  uint16 st = save_dung_info[room];
++  int cc = 0;
++  for (int e = 0; e + 2 < (int)kDungeonRoomChests_SIZE; e += 3) {
++    uint16 cr = kDungeonRoomChests[e] | kDungeonRoomChests[e + 1] << 8;
++    if ((cr & 0x7fff) != room) continue;
++    if (cc < 6 && !(st & kCerditaCofres[cc]))
++      return true;
++    cc++;
++  }
++  if (kDungeonSpriteOffs && room * 2 < (int)kDungeonSpriteOffs_SIZE) {
++    const uint8 *src = kDungeonSprites + kDungeonSpriteOffs[room] + 1;
++    for (const uint8 *end = kDungeonSprites + kDungeonSprites_SIZE; src + 2 < end && src[0] != 0xff; src += 3)
++      if ((src[2] == 0xeb || src[2] == 0xea) && src[1] < 0xe0 && !(st & ((src[1] & 0x10) ? 0x2000 : 0x4000)))
++        return true;
++  }
++  return false;
++}
++
++int CerditaMapa_Pendientes(int dark, uint16 *xy, uint8 *kind, int max) {
++  int n = 0;
++  uint8 base = dark ? 0x40 : 0;
++  for (int sq = 0; sq < 64 && n < max; sq++) {
++    if (Overworld_AreaHead(sq) != sq) continue;  // big areas: one list, at the head
++    int area = sq | base;
++    if (save_ow_event_info[area] & 0x40) continue;
++    for (const uint8 *src = GetOverworldSpritePtr(area); src[0] != 0xff && n < max; src += 3) {
++      if (src[2] != 0xeb && src[2] != 0xea) continue;
++      xy[n * 2] = ((sq & 7) << 9) + src[1] * 16 + 8;
++      xy[n * 2 + 1] = ((sq >> 3) << 9) + src[0] * 16 + 8;
++      kind[n++] = 1;
++    }
++  }
++  if (!kExitDataRooms || !kExitData_ScreenIndex || !kExitData_XCoord || !kExitData_YCoord)
++    return n;
++  static bool in_dungeon[0x100], ready;
++  if (!ready) {
++    for (int d = 0; d < 14; d++) {
++      uint16 t5 = kDungMap_Tab5[d];
++      int floors = (t5 & 0xf) + ((uint8)t5 >> 4);
++      if (floors < 1 || floors > 8) continue;
++      const uint8 *lay = kDungMap_FloorLayout(d).ptr;
++      for (int i = 0; i < floors * 25; i++)
++        if (lay[i] != 0xf) in_dungeon[lay[i]] = true;
++    }
++    ready = true;
++  }
++  int exits = (int)(kExitDataRooms_SIZE / sizeof(uint16));
++  if (exits > (int)kExitData_ScreenIndex_SIZE) exits = (int)kExitData_ScreenIndex_SIZE;
++  static bool seen[0x128];
++  memset(seen, 0, sizeof(seen));
++  for (int k = 0; k < exits && n < max; k++) {
++    int room = kExitDataRooms[k];
++    uint8 scr = kExitData_ScreenIndex[k];
++    if (room >= 0x128 || seen[room] || scr >= 0x80 || ((scr & 0x40) != 0) != (dark != 0)) continue;
++    seen[room] = true;
++    if (room < 0x100 && in_dungeon[room]) continue;
++    if (!CerditaMapa_CofreOCorazon(room)) continue;
++    xy[n * 2] = kExitData_XCoord[k] + 8, xy[n * 2 + 1] = kExitData_YCoord[k] + 16;
++    kind[n++] = 2;
++  }
++  return n;
++}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..31e2e98 100644
+index 2d30fc8..74a08c0 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -20,6 +20,17 @@ static unsigned int g_program, g_VAO, g_VBO;
@@ -849,7 +937,65 @@ index 2d30fc8..31e2e98 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -535,18 +548,25 @@ static void OpenGLRenderer_EndDraw() {
+@@ -521,6 +534,57 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+   glBindTexture(GL_TEXTURE_2D, g_texture.gl_texture);
+ }
+ 
++// Cerdita de Leyenda (Android): brightness and contrast from the pause, levels 0-8 (4 = as is), applied
++// after everything (shader, sharp text) with blending: no shader of its own, so it works with any of them.
++// out = (in - 0.5) * contrast + 0.5, then * brightness
++static int g_tone_brightness = 4, g_tone_contrast = 4;
++static unsigned int g_tone_texture;
++
++void OpenGLRenderer_SetTone(int brightness, int contrast) {
++  g_tone_brightness = brightness > 8 ? 8 : brightness;
++  g_tone_contrast = contrast > 8 ? 8 : contrast;
++}
++
++static void ToneQuad(float v) {  // a quad of grey v (0-1) with the blending already set
++  uint8 g = (uint8)(v < 0 ? 0 : v > 1 ? 255 : v * 255 + 0.5f);
++  uint32 px = 0xff000000u | g << 16 | g << 8 | g;
++  if (!g_tone_texture)
++    glGenTextures(1, &g_tone_texture);
++  glActiveTexture(GL_TEXTURE0);
++  glBindTexture(GL_TEXTURE_2D, g_tone_texture);
++  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &px);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++  DrawQuad();
++}
++
++static void DrawTone(int x, int y, int w, int h) {
++  static const float kBright[9] = { 0.70f, 0.78f, 0.86f, 0.93f, 1.0f, 1.08f, 1.16f, 1.25f, 1.35f };
++  static const float kContrast[9] = { 0.70f, 0.78f, 0.86f, 0.93f, 1.0f, 1.08f, 1.16f, 1.25f, 1.35f };
++  if (g_tone_brightness == 4 && g_tone_contrast == 4)
++    return;
++  float b = kBright[g_tone_brightness], k = kContrast[g_tone_contrast];
++  float m = k * b, o = 0.5f * (1.0f - k) * b;
++  glViewport(x, y, w, h);
++  glEnable(GL_BLEND);
++  if (m >= 1.0f) {
++    glBlendFunc(GL_DST_COLOR, GL_ONE);  // dst * (1 + (m - 1))
++    ToneQuad(m - 1.0f);
++  } else {
++    glBlendFunc(GL_ZERO, GL_SRC_COLOR);  // dst * m
++    ToneQuad(m);
++  }
++  if (o > 0.002f || o < -0.002f) {
++    glBlendFunc(GL_ONE, GL_ONE);
++    if (o < 0)
++      glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);  // dst - |o|
++    ToneQuad(o < 0 ? -o : o);
++    glBlendEquation(GL_FUNC_ADD);
++  }
++  glDisable(GL_BLEND);
++  glBindTexture(GL_TEXTURE_2D, g_texture.gl_texture);
++}
++
+ static void OpenGLRenderer_EndDraw() {
+   int drawable_width, drawable_height;
+ 
+@@ -535,18 +599,25 @@ static void OpenGLRenderer_EndDraw() {
    
    int viewport_width = drawable_width, viewport_height = drawable_height;
  
@@ -878,7 +1024,7 @@ index 2d30fc8..31e2e98 100644
    g_mc_view[0] = (float)viewport_x, g_mc_view[1] = (float)viewport_y;
    g_mc_view[2] = (float)viewport_width, g_mc_view[3] = (float)viewport_height;
    g_mc_game[0] = (float)(g_draw_width / game_scale), g_mc_game[1] = (float)lines;
-@@ -556,14 +576,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -556,14 +627,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else
@@ -896,3 +1042,12 @@ index 2d30fc8..31e2e98 100644
    }
  
    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+@@ -609,6 +681,8 @@ static void OpenGLRenderer_EndDraw() {
+     DrawOverlay(&g_overlay_texture, overlay_pixels, rx, ry, rw, rh, 4,
+                 viewport_x, viewport_y, viewport_width, viewport_height);
+ 
++  DrawTone(viewport_x, viewport_y, viewport_width, viewport_height);
++
+   if (compose) {
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+     if (g_config.motion_clarity == 2)

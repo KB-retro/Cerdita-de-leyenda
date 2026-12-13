@@ -34,7 +34,7 @@ public class Lanzador extends Activity {
 
     private Fondo fondo;
     private TextView estado, consola;
-    private Button jugar, musica;
+    private Button jugar, musica, seguir;
     private static final String[] ICONO_MUSICA = { "🔇", "🔈", "🔉", "🔊" };
     private ObjectAnimator latido;
     private boolean ocupado;
@@ -74,7 +74,7 @@ public class Lanzador extends Activity {
         boolean estrecha = getResources().getConfiguration().screenWidthDp < 720;
         // que quepan JUGAR y los 6 accesos también en pantallas pequeñas (640x480 = ~430 dp de ancho)
         int anchoDp = getResources().getConfiguration().screenWidthDp;
-        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 6 * (16 + 5)) / 7));
+        int lado = Math.max(34, Math.min(estrecha ? 50 : 58, (anchoDp - 28 - 40 - 7 * (16 + 5)) / 8));
         LinearLayout abajo = new LinearLayout(this);
         abajo.setOrientation(LinearLayout.VERTICAL);
         abajo.setPadding(dp(estrecha ? 14 : 26), dp(10), dp(estrecha ? 14 : 26), dp(14));
@@ -88,7 +88,7 @@ public class Lanzador extends Activity {
         LinearLayout fila = new LinearLayout(this);
         fila.setGravity(Gravity.CENTER_VERTICAL);
         jugar = Ui.boton(this, "▶", true);
-        jugar.setOnClickListener(v -> jugar());
+        jugar.setOnClickListener(v -> jugar(false));
         fila.addView(jugar, new LinearLayout.LayoutParams(dp(lado + 40), dp(lado)));
         latido = ObjectAnimator.ofPropertyValuesHolder(jugar,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.05f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.05f));
@@ -102,6 +102,13 @@ public class Lanzador extends Activity {
             if (f) latido.pause(); else latido.resume();
             if (realce != null) realce.onFocusChange(v, f);
         });
+        // «Seguir»: entra con el estado guardado más reciente (solo si hay alguno)
+        seguir = Ui.icono(this, "⏩", "Seguir");
+        seguir.setVisibility(View.GONE);
+        seguir.setOnClickListener(v -> { if (!ocupado) jugar(true); });
+        LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(dp(lado + 16), dp(lado));
+        ls.leftMargin = dp(estrecha ? 5 : 8);
+        fila.addView(seguir, ls);
         fila.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         String[][] iconos = { { "⚙", "Opciones" }, { "🖼", "Capturas" }, { "💾", "Copia" }, { "📥", "Restaurar" }, { "↺", "Por defecto" }, { "✕", "Salir" } };
@@ -160,19 +167,25 @@ public class Lanzador extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START) {
-            if (e.getAction() == KeyEvent.ACTION_UP) jugar();
+            if (e.getAction() == KeyEvent.ACTION_UP) jugar(false);
             return true;
         }
         return super.dispatchKeyEvent(e);
     }
 
+    /** «Seguir» solo con algún estado guardado. */
+    private void actualizarSeguir() {
+        if (seguir != null) seguir.setVisibility(Datos.hayDatos(this) && Partidas.ultimoEstado(this) >= 0 ? View.VISIBLE : View.GONE);
+    }
+
     private void actualizarEstado() {
+        actualizarSeguir();
         estado.setText(Datos.hayDatos(this) ? "The Legend of Zelda: A Link to the Past"
             : "Faltan los datos del juego: compila el APK con tu ROM.");
         jugar.setAlpha(Datos.hayDatos(this) ? 1f : 0.5f);
     }
 
-    private void jugar() {
+    private void jugar(boolean desdeEstado) {
         if (ocupado) return;
         if (!Datos.hayDatos(this)) {
             Toast.makeText(this, "Faltan los datos del juego (zelda3_assets.dat)", Toast.LENGTH_LONG).show();
@@ -186,7 +199,10 @@ public class Lanzador extends Activity {
         }
         Melodia.soltar();
         Sesion.empezar(this);
-        startActivity(new Intent(this, Juego.class));
+        Intent i = new Intent(this, Juego.class);
+        int estado = desdeEstado ? Partidas.ultimoEstado(this) : -1;
+        if (estado >= 0) i.putExtra(Juego.EXTRA_ESTADO, estado);
+        startActivity(i);
     }
 
     private AlertDialog.Builder dialogo() {

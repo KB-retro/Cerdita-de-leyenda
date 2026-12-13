@@ -127,7 +127,11 @@ puede actualizar a uno firmado con la clave del repositorio (ni al revés).
   partida en «Copia» (el tiempo cuenta desde la 0.7.0).
 - **Resumen de la sesión** al volver al lanzador: lo jugado, muertes, lo conseguido y lo jugado hoy.
 - **Intensidad de los shaders propios** (suave / normal / fuerte) desde la pausa.
-- **Vibración** del menú del juego también en Android: al mando si tiene motor; si no, al dispositivo.
+- **Vibración** del menú del juego también en Android (de serie en «Media»): al mando si tiene motor; si no, al dispositivo.
+- **Seguir** en el lanzador: entra con el estado guardado más reciente (se carga tras las primeras imágenes).
+- **Brillo y contraste** desde la pausa, con vista previa (OpenGL; vale con cualquier shader).
+- **Mapa de la 2.ª pantalla**: marca los trozos de corazón que faltan en el exterior y las casas o cuevas
+  (de una sala con salida) con cofres o corazones sin coger, en el mundo en el que estás.
 - **Aviso de temperatura alta**: pausa la partida y avisa (Android 10+ o batería a 45 °C).
 - **Escalado entero** (píxeles exactos) desde la pausa: el mayor múltiplo entero que cabe, sin deformar.
 - **Partidas**: se guardan como en la consola, en `files/saves/`.
