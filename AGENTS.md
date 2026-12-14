@@ -101,7 +101,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, modo)`,
   tres estilos (pedido por el usuario): Clásico («gama baja»), HD («gama media o MediaTek», a 60 FPS) y HD+ («gama alta,
   Snapdragon 8 Gen 2 o superior»: lo de HD + HighRefreshInterpolation; a 120 Hz el agua no cabía en la RG477M).
-  HD y HD+ = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación, Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
+  HD y HD+ = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación, Modo 7, Trifuerza 3D, Fx*) a Sí, salvo FxWater
+  en HD con gráfica MediaTek o inferior (`Consola.aguaLigera` = no Adreno; una vez al actualizar, flag agua_mediatek):
+  a 60 FPS con mucha agua la RG477M bajaba a ~50 (el agua sola ~14 ms de 16,7); Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
   de vida ni Menos destellos; la fluidez >60 Hz solo en HD+. HD de serie (defectosPort; una vez al actualizar, flag
   estilo_hd_defecto). Si se cambió a mano sale «personalizado».
 - Frecuencia al jugar: `Consola.frecuenciaJuego` pide 60 Hz (misma resolución) salvo con HighRefreshInterpolation o
@@ -113,11 +115,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   trabajo (fin del present anterior → inicio de este; no el tiempo de CPU del hilo, que deja fuera las esperas al
   driver y hacía bajar los relojes); así el sistema no pasa el juego a núcleos lentos al verlo esperar al VSync (a 120 Hz la RG477M caía al
   azar a 65-80 y se quedaba). Manifiesto: appCategory=game, isGame. Sin bajadas automáticas de la fluidez (el usuario no las quiere).
-- Contador de FPS: [Graphics] ShowFps (parche main.c: imágenes mostradas por segundo arriba a la izquierda) y debajo (diagnóstico, `Diag_*`)
-  lo más lento de cada parte en el último medio segundo, en décimas de ms: juego, grabar rebobinado, dibujo, presentar;
-  [Graphics] PerfLog (Opciones → Gráficos y menú del juego Gráficos → Imagen, 45) escribe rendimiento.txt (`PerfLog_Window`: cada medio segundo media/máx de
-  cada parte, CPU y MHz, CPU del hilo, rebobinado) en la carpeta de datos; «Backup» lo guarda donde elijas.
-  menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
+- Contador de FPS: [Graphics] ShowFps (parche main.c: solo las imágenes mostradas por segundo, arriba a la izquierda;
+  menú del juego Gráficos → Imagen (44) y Opciones → Gráficos; apagado de serie). Los tiempos de cada parte (`Diag_*`)
+  y el registro rendimiento.txt ([Graphics] PerfLog, `PerfLog_Window`) siguen en main.c para diagnosticar, pero sin
+  nada en los ajustes, el menú del juego ni Backup (pedido por el usuario): prepararIni pone PerfLog=0 siempre.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
 - Mundo continuo al cargar un estado: en Android el parche (hd_menu.c, `HdMenu_SetContinuousWorld`) no cambia el
   ajuste del jugador ni el ini ni avisa: usa el del estado solo hasta entrar o salir de un edificio/mazmorra

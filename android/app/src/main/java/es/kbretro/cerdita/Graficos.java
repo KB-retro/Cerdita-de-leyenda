@@ -54,13 +54,31 @@ public class Graficos extends Marco {
         if (actual < 0) lista.addView(nota("Ahora tienes ajustes personalizados (cambiados a mano en Opciones o en el "
             + "menú del juego). Elige un estilo para volver a él."));
         View clasico = estilo(Ajustes.CLASICO, "Clásico", "Para dispositivos de gama baja. Su aspecto original con ligeros retoques de calidad de vida:", CLASICO);
-        View hd = estilo(Ajustes.HD, "HD", "Para dispositivos de gama media o MediaTek. Lo mejor de Zelda3 HD:", MEJORAS_HD);
-        View hdMas = estilo(Ajustes.HD_MAS, "HD+", "Para dispositivos de gama alta, Snapdragon 8 Gen 2 o superior:", MEJORAS_HD_MAS);
+        boolean ligera = Consola.aguaLigera();
+        View hd = estilo(Ajustes.HD, "HD", "Para dispositivos de gama media o MediaTek. Lo mejor de Zelda3 HD:", ligera ? sinAgua(MEJORAS_HD) : MEJORAS_HD);
+        View hdMas = estilo(Ajustes.HD_MAS, "HD+", "Para dispositivos de gama alta, Snapdragon 8 Gen 2 o superior:", ligera ? conAgua(MEJORAS_HD_MAS) : MEJORAS_HD_MAS);
         lista.addView(clasico);
         lista.addView(hd);
         lista.addView(hdMas);
         lista.addView(nota("Cada opción se puede cambiar luego por separado en Opciones o en el menú del juego."));
         enfocar(enfocar == Ajustes.CLASICO ? clasico : enfocar == Ajustes.HD ? hd : hdMas);
+    }
+
+    private static final String AGUA = "Agua y cascadas realistas";
+
+    /** «HD» en una gráfica MediaTek o inferior: sin el agua mejorada (Ajustes.estilo). */
+    private static String[] sinAgua(String[] l) {
+        java.util.ArrayList<String> r = new java.util.ArrayList<>();
+        for (String s : l) if (!s.equals(AGUA)) r.add(s);
+        r.add(r.size() - 1, "Sin agua mejorada en esta gráfica (MediaTek o inferior)");
+        return r.toArray(new String[0]);
+    }
+
+    /** «HD+» en esa gráfica: lo de HD y además el agua mejorada. */
+    private static String[] conAgua(String[] l) {
+        String[] r = java.util.Arrays.copyOf(l, l.length + 1);
+        r[l.length] = AGUA;
+        return r;
     }
 
     private void elegir(int modo) {

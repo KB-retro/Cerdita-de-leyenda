@@ -179,7 +179,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..b06a13b 100644
+index d2b8fb4..3fef302 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -713,6 +713,31 @@ static const char *Tr(const char *it) {
@@ -354,7 +354,7 @@ index d2b8fb4..b06a13b 100644
      AddItem(99, "Esci dal gioco", NULL);
      break;
    case kPage_General:
-@@ -1293,6 +1395,15 @@ static void BuildItemsRaw(void) {
+@@ -1293,6 +1395,14 @@ static void BuildItemsRaw(void) {
      AddGfx(24, 0);
      AddHeader("Shader");
      AddGfx(28, 0);
@@ -365,12 +365,11 @@ index d2b8fb4..b06a13b 100644
 +    AddGfx(41, 0);
 +    AddGfx(42, 0);
 +    AddGfx(44, 0);
-+    AddGfx(45, 0);
 +#endif
      AddHeader("Stile e colori");
      AddGfx(26, 0);
      AddGfx(19, 0);
-@@ -1318,6 +1429,10 @@ static void BuildItemsRaw(void) {
+@@ -1318,6 +1428,10 @@ static void BuildItemsRaw(void) {
      AddItem(112, "Mappa dei labirinti moderna", YesNo(g_config.modern_map));
      AddFeature(kFeatures0_ProgressiveMap);
      AddItem(113, "Mappa come A Link Between Worlds", YesNo(g_config.lake_clearing));
@@ -381,7 +380,7 @@ index d2b8fb4..b06a13b 100644
      AddHeader("Dialoghi");
      AddItem(100, "Velocit\xc3\xa0", kTextSpeedNames[g_config.text_speed % 3]);
      AddGfx(4, kGfxInGame);
-@@ -1441,6 +1556,12 @@ static void BuildItemsRaw(void) {
+@@ -1441,6 +1555,12 @@ static void BuildItemsRaw(void) {
        buf[0] = 0;
      AddItem(15, "Riavvolgi", buf);
      AddItem(14, "Vibrazione del controller", kLevelNames[g_config.rumble & 3]);
@@ -394,7 +393,7 @@ index d2b8fb4..b06a13b 100644
      AddItem(13, "Ripristina tasti predefiniti", NULL);
      break;
    case kPage_Saves:
-@@ -1456,10 +1577,40 @@ static void BuildItemsRaw(void) {
+@@ -1456,10 +1576,40 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -435,7 +434,7 @@ index d2b8fb4..b06a13b 100644
    // nelle pagine delle opzioni A non cambia niente (solo Sinistra e Destra,
    // come dice la riga di aiuto): A serve a entrare nelle pagine e per le azioni
    int page = g_page;
-@@ -1477,11 +1628,32 @@ static void Activate(int id, int dir) {
+@@ -1477,11 +1627,32 @@ static void Activate(int id, int dir) {
        return;
      if (id == 0) HdMenu_Close();
      else if (id == 99) { HdMenu_Close(); Host_Quit(); }
@@ -468,7 +467,7 @@ index d2b8fb4..b06a13b 100644
      } else if (id == 26) {
        // the palaces' medallion changes when its graphics are loaded again
        g_config.official_artwork = !g_config.official_artwork;
-@@ -1499,7 +1671,11 @@ static void Activate(int id, int dir) {
+@@ -1499,7 +1670,11 @@ static void Activate(int id, int dir) {
        Host_SetVSync(!g_config.vsync);
      } else if (id == 28) {
        // None / Four Swords / CRT MIT / Personalizado, left or right
@@ -480,7 +479,7 @@ index d2b8fb4..b06a13b 100644
        int i = (ShaderIndex(g_config.shader) + (dir < 0 ? total - 1 : 1)) % total;
        const char *path;
        if (i == kShaderCustom) {
-@@ -1621,6 +1797,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1796,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -494,7 +493,7 @@ index d2b8fb4..b06a13b 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1816,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1815,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -523,7 +522,7 @@ index d2b8fb4..b06a13b 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -1766,6 +1965,29 @@ void HdMenu_Close() {
+@@ -1766,6 +1964,29 @@ void HdMenu_Close() {
  
  // A quick save just loaded (SaveLoadSlot) brings its continuous world setting:
  // set in the game and in the ini, so the launcher shows it too
@@ -553,7 +552,7 @@ index d2b8fb4..b06a13b 100644
  void HdMenu_SetContinuousWorld(bool on) {
    if (on == ((g_config.features0 & kFeatures0_ContinuousWorld) != 0) || (on && !g_config.new_renderer))
      return;
-@@ -1774,6 +1996,9 @@ void HdMenu_SetContinuousWorld(bool on) {
+@@ -1774,6 +1995,9 @@ void HdMenu_SetContinuousWorld(bool on) {
    HdMenu_ShowMessage(on ? "Mondo continuo acceso dal salvataggio" : "Mondo continuo spento dal salvataggio");
  }
  
@@ -563,7 +562,7 @@ index d2b8fb4..b06a13b 100644
  // Command of the Controls row waiting for a key or button
  static int CaptureCmd(int id) {
    return id == 12 ? kKeys_HdMenu : id == 15 ? kKeys_Rewind : id == 16 ? kKeys_LT : id == 17 ? kKeys_RT :
-@@ -2139,7 +2364,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -2139,7 +2363,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -576,7 +575,7 @@ index d2b8fb4..b06a13b 100644
  }
  
  static void DrawButtonHints(Canvas *cv) {
-@@ -2559,7 +2788,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+@@ -2559,7 +2787,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
  // Voci con piu' di due valori: si scorrono con Sinistra e Destra
  static bool IsChoiceItem(int id) {
    switch (g_page) {
@@ -1135,7 +1134,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..53bb801 100644
+index 2b786da..dc277ee 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,7 +229,176 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -1315,7 +1314,7 @@ index 2b786da..53bb801 100644
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
    int pitch = 0;
-@@ -253,13 +422,55 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,13 +422,52 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -1341,9 +1340,6 @@ index 2b786da..53bb801 100644
 +    if (g_config.show_fps && !g_display_perf) {
 +      bool big = render_scale >= 3;
 +      RenderNumber(pixel_buffer + pitch * 2 * render_scale + 4 * 4 * render_scale, pitch, fps_shown, big);
-+      uint8 *row = pixel_buffer + pitch * (2 * render_scale + (big ? 24 : 12)) + 4 * 4 * render_scale;
-+      for (int i = 0; i < kDiag_Count; i++)
-+        RenderNumber(row + ((i * 36 * 4) << big), pitch, g_diag_shown[i], big);
 +    }
 +  }
 +#endif
@@ -1371,7 +1367,7 @@ index 2b786da..53bb801 100644
  }
  
  static SDL_mutex *g_audio_mutex;
-@@ -419,7 +630,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
+@@ -419,7 +627,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
  // After every game frame with a rewind key: the frame is kept, and the sound
  // played from now on is kept too (g_audio_mutex taken)
  static void RewindRecord(void) {
@@ -1385,7 +1381,7 @@ index 2b786da..53bb801 100644
    if (!g_hist && g_audiobuffer)
      g_hist = (int16 *)calloc(kHistFrames * 2, sizeof(int16));
  }
-@@ -513,6 +730,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +727,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -1393,7 +1389,7 @@ index 2b786da..53bb801 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +808,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +805,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -1471,7 +1467,7 @@ index 2b786da..53bb801 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +1055,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +1052,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -1540,7 +1536,7 @@ index 2b786da..53bb801 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1131,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1128,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -1565,7 +1561,7 @@ index 2b786da..53bb801 100644
        continue;
      }
  
-@@ -855,7 +1202,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1199,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -1577,7 +1573,7 @@ index 2b786da..53bb801 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1248,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1245,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -1589,7 +1585,7 @@ index 2b786da..53bb801 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -913,7 +1268,14 @@ int main(int argc, char** argv) {
+@@ -913,7 +1265,14 @@ int main(int argc, char** argv) {
        // Se il vsync non e' attivo si evita di occupare la CPU al 100%
        double spent = (SDL_GetPerformanceCounter() - now) / freq;
        double interval = 1.0 / g_display_refresh;
@@ -1604,7 +1600,7 @@ index 2b786da..53bb801 100644
          SDL_Delay((uint32)((interval * 0.5 - spent) * 1000.0));
        continue;
      }
-@@ -927,7 +1289,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1286,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -1616,7 +1612,7 @@ index 2b786da..53bb801 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1359,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1356,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -1626,7 +1622,7 @@ index 2b786da..53bb801 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1874,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1871,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -1639,7 +1635,7 @@ index 2b786da..53bb801 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1967,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1964,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -1649,7 +1645,7 @@ index 2b786da..53bb801 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1978,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1975,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora

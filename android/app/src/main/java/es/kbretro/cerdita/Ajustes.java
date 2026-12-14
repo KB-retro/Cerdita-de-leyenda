@@ -147,6 +147,7 @@ final class Ajustes {
     static void estilo(Ini ini, int modo) {
         boolean hd = modo != CLASICO;
         for (String k : MEJORAS) ini.set("Graphics", k, hd);
+        if (modo == HD && Consola.aguaLigera()) ini.set("Graphics", "FxWater", false);   // MediaTek o inferior
         ini.set("Graphics", "HighRefreshInterpolation", modo == HD_MAS);   // fluidez >60 Hz solo en «HD+»
         ini.set("Features", "ContinuousWorld", hd);
         ini.set("Features", "ModernHud", false);
@@ -159,8 +160,11 @@ final class Ajustes {
         int si = 0;
         for (String k : MEJORAS) if (ini.getBool("Graphics", k, false)) si++;
         boolean continuo = ini.getBool("Features", "ContinuousWorld", false), gba = ini.getBool("Features", "GbaHud", false);
-        if (si == MEJORAS.length && continuo && gba)
-            return ini.getBool("Graphics", "HighRefreshInterpolation", false) ? HD_MAS : HD;
+        boolean fluidez = ini.getBool("Graphics", "HighRefreshInterpolation", false);
+        if (si == MEJORAS.length && continuo && gba) return fluidez ? HD_MAS : HD;
+        // «HD» en una gráfica MediaTek o inferior: todo menos el agua mejorada
+        if (si == MEJORAS.length - 1 && !ini.getBool("Graphics", "FxWater", false) && continuo && gba && !fluidez
+                && Consola.aguaLigera()) return HD;
         if (si == 0 && !continuo && !gba && !ini.getBool("Features", "ModernHud", false)) return 0;
         return -1;
     }
@@ -240,6 +244,13 @@ final class Ajustes {
             ini.set("Graphics", "HighRefreshInterpolation", false);
             prefs(c).edit().putBoolean("fluidez_no", true).apply();
         }
+        // Una vez (también al actualizar): en una gráfica MediaTek o inferior, «HD» sin agua mejorada
+        if (!prefs(c).getBoolean("agua_mediatek", false)) {
+            if (Consola.aguaLigera() && estilo(ini) == HD) estilo(ini, HD);
+            prefs(c).edit().putBoolean("agua_mediatek", true).apply();
+        }
+        // el registro de rendimiento ya no está en los ajustes: apagado siempre
+        ini.set("Graphics", "PerfLog", false);
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
             setMusica(c, ini, musicaPorDefecto(c));

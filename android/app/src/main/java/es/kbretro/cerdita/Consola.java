@@ -55,6 +55,10 @@ final class Consola {
         return OTRA_GPU;
     }
 
+    /** Gráfica MediaTek o inferior (no Adreno): en el estilo «HD» va sin agua mejorada (a 60 FPS con mucha
+     *  agua la RG477M bajaba a ~50: el agua sola tardaba ~14 ms de los 16,7). */
+    static boolean aguaLigera() { return gpu() != ADRENO; }
+
     static String nombreGpu() {
         switch (gpu()) {
             case ADRENO: return "Snapdragon · Adreno";
