@@ -162,3 +162,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   reproduce sin ventana «Chapter 13 - After Ganon's Tower» y se queda el estado ~1 s antes del módulo 0x19,
   sin la grabación y en inglés (en español los textos duran distinto y se desincroniza), como saves/save17.sav (ranura 18) en un ZIP para Backup → Restaurar, dentro de otro cifrado
   (artefacto EstadoTrifuerza-cifrado, 14 días).
+- Link invisible tras vencer a Ganon (y sprites fuera de sitio) con extend_y: al morir Ganon el límite de arriba de su
+  sala (room_bounds_y) es -64 y Zelda3 HD lo leía sin signo (65472): la vista se iba 32728 filas (EdgeRoomTarget).
+  Parche: (int16) en EdgeRoomTarget, RoomScrollBands y hd_light.c. Diagnóstico: workflow `diagnostico.yml` +
+  `tools/diagnostico.sh` (-DCERDITA_RENDER_TOOL, main.c: dibuja con y sin las piezas de Link y cuenta los píxeles;
+  en esa compilación «4:3» es el de Android) con un estado cifrado en tools/diag/estado.sav.enc (se borra al acabar).
