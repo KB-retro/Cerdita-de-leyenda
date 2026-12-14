@@ -1216,7 +1216,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..dc277ee 100644
+index 2b786da..c26c957 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,7 +229,176 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -1471,7 +1471,7 @@ index 2b786da..dc277ee 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +805,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,7 +805,117 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -1547,9 +1547,59 @@ index 2b786da..dc277ee 100644
 +       kPortCmd_SaveState = 0x100, kPortCmd_LoadState = 0x200 };
 +
  #undef main
++#if defined(CERDITA_REPLAY_TOOL)
++// Cerdita de Leyenda (tools/estado_trifuerza.sh, only in that Linux build): plays the reference
++// recording "Chapter 13 - After Ganon's Tower" (saves/ref) without a window, as fast as it goes, saving a
++// state every 300 frames in saves/save10-13.sav. When the Triforce room starts (module 0x19) it
++// writes in saves/elegido.txt the slot saved 600-900 frames before (~10-15 s) and ends
++static int CerditaReplayTool(void) {
++  int slot_frame[4] = { -1, -1, -1, -1 };
++  SaveLoadSlot(kSaveLoad_Replay, 256 + 12);
++  for (int f = 0; f < 200000; f++) {
++    if (f % 300 == 0) {
++      int k = (f / 300) % 4;
++      SaveLoadSlot(kSaveLoad_Save, 10 + k);
++      slot_frame[k] = f;
++    }
++    bool replay = ZeldaRunFrame(0);
++    if (f % 6000 == 0)
++      printf("frame %d module %d room %d\n", f, main_module_index, dungeon_room_index);
++    if (main_module_index == 0x19) {
++      int best = -1;
++      for (int k = 0; k < 4; k++)
++        if (slot_frame[k] >= 0 && f - slot_frame[k] >= 600 && (best < 0 || slot_frame[k] > slot_frame[best]))
++          best = k;
++      if (best < 0)
++        best = (f / 300) % 4;
++      printf("Triforce room at frame %d: slot %d (frame %d)\n", f, 10 + best, slot_frame[best]);
++      FILE *o = fopen("saves/elegido.txt", "w");
++      if (o)
++        fprintf(o, "save%d.sav %d %d\n", 10 + best, f, slot_frame[best]), fclose(o);
++      return 0;
++    }
++    if (!replay) {
++      printf("The recording ended at frame %d without the Triforce room (module %d)\n", f, main_module_index);
++      return 2;
++    }
++  }
++  return 3;
++}
++#endif
++
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +1052,68 @@ int main(int argc, char** argv) {
+   const char *config_file = NULL;
+@@ -720,6 +1045,9 @@ int main(int argc, char** argv) {
+   if (g_config.autosave)
+     HandleCommand(kKeys_Load + 0, true);
+ 
++#if defined(CERDITA_REPLAY_TOOL)
++  return CerditaReplayTool();
++#endif
+   while(g_running) {
+     while(SDL_PollEvent(&event)) {
+       switch(event.type) {
+@@ -766,12 +1094,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -1618,7 +1668,7 @@ index 2b786da..dc277ee 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1128,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1170,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -1643,7 +1693,7 @@ index 2b786da..dc277ee 100644
        continue;
      }
  
-@@ -855,7 +1199,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1241,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -1655,7 +1705,7 @@ index 2b786da..dc277ee 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1245,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1287,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -1667,7 +1717,7 @@ index 2b786da..dc277ee 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -913,7 +1265,14 @@ int main(int argc, char** argv) {
+@@ -913,7 +1307,14 @@ int main(int argc, char** argv) {
        // Se il vsync non e' attivo si evita di occupare la CPU al 100%
        double spent = (SDL_GetPerformanceCounter() - now) / freq;
        double interval = 1.0 / g_display_refresh;
@@ -1682,7 +1732,7 @@ index 2b786da..dc277ee 100644
          SDL_Delay((uint32)((interval * 0.5 - spent) * 1000.0));
        continue;
      }
-@@ -927,7 +1286,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1328,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -1694,7 +1744,7 @@ index 2b786da..dc277ee 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1356,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1398,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -1704,7 +1754,7 @@ index 2b786da..dc277ee 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1871,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1913,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -1717,7 +1767,7 @@ index 2b786da..dc277ee 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1964,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +2006,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -1727,7 +1777,7 @@ index 2b786da..dc277ee 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1975,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +2017,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora

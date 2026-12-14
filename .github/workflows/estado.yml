@@ -1,0 +1,77 @@
+# Estado de prueba justo antes de la sala de la Trifuerza (tools/estado_trifuerza.sh): un ordenador de GitHub
+# reproduce sin ventana la grabación de referencia del capítulo 13 y guarda un estado ~10-15 s antes de la sala.
+# Usa CERDITA_ROMS_URL (como apk.yml) y sube saves/save17.sav dentro de un ZIP cifrado con CERDITA_ZIP_PASSWORD
+# (artefacto «EstadoTrifuerza-cifrado», 14 días). Solo a mano.
+name: Estado Trifuerza
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  estado:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Comprobar secretos
+        env:
+          CERDITA_ROMS_URL: ${{ secrets.CERDITA_ROMS_URL }}
+          CERDITA_ZIP_PASSWORD: ${{ secrets.CERDITA_ZIP_PASSWORD }}
+        run: |
+          [ -n "$CERDITA_ROMS_URL" ] || { echo "::error::Falta el secreto CERDITA_ROMS_URL"; exit 1; }
+          [ -n "$CERDITA_ZIP_PASSWORD" ] || { echo "::error::Falta el secreto CERDITA_ZIP_PASSWORD"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - name: Herramientas
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libsdl2-dev libopus0 p7zip-full xdelta3
+          echo "PIP_EXTRA=--break-system-packages" >> "$GITHUB_ENV"
+
+      - name: Dependencias (Zelda3 HD)
+        run: sh tools/fetch_deps.sh
+
+      - name: Descargar tus ROMs
+        env:
+          CERDITA_ROMS_URL: ${{ secrets.CERDITA_ROMS_URL }}
+        run: |
+          url=$(printf '%s' "$CERDITA_ROMS_URL" | sed -e 's/dl=0/dl=1/')
+          case "$url" in
+            *dropbox.com*) case "$url" in *dl=1*) ;; *\?*) url="$url&dl=1" ;; *) url="$url?dl=1" ;; esac ;;
+            *drive.google.com*|*docs.google.com*)
+              id=$(printf '%s' "$url" | sed -nE 's#.*/d/([A-Za-z0-9_-]+).*#\1#p; s#.*[?&]id=([A-Za-z0-9_-]+).*#\1#p' | head -1)
+              [ -n "$id" ] || { echo "::error::Ese enlace de Google Drive no es de un archivo"; exit 1; }
+              url="https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/dl"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/dl/roms.bin" "$url"
+          case "$(head -c 15 "$RUNNER_TEMP/dl/roms.bin" | tr 'A-Z' 'a-z')" in
+            "<!doctype html"*|"<html"*) echo "::error::El enlace da una página web, no el archivo"; exit 1 ;;
+          esac
+
+      - name: Datos del juego
+        run: sh tools/make_assets.sh "$RUNNER_TEMP/dl/roms.bin"
+
+      - name: Reproducir y guardar el estado
+        run: sh tools/estado_trifuerza.sh android/app/src/main/assets/zelda3_assets.dat "$RUNNER_TEMP/estado.zip"
+
+      - name: ZIP cifrado
+        env:
+          CERDITA_ZIP_PASSWORD: ${{ secrets.CERDITA_ZIP_PASSWORD }}
+        run: |
+          mkdir -p out
+          cd out && 7z a -tzip -mem=AES256 -mx=1 -p"$CERDITA_ZIP_PASSWORD" EstadoTrifuerza.zip "$RUNNER_TEMP/estado.zip" > /dev/null && ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EstadoTrifuerza-cifrado
+          path: out/EstadoTrifuerza.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Limpiar
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dl" "$RUNNER_TEMP/estado.zip" work third_party android/app/src/main/assets
