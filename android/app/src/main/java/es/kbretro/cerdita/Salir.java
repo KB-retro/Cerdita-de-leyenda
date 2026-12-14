@@ -17,6 +17,6 @@ public class Salir extends Marco {
         View no = tarjeta("◀", false, "Volver", "Vuelve al menú principal.", null, this::finish);
         lista.addView(si);
         lista.addView(no);
-        si.requestFocus();
+        enfocar(si);
     }
 }

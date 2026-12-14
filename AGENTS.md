@@ -137,8 +137,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   parte del agua en un núcleo lento frenaba toda la imagen: la RG477M bajaba de 120 a ~85 FPS con agua en pantalla
   (registro: dibujo 6 → 10 ms con el núcleo del juego a 2-3 GHz). El registro anota cada paso de HdWater_Apply
   (`g_hdw_ticks`, ms por imagen) y los ayudantes.
-- Backup: primero las tarjetas que se eligen (Hacer copia…) y el resumen de partidas al final; el foco se pide otra vez
-  tras colocarlas (antes empezaba abajo del todo).
+- Backup: primero las tarjetas que se eligen (Hacer copia…) y el resumen de partidas al final. Foco inicial en Backup,
+  Gráficos y Salir con `Marco.enfocar`: lo pide otra vez ya colocado y sube el panel arriba (o al principio de la
+  tarjeta): el ScrollView enseñaba la tarjeta larga entera (HD) y la sección empezaba abajo del todo.
 - Agua (hd_water.c, Android, `Reuse*`): la misma imagen de juego dibujada otra vez (refrescos intermedios >60 Hz,
   menú del juego, pausa; `frame_ctr_dbg` igual y step 0) reutiliza el resultado del último cálculo entero: cada pixel
   toma el del mismo punto del fondo (desplazado por la interpolación) o, sprites y HUD, el del mismo punto de pantalla

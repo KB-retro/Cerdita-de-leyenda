@@ -52,8 +52,7 @@ public class Backup extends Marco {
         }
         lista.addView(tarjeta("♥", true, "Tus partidas", Partidas.resumen(this), null, null));
         View foco = enfocar == 2 && registro != null ? registro : enfocar == 1 ? restaurar : copia;
-        foco.requestFocus();
-        lista.post(foco::requestFocus);   // otra vez ya colocada (si no, a veces se quedaba en «✕ Salir»)
+        enfocar(foco);
     }
 
     private void exportar() {

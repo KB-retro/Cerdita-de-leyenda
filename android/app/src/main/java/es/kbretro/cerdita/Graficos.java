@@ -51,7 +51,7 @@ public class Graficos extends Marco {
         lista.addView(clasico);
         lista.addView(hd);
         lista.addView(nota("Cada opción se puede cambiar luego por separado en Opciones o en el menú del juego."));
-        (enfocar == 0 ? clasico : hd).requestFocus();
+        enfocar(enfocar == 0 ? clasico : hd);
     }
 
     private void elegir(int modo) {

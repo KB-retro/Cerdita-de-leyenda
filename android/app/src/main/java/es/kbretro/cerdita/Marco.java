@@ -18,6 +18,18 @@ import android.widget.TextView;
 abstract class Marco extends Activity {
     protected Fondo fondo;
     protected LinearLayout lista;
+    private ScrollView scroll;
+
+    /** Foco en la tarjeta y el panel arriba del todo (o en el principio de la tarjeta, si queda más abajo):
+     *  al pedir el foco el ScrollView enseñaba la tarjeta entera y, si era larga, empezaba abajo del todo. */
+    protected void enfocar(View v) {
+        v.requestFocus();
+        lista.post(() -> {
+            v.requestFocus();   // otra vez ya colocada (si no, a veces se quedaba en «✕ Salir»)
+            int top = v.getTop();
+            scroll.scrollTo(0, top + dp(40) <= scroll.getHeight() ? 0 : top);
+        });
+    }
     protected Button salir;
 
     /** Monta la pantalla; el contenido va en {@link #lista}. */
@@ -56,6 +68,7 @@ abstract class Marco extends Activity {
         lista.setOrientation(LinearLayout.VERTICAL);
         lista.setPadding(dp(8), dp(4), dp(8), dp(8));
         scroll.addView(lista);
+        this.scroll = scroll;
         panel.addView(scroll);
         LinearLayout.LayoutParams lp = compacto
             ? new LinearLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - 4 * m), ViewGroup.LayoutParams.WRAP_CONTENT)
