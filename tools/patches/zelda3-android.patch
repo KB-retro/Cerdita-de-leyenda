@@ -1,5 +1,5 @@
 diff --git a/src/config.c b/src/config.c
-index 433b096..1bed865 100644
+index 433b096..ecdd2b5 100644
 --- a/src/config.c
 +++ b/src/config.c
 @@ -353,6 +353,7 @@ static const PlainOption kPlainOptions[] = {
@@ -31,7 +31,7 @@ index 433b096..1bed865 100644
          else if (strcmp(s, "3:2") == 0)
            num = 3, den = 2;  // 336x224, 360x240 con extend_y
          else if (strcmp(s, "4:3") == 0)
-+#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
 +          num = 4, den = 3;  // 4:3 de verdad sin estirar: 298x224, 320x240 con extend_y
 +        else if (strcmp(s, "8:7") == 0)
 +          num = 0;  // la imagen original (256x224), para pantallas cuadradas (1:1)
