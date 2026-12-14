@@ -98,9 +98,11 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   Una sola fila (Jugar/Seguir a la izquierda, el resto a la derecha), sin texto y de la misma altura (≤ 60 dp, 48 en estrechas, ≤ 13 % del alto, ~85 % del ancho como mucho); `Ui.iconoArte`. Selección:
   brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER del 9 % sobre el alfa, pintado 4 veces) y late
   (0,75-1); nada encima.
-- «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, hd)`. HD = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
+- «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, modo)`,
+  tres estilos (pedido por el usuario): Clásico, HD («Ideal para dispositivos MediaTek»: como HD+ sin `SOLO_HD_MAS` =
+  FxRain y FxWater, que a 120 Hz no cabían en la RG477M) y HD+ («Ideal para dispositivos Snapdragon»). HD+ = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
   Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
-  de vida, Menos destellos ni la fluidez >60 Hz. HD de serie (defectosPort; una vez al actualizar, flag
+  de vida, Menos destellos ni la fluidez >60 Hz. HD+ de serie (defectosPort; una vez al actualizar, flag
   estilo_hd_defecto). Si se cambió a mano sale «personalizado».
 - Frecuencia al jugar: `Consola.frecuenciaJuego` pide 60 Hz (misma resolución) salvo con HighRefreshInterpolation o
   LinearFiltering 2/3 (entonces el máximo). [General] DisableFrameDelay=1 (a 60 Hz + VSync marca el paso el VSync; a

@@ -6,16 +6,20 @@ import android.widget.Toast;
 
 /**
  * «Gráficos» del lanzador, con el aspecto de Opciones (fondo, marco azul y oro, ayuda de botones abajo):
- * dos estilos, Clásico y HD, cada uno con su descripción. Al elegir uno se aplica al momento
+ * tres estilos, Clásico, HD y HD+, cada uno con su descripción. Al elegir uno se aplica al momento
  * (Ajustes.estilo cambia solo esas opciones del zelda3.ini).
  */
 public class Graficos extends Marco {
     private static final String[] MEJORAS_HD = {
         "Mundo continuo", "HUD de GBA", "Iluminación dinámica", "Modo 7 mejorado",
         "Trifuerza y cristales en 3D", "Efecto de calor y llamas", "Rayos de sol por las ventanas",
-        "Brillo de los objetos recibidos", "Lluvia y relámpagos mejorados", "Niebla mejorada",
-        "Agua y cascadas realistas", "Distinguir remolinos de Zoras", "Desenfoque tras menús y diálogos",
+        "Brillo de los objetos recibidos", "Niebla mejorada",
+        "Distinguir remolinos de Zoras", "Desenfoque tras menús y diálogos",
         "Sombras de personajes y enemigos", "Habitación bajo los pozos",
+        "Sin lluvia ni agua mejoradas (lo más pesado)",
+    };
+    private static final String[] MEJORAS_HD_MAS = {
+        "Todo lo de HD", "Lluvia y relámpagos mejorados", "Agua y cascadas realistas",
     };
     private static final String[] CLASICO = {
         "Paso de zona clásico (con transiciones rápidas)", "HUD clásico", "Sin efectos gráficos mejorados",
@@ -39,25 +43,31 @@ public class Graficos extends Marco {
             finish();
             return;
         }
-        construir(actual == 0 ? 0 : 1);
+        construir(actual < 0 ? Ajustes.HD : actual);
+    }
+
+    private View estilo(int modo, String titulo, String texto, String[] puntos) {
+        return tarjeta(actual == modo ? "◉" : "○", actual == modo, titulo, texto, puntos, () -> elegir(modo));
     }
 
     private void construir(int enfocar) {
         lista.removeAllViews();
         if (actual < 0) lista.addView(nota("Ahora tienes ajustes personalizados (cambiados a mano en Opciones o en el "
             + "menú del juego). Elige un estilo para volver a él."));
-        View clasico = tarjeta(actual == 0 ? "◉" : "○", actual == 0, "Clásico", "Su aspecto original con ligeros retoques de calidad de vida.", CLASICO, () -> elegir(0));
-        View hd = tarjeta(actual == 1 ? "◉" : "○", actual == 1, "HD", "Lo mejor de Zelda3 HD. Lleva estas mejoras:", MEJORAS_HD, () -> elegir(1));
+        View clasico = estilo(Ajustes.CLASICO, "Clásico", "Su aspecto original con ligeros retoques de calidad de vida.", CLASICO);
+        View hd = estilo(Ajustes.HD, "HD", "Ideal para dispositivos MediaTek. Lleva estas mejoras:", MEJORAS_HD);
+        View hdMas = estilo(Ajustes.HD_MAS, "HD+", "Ideal para dispositivos Snapdragon. Lo mejor de Zelda3 HD:", MEJORAS_HD_MAS);
         lista.addView(clasico);
         lista.addView(hd);
+        lista.addView(hdMas);
         lista.addView(nota("Cada opción se puede cambiar luego por separado en Opciones o en el menú del juego."));
-        enfocar(enfocar == 0 ? clasico : hd);
+        enfocar(enfocar == Ajustes.CLASICO ? clasico : enfocar == Ajustes.HD ? hd : hdMas);
     }
 
     private void elegir(int modo) {
         try {
             Ini ini = Ajustes.abrir(this);
-            Ajustes.estilo(ini, modo == 1);
+            Ajustes.estilo(ini, modo);
             ini.guardar();
             actual = modo;
         } catch (Exception e) {
