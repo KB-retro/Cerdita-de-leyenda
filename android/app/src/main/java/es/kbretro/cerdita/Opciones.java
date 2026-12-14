@@ -336,6 +336,15 @@ public class Opciones extends Activity {
                 o.add(si(G, "VSync", "VSync", true));
                 o.add("Idioma");
                 o.add(idioma());
+                // los trucos de Zelda3 HD que no necesitan teclado ([Cheats] del zelda3.ini; los de tecla, no)
+                o.add("Trucos");
+                o.add(normal("Para ir rápido a una parte del juego. Se aplican al empezar la partida."));
+                o.add(si("Cheats", "OneHitKill", "Matar de un golpe", false));
+                o.add(si("Cheats", "InfiniteLife", "Vida infinita", false));
+                o.add(si("Cheats", "InfiniteMagic", "Magia infinita", false));
+                o.add(si("Cheats", "InfiniteRupees", "Rupias infinitas", false));
+                o.add(si("Cheats", "InfiniteBombs", "Bombas infinitas", false));
+                o.add(si("Cheats", "InfiniteArrows", "Flechas infinitas", false));
                 o.add("Ajustes por defecto");
                 o.add(normal("Restablece todos los ajustes por defecto (los del juego y los botones en pantalla). Las partidas no se tocan."));
                 o.add(new Accion("Restablecer los ajustes por defecto", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)

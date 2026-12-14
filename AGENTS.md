@@ -153,3 +153,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   De serie «Por letra» (A acción, B espada, X mapa, Y objeto; una vez al actualizar si no se había cambiado, flag
   botones_letra; también tras restaurar teclas). «Disposición del mando» Nintendo (= por letra) / Xbox (= por posición) /
   personalizado en Opciones → Controles y en el menú del juego (Controles, 124, parche: `PadLayout`/`SetPadLayout`). ItemOnX: mantener X en el menú de objetos y elegir uno (nota en Opciones → Objetos).
+- Trucos (pedido por el usuario): Opciones → General, tras Idioma, los de [Cheats] de Zelda3 HD que no piden tecla
+  (OneHitKill, InfiniteLife/Magic/Rupees/Bombs/Arrows); los de tecla (NoClip, Refill…) no, sin teclado. Se leen al empezar.
