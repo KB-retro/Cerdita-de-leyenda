@@ -56,7 +56,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Créditos (Opciones, en este orden, pedido por el usuario): «The Legend of Zelda: A Link to the Past HD Android Edition»
   @Cerebrosolido, Zelda3, Zelda3 HD, Nintendo; sin sección de doble pantalla, solo una línea con el aviso MIT de Dj0-ops al final.
 - Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
-  Caché de Actions: solo la de Gradle (setup-java `cache: gradle`, ~/.gradle); assembleRelease se reintenta 3 veces (Maven 429).
+  Caché de Actions: solo la de Gradle (setup-java `cache: gradle`, ~/.gradle); assembleRelease se reintenta 3 veces (Maven 429). La clave de la caché sale solo de
+  gradle-wrapper.properties y settings.gradle.kts (`cache-dependency-path`: con build.gradle.kts cambiaba en cada versión
+  y no se usaba nunca); Maven Central se pide antes a la copia de Google (settings.gradle.kts).
   (límite diario de descarga de los enlaces de Dropbox).
 - APK: `cd android && ./gradlew assembleRelease` (firma con `CERDITA_KEYSTORE*` si está).
 - Lo del port va en el menú del juego, cada cosa en su sección (parche, hd_menu.c, `#if __ANDROID__`): Gráficos → ShaderStrength (43), IntegerScale (40), Brightness/Contrast (41/42, -4..4), Interfaz →

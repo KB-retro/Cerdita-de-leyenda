@@ -56,6 +56,11 @@ jobs:
           # Solo las librerías y el wrapper de Gradle (~/.gradle): nada del juego. Así no hay que bajarlo
           # todo de Maven en cada compilación (fallaba con 429 Too Many Requests).
           cache: gradle
+          # La clave de la caché sale solo de estos (no de app/build.gradle.kts, que cambia con cada versión
+          # y dejaba la caché sin usar: todo se bajaba de nuevo de Maven y daba 429)
+          cache-dependency-path: |
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/settings.gradle.kts
 
       - name: Herramientas
         run: |
