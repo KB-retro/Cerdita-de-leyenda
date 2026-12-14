@@ -753,7 +753,7 @@ index ae92862..696fd13 100644
  
  #endif  // ZELDA3_HD_PAR_H_
 diff --git a/src/hd_water.c b/src/hd_water.c
-index 11540d0..f6c4a68 100644
+index 11540d0..0889ec8 100644
 --- a/src/hd_water.c
 +++ b/src/hd_water.c
 @@ -16,6 +16,9 @@
@@ -766,7 +766,7 @@ index 11540d0..f6c4a68 100644
  #include "hd_fx.h"
  #include "hd_par.h"
  #include "hd_light.h"
-@@ -2561,11 +2564,25 @@ static bool FallLight(const uint8 *pixels, int pitch, int w, int h) {
+@@ -2561,13 +2564,138 @@ static bool FallLight(const uint8 *pixels, int pitch, int w, int h) {
    return true;
  }
  
@@ -784,6 +784,113 @@ index 11540d0..f6c4a68 100644
  static int g_mist_place = -1;  // stanza o area della nebbia
  static uint32 g_time;  // frame di gioco con l'effetto attivo (anche nelle aree speciali)
  
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: the same game frame drawn again (the refreshes between
++// two game frames above 60 Hz, the game's menu, pause) gives the same water:
++// the waves move with game frames (g_time), the sprites and the HUD stay where
++// they were and only the background moves by the interpolation (ApplyRenderBias).
++// The result of the last full pass is kept and every pixel takes the one of the
++// same background point (or, for sprites and HUD, of the same screen point)
++// when the picture under it is the same. At 120 Hz this halves the water's
++// cost (on the RG477M lots of water took ~9 ms of the 8.3 of a refresh)
++static uint32 *g_rc_pre, *g_rc_in, *g_rc_out;
++static int32 *g_rc_src;
++static int g_rc_cap, g_rc_w, g_rc_h, g_rc_cam_x, g_rc_cam_y, g_rc_place, g_rc_frame;
++static bool g_rc_valid;
++
++static bool ReuseEnsure(int n) {
++  if (n <= g_rc_cap)
++    return true;
++  uint32 *a = realloc(g_rc_pre, n * sizeof(uint32));
++  if (a) g_rc_pre = a;
++  uint32 *b = realloc(g_rc_in, n * sizeof(uint32));
++  if (b) g_rc_in = b;
++  uint32 *c = realloc(g_rc_out, n * sizeof(uint32));
++  if (c) g_rc_out = c;
++  int32 *d = realloc(g_rc_src, n * sizeof(int32));
++  if (d) g_rc_src = d;
++  if (!a || !b || !c || !d)
++    return false;
++  g_rc_cap = n;
++  return true;
++}
++
++// Before a full pass: the picture it starts from
++static void ReuseBegin(const uint8 *pixels, int pitch, int w, int h) {
++  g_rc_valid = false;
++  if (!ReuseEnsure(w * h))
++    return;
++  memcpy(g_rc_pre, g_pre, w * h * sizeof(uint32));
++  for (int y = 0; y < h; y++)
++    memcpy(g_rc_in + y * w, pixels + y * pitch, w * sizeof(uint32));
++}
++
++// After a full pass: its result, valid for this game frame only
++static void ReuseEnd(const uint8 *pixels, int pitch, int w, int h, int cam_x, int cam_y, int place) {
++  if (g_rc_cap < w * h)
++    return;
++  for (int y = 0; y < h; y++)
++    memcpy(g_rc_out + y * w, pixels + y * pitch, w * sizeof(uint32));
++  g_rc_w = w, g_rc_h = h, g_rc_cam_x = cam_x, g_rc_cam_y = cam_y;
++  g_rc_place = place, g_rc_frame = frame_ctr_dbg;
++  g_rc_valid = true;
++}
++
++// The same game frame again: the kept result moved with the background. False
++// (nothing written) when too much of the picture is new: then the full pass
++static bool ReuseApply(uint8 *pixels, int pitch, int w, int h, int cam_x, int cam_y, int place) {
++  if (!g_rc_valid || g_rc_frame != frame_ctr_dbg || g_rc_place != place ||
++      g_rc_w != w || g_rc_h != h)
++    return false;
++  int dx = cam_x - g_rc_cam_x, dy = cam_y - g_rc_cam_y;
++  if (abs(dx) > 24 || abs(dy) > 24)
++    return false;
++  // where each pixel comes from in the kept picture: the same background
++  // point, or the same screen point (sprites, HUD); -1 = new (background
++  // uncovered by a sprite, the edge the screen moved to)
++  int misses = 0, limit = w * h / 16;
++  for (int y = 0; y < h; y++) {
++    int oy = y + dy;
++    const uint32 *pre = g_pre + y * w;
++    int32 *src = g_rc_src + y * w;
++    for (int x = 0; x < w; x++) {
++      int ox = x + dx, j = oy * w + ox;
++      if (oy >= 0 && oy < h && ox >= 0 && ox < w && g_rc_pre[j] == pre[x])
++        src[x] = j;
++      else if (g_rc_pre[y * w + x] == pre[x])
++        src[x] = y * w + x;
++      else if (src[x] = -1, ++misses > limit)
++        return false;
++    }
++  }
++  for (int y = 0; y < h; y++) {
++    uint32 *p = (uint32 *)(pixels + y * pitch);
++    const int32 *src = g_rc_src + y * w;
++    for (int x = 0; x < w; x++) {
++      int j = src[x];
++      if (j < 0) {
++        // new pixel: as the nearest kept one in the row if that is water
++        // (painted by the full pass), otherwise as the game drew it
++        for (int k = 1; k <= 4 && j < 0; k++) {
++          if (x - k >= 0 && src[x - k] >= 0)
++            j = src[x - k];
++          else if (x + k < w && src[x + k] >= 0)
++            j = src[x + k];
++        }
++        if (j >= 0 && g_rc_out[j] != g_rc_in[j])
++          p[x] = g_rc_out[j];
++        continue;
++      }
++      // untouched by the water (land, most sprites): the new picture as it
++      // is (the lights may differ a little); otherwise the kept result
++      if (g_rc_out[j] != g_rc_in[j])
++        p[x] = g_rc_out[j];
++    }
++  }
++  return true;
++}
++#endif
++
  void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x, int bias_y) {
 +#if defined(__ANDROID__)
 +  uint64 wt_last = SDL_GetPerformanceCounter();
@@ -791,8 +898,29 @@ index 11540d0..f6c4a68 100644
 +#endif
    int mod;
    g_light_sub = (float)g_hd_light_sub;
++#if defined(__ANDROID__)
++  bool rc_was_valid = g_rc_valid;
++  g_rc_valid = false;
++#endif
    if (!g_pre_valid || !InScene(&mod)) {
-@@ -2624,6 +2641,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+     g_num_mist = 0;
+     return;
+@@ -2593,6 +2721,14 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+   // (screen row 0 is background row 1, as in HdWorld_Composite)
+   int cam_x = BG2HOFS_copy2 + bias_x, cam_y = BG2VOFS_copy2 + bias_y + 1;
+   int w = width, h = height;
++#if defined(__ANDROID__)
++  g_rc_valid = rc_was_valid;
++  if (step == 0 && ReuseApply(pixels, pitch, w, h, cam_x, cam_y, place)) {
++    WATER_STEP(4);  // (in the log with the painting)
++    return;
++  }
++  ReuseBegin(pixels, pitch, w, h);
++#endif
+   g_vis_x0 = 0, g_vis_x1 = w, g_vis_y1 = h;
+   if (!HdWorld_Active()) {
+     Ppu *ppu = g_zenv.ppu;
+@@ -2624,6 +2760,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
    HdPar_For(ClassifyRows, &cj, h);
    g_spr_src_ready = false;  // g_spr is new: the first fill looks for the sources
    FillSpriteHoles(w, h);
@@ -800,7 +928,17 @@ index 11540d0..f6c4a68 100644
    int n_water = 0, n_fall = 0;
    float fall_sum[3] = { 0 };
    for (int p = 0; p < kHdParMaxParts; p++) {
-@@ -2674,6 +2692,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+@@ -2635,6 +2772,9 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+     g_num_bases = 0;
+     UpdateMist(step);
+     DrawMist(pixels, pitch, width, height, cam_x, cam_y, ext, outdoors && DarkWorldShown());
++#if defined(__ANDROID__)
++    ReuseEnd(pixels, pitch, w, h, cam_x, cam_y, place);
++#endif
+     return;
+   }
+   // la riva vera, pixel per pixel: vicino all'acqua marcata (12 pixel) i
+@@ -2674,6 +2814,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
      ComputeDistance(w, h, 2, 3, dist_done ? 27 : 5);
      FindWaterColors(w * h, n_water, !outdoors && !see_floor);
    }
@@ -808,7 +946,7 @@ index 11540d0..f6c4a68 100644
    if (n_water && !see_floor) {
      // nelle caselle d'acqua della riva i pixel che non sono acqua (linee della
      // riva, pavimento attorno alle vasche) sono attaccati al terreno; i segni
-@@ -2714,11 +2733,13 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+@@ -2714,11 +2855,13 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
      // (it reads only real pixels and writes only sprite pixels)
      FillSpriteHoles(w, h);
    }
@@ -822,7 +960,7 @@ index 11540d0..f6c4a68 100644
  
    // 1 e 2: acqua
    if (g_num_see_through)
-@@ -2727,6 +2748,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+@@ -2727,6 +2870,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
    HdPar_For(PaintWaterRows, &pj, h);
    if (g_num_see_through)
      AddSeeThroughSprites(pixels, pitch, w, h);
@@ -830,7 +968,7 @@ index 11540d0..f6c4a68 100644
  
    // 3: cascate
    g_num_bases = 0;
-@@ -2806,9 +2828,11 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+@@ -2806,15 +2950,23 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
      }
    }
  
@@ -838,10 +976,22 @@ index 11540d0..f6c4a68 100644
    // 4: nebbia alla base delle cascate
    UpdateMist(step);
    DrawMist(pixels, pitch, width, height, cam_x, cam_y, ext, dark_shore);
++#if defined(__ANDROID__)
++  ReuseEnd(pixels, pitch, w, h, cam_x, cam_y, place);
++#endif
 +  WATER_STEP(6);  // mist
  }
  
  // Rewind and quick saves (zelda_rtl.c HdAnim_IO): the waves and the mist of the waterfalls
+ // go back with the game; the same calls save and load
+ void HdWater_RewindIO(SaveLoadFunc *func, void *ctx) {
+ #define F(v) func(ctx, &v, sizeof(v));
++#if defined(__ANDROID__)
++  g_rc_valid = false;  // another picture (rewind, state)
++#endif
+   F(g_water_rng) F(g_last_frame) F(g_time) F(g_mist_place)
+   F(g_mist) F(g_num_mist) F(g_base_x) F(g_base_y) F(g_num_bases) F(g_small_mist)
+ #undef F
 diff --git a/src/hd_water.h b/src/hd_water.h
 index 418a670..2ef0ae7 100644
 --- a/src/hd_water.h

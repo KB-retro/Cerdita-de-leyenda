@@ -139,3 +139,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   (`g_hdw_ticks`, ms por imagen) y los ayudantes.
 - Backup: primero las tarjetas que se eligen (Hacer copia…) y el resumen de partidas al final; el foco se pide otra vez
   tras colocarlas (antes empezaba abajo del todo).
+- Agua (hd_water.c, Android, `Reuse*`): la misma imagen de juego dibujada otra vez (refrescos intermedios >60 Hz,
+  menú del juego, pausa; `frame_ctr_dbg` igual y step 0) reutiliza el resultado del último cálculo entero: cada pixel
+  toma el del mismo punto del fondo (desplazado por la interpolación) o, sprites y HUD, el del mismo punto de pantalla
+  si la imagen sin luces (g_pre) coincide; los nuevos (fondo que destapa un sprite, borde) copian el vecino si es agua.
+  Más de 1/16 nuevo → cálculo entero. A 120 Hz con mucha agua el agua costaba ~9 ms de 8,3 (RG477M: 70-90 FPS).
