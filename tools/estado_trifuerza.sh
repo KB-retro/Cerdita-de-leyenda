@@ -18,8 +18,9 @@ mkdir -p "$B"
 find "$B" -name '*.o' -delete
 (cd "$B" && CFLAGS="-O2 -DCERDITA_REPLAY_TOOL" make -j"$(nproc)" zelda3)
 cp "$ASSETS" "$B/zelda3_assets.dat"
-# Sin mejoras ni sonido y con la salida por software de SDL (sin GPU)
-sed -i -e 's/^OutputMethod *=.*/OutputMethod = SDL-Software/' -e 's/^EnableAudio *=.*/EnableAudio = 0/' \
+# Sin mejoras ni sonido, con la salida por software de SDL (sin GPU) y en inglés: la grabación se hizo
+# en inglés y con otro idioma los textos duran distinto y se desincroniza (Link acaba dando vueltas)
+sed -i -e 's/^Language *=.*/# Language =/' -e 's/^OutputMethod *=.*/OutputMethod = SDL-Software/' -e 's/^EnableAudio *=.*/EnableAudio = 0/' \
   -e 's/^ExtendedAspectRatio *=.*/ExtendedAspectRatio = 4:3/' "$B/zelda3.ini"
 rm -f "$B/zelda3.user.ini" "$B"/saves/save*.sav "$B/saves/elegido.txt"
 mkdir -p "$B/saves"
