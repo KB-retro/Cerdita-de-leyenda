@@ -33,6 +33,9 @@ public class Opciones extends Activity {
 
     private Ini ini;
     private int seccion;
+    private static final String[] TRUCOS = { "OneHitKill", "InfiniteLife", "InfiniteMagic", "InfiniteRupees", "InfiniteBombs", "InfiniteArrows" };
+    private static final String[] NOMBRES_TRUCOS = { "Matar de un golpe", "Vida infinita", "Magia infinita", "Rupias infinitas",
+        "Bombas infinitas", "Flechas infinitas" };
     private LinearLayout lista, pestanas;
     private ScrollView scroll;
     private Fondo fondo;
@@ -141,7 +144,47 @@ public class Opciones extends Activity {
         Melodia.pausar();
     }
 
+    // Trucos escondidos: se desbloquean con un código de mando clásico (↑ ↑ ↓ ↓ L R L R B A) o tocando 7 veces
+    // «Créditos»; luego salen siempre en General (prefs «trucos»), y también si alguno está puesto en el ini
+    private static final int[] CODIGO = { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L1,
+        KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A };
+    private int codigo, tragar = -1, toquesCreditos;
+
+    private boolean trucosVisibles() {
+        if (Ajustes.prefs(this).getBoolean("trucos", false)) return true;
+        for (String k : TRUCOS) if (ini.getBool("Cheats", k, false)) return true;
+        return false;
+    }
+
+    private void desbloquearTrucos() {
+        toquesCreditos = 0;
+        if (!Ajustes.prefs(this).getBoolean("trucos", false))
+            Toast.makeText(this, "¡Trucos desbloqueados! Están en General", Toast.LENGTH_LONG).show();
+        Ajustes.prefs(this).edit().putBoolean("trucos", true).apply();
+        seccion = 0;
+        construir(true);
+    }
+
+    /** Sigue el código; true si la tecla es el B o el A del final (no hacen lo suyo: B saldría de Opciones). */
+    private boolean seguirCodigo(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k == tragar) {
+            if (e.getAction() == KeyEvent.ACTION_UP) tragar = -1;
+            return true;
+        }
+        if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() != 0) return false;
+        if (k == CODIGO[codigo]) codigo++;
+        else codigo = k == CODIGO[0] ? (codigo == 2 ? 2 : 1) : 0;   // (↑ ↑ ↑: siguen valiendo los dos últimos)
+        if (codigo < CODIGO.length - 2) return false;
+        if (k != KeyEvent.KEYCODE_BUTTON_B && k != KeyEvent.KEYCODE_BUTTON_A) return false;
+        tragar = k;
+        if (codigo == CODIGO.length) { codigo = 0; desbloquearTrucos(); }
+        return true;
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (seguirCodigo(e)) return true;
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1
                 || k == KeyEvent.KEYCODE_PAGE_UP || k == KeyEvent.KEYCODE_PAGE_DOWN) {
@@ -171,7 +214,13 @@ public class Opciones extends Activity {
                 t.setShadowLayer(0, 0, 0, 0);
             }
             int idx = i;
-            t.setOnClickListener(v -> { seccion = idx; construir(true); });
+            t.setOnClickListener(v -> {
+                // sin mando: tocar 7 veces seguidas la pestaña «Créditos» ya abierta desbloquea los trucos
+                if (idx == seccion && idx == SECCIONES.length - 1 && ++toquesCreditos >= 7) desbloquearTrucos();
+                else if (idx != seccion) toquesCreditos = 0;
+                seccion = idx;
+                construir(true);
+            });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             p.setMargins(dp(2), 0, dp(2), 0);
             pestanas.addView(t, p);
@@ -336,15 +385,13 @@ public class Opciones extends Activity {
                 o.add(si(G, "VSync", "VSync", true));
                 o.add("Idioma");
                 o.add(idioma());
-                // los trucos de Zelda3 HD que no necesitan teclado ([Cheats] del zelda3.ini; los de tecla, no)
-                o.add("Trucos");
-                o.add(normal("Para ir rápido a una parte del juego. Se aplican al empezar la partida."));
-                o.add(si("Cheats", "OneHitKill", "Matar de un golpe", false));
-                o.add(si("Cheats", "InfiniteLife", "Vida infinita", false));
-                o.add(si("Cheats", "InfiniteMagic", "Magia infinita", false));
-                o.add(si("Cheats", "InfiniteRupees", "Rupias infinitas", false));
-                o.add(si("Cheats", "InfiniteBombs", "Bombas infinitas", false));
-                o.add(si("Cheats", "InfiniteArrows", "Flechas infinitas", false));
+                // los trucos de Zelda3 HD que no necesitan teclado ([Cheats] del zelda3.ini; los de tecla, no),
+                // escondidos hasta meter el código (seguirCodigo)
+                if (trucosVisibles()) {
+                    o.add("Trucos");
+                    o.add(normal("Para ir rápido a una parte del juego. Se aplican al empezar la partida."));
+                    for (int i = 0; i < TRUCOS.length; i++) o.add(si("Cheats", TRUCOS[i], NOMBRES_TRUCOS[i], false));
+                }
                 o.add("Ajustes por defecto");
                 o.add(normal("Restablece todos los ajustes por defecto (los del juego y los botones en pantalla). Las partidas no se tocan."));
                 o.add(new Accion("Restablecer los ajustes por defecto", () -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)

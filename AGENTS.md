@@ -155,3 +155,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   personalizado en Opciones → Controles y en el menú del juego (Controles, 124, parche: `PadLayout`/`SetPadLayout`). ItemOnX: mantener X en el menú de objetos y elegir uno (nota en Opciones → Objetos).
 - Trucos (pedido por el usuario): Opciones → General, tras Idioma, los de [Cheats] de Zelda3 HD que no piden tecla
   (OneHitKill, InfiniteLife/Magic/Rupees/Bombs/Arrows); los de tecla (NoClip, Refill…) no, sin teclado. Se leen al empezar.
+  Escondidos (`Opciones.seguirCodigo`): se desbloquean con ↑ ↑ ↓ ↓ L R L R B A en Opciones (B y A del final no hacen lo
+  suyo) o tocando 7 veces la pestaña Créditos ya abierta; luego siempre (prefs «trucos»), o si alguno está puesto en el ini.
