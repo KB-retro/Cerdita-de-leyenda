@@ -200,7 +200,7 @@ public class Juego extends SDLActivity {
         if (flotante != null && flotante.getVisibility() == android.view.View.VISIBLE) flotante.setVisibility(android.view.View.GONE);
     }
 
-    /** Botón flotante del menú del juego, para jugar en el móvil sin mando (toque = menú, mantener = pausa). */
+    /** Botón flotante del menú del juego, para jugar en el móvil sin mando (toque = menú, mantener y arrastrar = moverlo). */
     private android.widget.TextView botonFlotante() {
         android.widget.TextView t = new android.widget.TextView(this);
         t.setText("☰");
@@ -313,12 +313,21 @@ public class Juego extends SDLActivity {
         // Tocar la pantalla vuelve a mostrar los botones si estaban ocultos por usar un mando
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ultimoMando = -1;
         if (flotante != null && e.getActionMasked() == MotionEvent.ACTION_DOWN) flotante.setVisibility(android.view.View.VISIBLE);
+        // (salvo si se toca el ☰: entonces abre el menú o se mueve, como siempre)
         if (mando != null && mando.getVisibility() != Mando.VISIBLE && Ajustes.botones(this)
-                && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                && e.getActionMasked() == MotionEvent.ACTION_DOWN && !sobreFlotante(e)) {
             mando.setVisibility(Mando.VISIBLE);
             return true;
         }
         return super.dispatchTouchEvent(e);
+    }
+
+    private boolean sobreFlotante(MotionEvent e) {
+        if (flotante == null || flotante.getVisibility() != android.view.View.VISIBLE) return false;
+        int[] p = new int[2];
+        flotante.getLocationOnScreen(p);
+        return e.getRawX() >= p[0] && e.getRawX() < p[0] + flotante.getWidth()
+            && e.getRawY() >= p[1] && e.getRawY() < p[1] + flotante.getHeight();
     }
 
     // ---- batería baja: aviso y estado guardado (al 15 % y al 5 %, sin cargar) ----

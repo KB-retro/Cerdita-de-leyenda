@@ -42,11 +42,14 @@ public class Backup extends Marco {
         lista.addView(copia);
         lista.addView(restaurar);
         // el registro de rendimiento ([Graphics] PerfLog, Opciones → Gráficos) si el juego lo ha escrito
-        if (new java.io.File(Datos.carpeta(this), "rendimiento.txt").length() > 0)
-            lista.addView(tarjeta("◆", false, "Guardar registro de rendimiento",
+        View registro = null;
+        if (new java.io.File(Datos.carpeta(this), "rendimiento.txt").length() > 0) {
+            registro = tarjeta("◆", false, "Guardar registro de rendimiento",
                 "Guarda rendimiento.txt (lo que tarda cada parte de la imagen, cada medio segundo) donde elijas, "
-                + "para enviarlo.", null, this::guardarRegistro));
-        (enfocar == 1 ? restaurar : copia).requestFocus();
+                + "para enviarlo.", null, this::guardarRegistro);
+            lista.addView(registro);
+        }
+        (enfocar == 2 && registro != null ? registro : enfocar == 1 ? restaurar : copia).requestFocus();
     }
 
     private void exportar() {

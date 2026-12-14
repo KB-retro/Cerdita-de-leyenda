@@ -107,8 +107,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   más Hz main.c sigue esperando). Fluidez >60 Hz apagada de serie y en los dos estilos (flag fluidez_no): a 120 Hz
   la RG477M iba a ~43 FPS con tirones.
 - Rendimiento: el parche (main.c, `PerfHint_Frame`, tras cada imagen) usa APerformanceHint (Android 13+, dlopen de
-  libandroid.so): objetivo 1/frecuencia (60 Hz o la de la pantalla con fluidez/MotionClarity) y el tiempo de CPU real
-  del hilo; así el sistema no pasa el juego a núcleos lentos al verlo esperar al VSync (a 120 Hz la RG477M caía al
+  libandroid.so): objetivo 1/frecuencia (60 Hz o la de la pantalla con fluidez/MotionClarity) y el tiempo real de
+  trabajo (fin del present anterior → inicio de este; no el tiempo de CPU del hilo, que deja fuera las esperas al
+  driver y hacía bajar los relojes); así el sistema no pasa el juego a núcleos lentos al verlo esperar al VSync (a 120 Hz la RG477M caía al
   azar a 65-80 y se quedaba). Manifiesto: appCategory=game, isGame. Sin bajadas automáticas de la fluidez (el usuario no las quiere).
 - Contador de FPS: [Graphics] ShowFps (parche main.c: imágenes mostradas por segundo arriba a la izquierda) y debajo (diagnóstico, `Diag_*`)
   lo más lento de cada parte en el último medio segundo, en décimas de ms: juego, grabar rebobinado, dibujo, presentar;
@@ -127,3 +128,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Rebobinado (zelda_rtl.c, parche): los registros van en un bloque de 128 MB reservado una vez y usado en círculo
   (`Rewind_Alloc`), no malloc/free por imagen: al llenarse el límite (~20 s andando) liberar y reservar cada imagen
   hundía la RG477M a ~55 FPS.
+- Con >60 Hz y VSync el bucle interpolado no duerme tras dibujar (en Android solo sin VSync): dormir hacía
+  parecer ocioso el juego y despertar tarde perdía refrescos.
