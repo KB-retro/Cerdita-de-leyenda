@@ -3,7 +3,7 @@
 # Uso: sh tools/estado_trifuerza.sh <zelda3_assets.dat> <salida.zip>
 # Compila Zelda3 HD para Linux con -DCERDITA_REPLAY_TOOL (main.c, parche), reproduce sin ventana la
 # grabación de referencia «Chapter 13 - After Ganon's Tower» (saves/ref) y se queda con el estado
-# guardado ~10-15 s antes de que empiece la sala (módulo 0x19). Lo deja como estado normal (sin la
+# guardado ~1 s antes de que empiece la sala (módulo 0x19). Lo deja como estado normal (sin la
 # grabación) en saves/save17.sav dentro del ZIP: Backup → Restaurar copia y luego Guardados → ranura 18.
 # Necesita libsdl2-dev. No versionar el resultado (sale de la ROM).
 set -eu

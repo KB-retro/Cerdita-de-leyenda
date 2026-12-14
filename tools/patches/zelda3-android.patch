@@ -1216,7 +1216,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..c26c957 100644
+index 2b786da..ec64ff4 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -229,7 +229,176 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
@@ -1550,14 +1550,14 @@ index 2b786da..c26c957 100644
 +#if defined(CERDITA_REPLAY_TOOL)
 +// Cerdita de Leyenda (tools/estado_trifuerza.sh, only in that Linux build): plays the reference
 +// recording "Chapter 13 - After Ganon's Tower" (saves/ref) without a window, as fast as it goes, saving a
-+// state every 300 frames in saves/save10-13.sav. When the Triforce room starts (module 0x19) it
-+// writes in saves/elegido.txt the slot saved 600-900 frames before (~10-15 s) and ends
++// state every 30 frames in saves/save10-13.sav. When the Triforce room starts (module 0x19) it
++// writes in saves/elegido.txt the slot saved 60-90 frames before (~1-1,5 s) and ends
 +static int CerditaReplayTool(void) {
 +  int slot_frame[4] = { -1, -1, -1, -1 };
 +  SaveLoadSlot(kSaveLoad_Replay, 256 + 12);
 +  for (int f = 0; f < 200000; f++) {
-+    if (f % 300 == 0) {
-+      int k = (f / 300) % 4;
++    if (f % 30 == 0) {
++      int k = (f / 30) % 4;
 +      SaveLoadSlot(kSaveLoad_Save, 10 + k);
 +      slot_frame[k] = f;
 +    }
@@ -1567,10 +1567,10 @@ index 2b786da..c26c957 100644
 +    if (main_module_index == 0x19) {
 +      int best = -1;
 +      for (int k = 0; k < 4; k++)
-+        if (slot_frame[k] >= 0 && f - slot_frame[k] >= 600 && (best < 0 || slot_frame[k] > slot_frame[best]))
++        if (slot_frame[k] >= 0 && f - slot_frame[k] >= 60 && (best < 0 || slot_frame[k] > slot_frame[best]))
 +          best = k;
 +      if (best < 0)
-+        best = (f / 300) % 4;
++        best = (f / 30) % 4;
 +      printf("Triforce room at frame %d: slot %d (frame %d)\n", f, 10 + best, slot_frame[best]);
 +      FILE *o = fopen("saves/elegido.txt", "w");
 +      if (o)

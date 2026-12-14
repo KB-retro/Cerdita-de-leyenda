@@ -159,6 +159,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   del final no hace nada más) o tocando 7 veces la pestaña Créditos ya abierta; luego siempre (prefs «trucos»), o si alguno está puesto en el ini.
 - Estado de prueba de la sala de la Trifuerza: workflow `estado.yml` (solo a mano, pedir permiso) →
   `tools/estado_trifuerza.sh`: Zelda3 HD para Linux con -DCERDITA_REPLAY_TOOL (main.c, parche; en Android no existe)
-  reproduce sin ventana «Chapter 13 - After Ganon's Tower» y se queda el estado ~10-15 s antes del módulo 0x19,
+  reproduce sin ventana «Chapter 13 - After Ganon's Tower» y se queda el estado ~1 s antes del módulo 0x19,
   sin la grabación y en inglés (en español los textos duran distinto y se desincroniza), como saves/save17.sav (ranura 18) en un ZIP para Backup → Restaurar, dentro de otro cifrado
   (artefacto EstadoTrifuerza-cifrado, 14 días).

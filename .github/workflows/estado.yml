@@ -1,5 +1,5 @@
 # Estado de prueba justo antes de la sala de la Trifuerza (tools/estado_trifuerza.sh): un ordenador de GitHub
-# reproduce sin ventana la grabación de referencia del capítulo 13 y guarda un estado ~10-15 s antes de la sala.
+# reproduce sin ventana la grabación de referencia del capítulo 13 y guarda un estado ~1 s antes de la sala.
 # Usa CERDITA_ROMS_URL (como apk.yml) y sube saves/save17.sav dentro de un ZIP cifrado con CERDITA_ZIP_PASSWORD
 # (artefacto «EstadoTrifuerza-cifrado», 14 días). Solo a mano.
 name: Estado Trifuerza
