@@ -110,7 +110,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   libandroid.so): objetivo 1/frecuencia (60 Hz o la de la pantalla con fluidez/MotionClarity) y el tiempo de CPU real
   del hilo; así el sistema no pasa el juego a núcleos lentos al verlo esperar al VSync (a 120 Hz la RG477M caía al
   azar a 65-80 y se quedaba). Manifiesto: appCategory=game, isGame. Sin bajadas automáticas de la fluidez (el usuario no las quiere).
-- Contador de FPS: [Graphics] ShowFps (parche, main.c: imágenes mostradas por segundo, arriba a la izquierda),
+- Contador de FPS: [Graphics] ShowFps (parche main.c: imágenes mostradas por segundo arriba a la izquierda) y debajo (diagnóstico, `Diag_*`)
+  lo más lento de cada parte en el último medio segundo, en décimas de ms: juego, grabar rebobinado, dibujo, presentar;
   menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
 - Mundo continuo al cargar un estado: en Android el parche (hd_menu.c, `HdMenu_SetContinuousWorld`) no cambia el
