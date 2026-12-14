@@ -128,30 +128,26 @@ final class Ajustes {
         ini.set("General", "Autosave", false);
         // vibración del juego en «Media»: en Android ahora sí llega (al mando o al dispositivo, Juego.vibrar)
         ini.set("Features", "Rumble", "2");
-        estilo(ini, HD_MAS);        // estilo gráfico «HD+» (el «HD» de antes) de serie
+        estilo(ini, HD);            // estilo gráfico «HD» de serie (todas las mejoras, a 60 FPS)
     }
 
     /** Estilos del lanzador (Graficos). */
     static final int CLASICO = 0, HD = 1, HD_MAS = 2;
-    /** Lo que «HD» deja sin poner (lo más pesado: a 120 Hz el agua no cabía en los MediaTek, RG477M). */
-    static final String[] SOLO_HD_MAS = { "FxRain", "FxWater" };
-
-    /** Mejoras gráficas que cambia el estilo (Graphics): todas a Sí en «HD+», sin SOLO_HD_MAS en «HD» y a No en «Clásico». */
+    /** Mejoras gráficas que cambia el estilo (Graphics): todas a Sí en «HD» y «HD+» y a No en «Clásico». */
     static final String[] MEJORAS = { "DynamicLighting", "EnhancedMode7", "SharpTriforce",
         "FxHeatAndFlames", "FxWindowRays", "FxItemGlow", "FxRain", "FxForestFog", "FxWater",
         "FxWhirlpoolGlow", "FxMenuBlur", "FxSpriteShadows", "FxPitDepth" };
 
     /**
-     * Estilo gráfico del lanzador. HD+: Mundo continuo, HUD de GBA y todas las mejoras gráficas; HD: igual sin
-     * lluvia ni agua mejoradas. Clásico: el
+     * Estilo gráfico del lanzador. HD: Mundo continuo, HUD de GBA y todas las mejoras gráficas, a 60 FPS; HD+:
+     * lo mismo con «Fluidez por encima de 60 Hz» (120 FPS en pantallas de 120 Hz). Clásico: el
      * aspecto original (paso de zona clásico con transiciones rápidas, HUD clásico, sin mejoras gráficas);
      * en los dos, sin «Fluidez por encima de 60 Hz». Las opciones de calidad de vida y «Menos destellos» no se tocan.
      */
     static void estilo(Ini ini, int modo) {
         boolean hd = modo != CLASICO;
         for (String k : MEJORAS) ini.set("Graphics", k, hd);
-        if (modo == HD) for (String k : SOLO_HD_MAS) ini.set("Graphics", k, false);
-        ini.set("Graphics", "HighRefreshInterpolation", false);   // en los dos estilos, sin fluidez >60 Hz
+        ini.set("Graphics", "HighRefreshInterpolation", modo == HD_MAS);   // fluidez >60 Hz solo en «HD+»
         ini.set("Features", "ContinuousWorld", hd);
         ini.set("Features", "ModernHud", false);
         ini.set("Features", "GbaHud", hd);
@@ -160,12 +156,11 @@ final class Ajustes {
 
     /** HD_MAS, HD, CLASICO o -1 = personalizado (cambiado a mano en Opciones o en el menú del juego). */
     static int estilo(Ini ini) {
-        int si = 0, extra = 0;
+        int si = 0;
         for (String k : MEJORAS) if (ini.getBool("Graphics", k, false)) si++;
-        for (String k : SOLO_HD_MAS) if (ini.getBool("Graphics", k, false)) extra++;
         boolean continuo = ini.getBool("Features", "ContinuousWorld", false), gba = ini.getBool("Features", "GbaHud", false);
-        if (si == MEJORAS.length && continuo && gba) return HD_MAS;
-        if (extra == 0 && si == MEJORAS.length - SOLO_HD_MAS.length && continuo && gba) return HD;
+        if (si == MEJORAS.length && continuo && gba)
+            return ini.getBool("Graphics", "HighRefreshInterpolation", false) ? HD_MAS : HD;
         if (si == 0 && !continuo && !gba && !ini.getBool("Features", "ModernHud", false)) return 0;
         return -1;
     }
@@ -237,7 +232,7 @@ final class Ajustes {
         }
         // Una vez (también al actualizar desde 0.8.1): estilo gráfico «HD» de serie
         if (!prefs(c).getBoolean("estilo_hd_defecto", false)) {
-            estilo(ini, HD_MAS);
+            estilo(ini, HD);
             prefs(c).edit().putBoolean("estilo_hd_defecto", true).apply();
         }
         // Una vez (también al actualizar desde 1.0.2): sin «Fluidez por encima de 60 Hz» (tirones en la RG477M)

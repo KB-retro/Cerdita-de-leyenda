@@ -99,14 +99,14 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   brillo dorado que sigue el reborde (`Ui.Brillo`, BlurMaskFilter OUTER del 9 % sobre el alfa, pintado 4 veces) y late
   (0,75-1); nada encima.
 - «Gráficos» (lanzador, actividad `Graficos`, con el aspecto de Opciones; al tocar un estilo se aplica): `Ajustes.estilo(ini, modo)`,
-  tres estilos (pedido por el usuario): Clásico, HD («Ideal para dispositivos MediaTek»: como HD+ sin `SOLO_HD_MAS` =
-  FxRain y FxWater, que a 120 Hz no cabían en la RG477M) y HD+ («Ideal para dispositivos Snapdragon»). HD+ = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación,
-  Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
-  de vida, Menos destellos ni la fluidez >60 Hz. HD+ de serie (defectosPort; una vez al actualizar, flag
+  tres estilos (pedido por el usuario): Clásico («gama baja»), HD («gama media o MediaTek», a 60 FPS) y HD+ («gama alta,
+  Snapdragon 8 Gen 2 o superior»: lo de HD + HighRefreshInterpolation; a 120 Hz el agua no cabía en la RG477M).
+  HD y HD+ = ContinuousWorld, GbaHud y las 13 `MEJORAS` (iluminación, Modo 7, Trifuerza 3D, Fx*) a Sí; Clásico = todo eso a No, HUD clásico y transiciones rápidas. No toca calidad
+  de vida ni Menos destellos; la fluidez >60 Hz solo en HD+. HD de serie (defectosPort; una vez al actualizar, flag
   estilo_hd_defecto). Si se cambió a mano sale «personalizado».
 - Frecuencia al jugar: `Consola.frecuenciaJuego` pide 60 Hz (misma resolución) salvo con HighRefreshInterpolation o
   LinearFiltering 2/3 (entonces el máximo). [General] DisableFrameDelay=1 (a 60 Hz + VSync marca el paso el VSync; a
-  más Hz main.c sigue esperando). Fluidez >60 Hz apagada de serie y en los dos estilos (flag fluidez_no): a 120 Hz
+  más Hz main.c sigue esperando). Fluidez >60 Hz apagada de serie y en Clásico y HD, encendida en HD+ (flag fluidez_no): a 120 Hz
   la RG477M iba a ~43 FPS con tirones.
 - Rendimiento: el parche (main.c, `PerfHint_Frame`, tras cada imagen) usa APerformanceHint (Android 13+, dlopen de
   libandroid.so): objetivo 1/frecuencia (60 Hz o la de la pantalla con fluidez/MotionClarity) y el tiempo real de
