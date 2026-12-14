@@ -141,8 +141,8 @@ final class Ajustes {
     /**
      * Estilo gráfico del lanzador. HD: Mundo continuo, HUD de GBA y todas las mejoras gráficas, a 60 FPS; HD+:
      * lo mismo con «Fluidez por encima de 60 Hz» (120 FPS en pantallas de 120 Hz). Clásico: el
-     * aspecto original (paso de zona clásico con transiciones rápidas, HUD clásico, sin mejoras gráficas);
-     * en los dos, sin «Fluidez por encima de 60 Hz». Las opciones de calidad de vida y «Menos destellos» no se tocan.
+     * aspecto original (paso de zona clásico con transiciones rápidas, HUD clásico, sin mejoras gráficas),
+     * a 60 FPS. Las opciones de calidad de vida y «Menos destellos» no se tocan.
      */
     static void estilo(Ini ini, int modo) {
         boolean hd = modo != CLASICO;
@@ -230,7 +230,7 @@ final class Ajustes {
             ini.set("Features", "Rumble", "2");
             prefs(c).edit().putBoolean("vibracion_defecto", true).apply();
         }
-        // Una vez (también al actualizar desde 0.8.1): estilo gráfico «HD» de serie
+        // Una vez (también al actualizar desde 0.8.1): estilo gráfico «HD» de serie (a 60 FPS)
         if (!prefs(c).getBoolean("estilo_hd_defecto", false)) {
             estilo(ini, HD);
             prefs(c).edit().putBoolean("estilo_hd_defecto", true).apply();
