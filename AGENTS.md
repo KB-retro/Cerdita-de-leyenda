@@ -151,5 +151,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Mando físico ([GamepadMap] Controls, `Ajustes.POR_LETRA`/`POR_POSICION`): Zelda3 HD asigna por posición de Xbox
   (abajo = B de SNES); en las consolas con botones de Super Nintendo que mandan la letra (RG477M) A daba espada.
   De serie «Por letra» (A acción, B espada, X mapa, Y objeto; una vez al actualizar si no se había cambiado, flag
-  botones_letra; también tras restaurar teclas). Opciones → Controles «Botones A, B, X e Y del mando» (letra/posición/
-  personalizado). ItemOnX: mantener X en el menú de objetos y elegir uno (nota en Opciones → Objetos).
+  botones_letra; también tras restaurar teclas). «Disposición del mando» Nintendo (= por letra) / Xbox (= por posición) /
+  personalizado en Opciones → Controles y en el menú del juego (Controles, 124, parche: `PadLayout`/`SetPadLayout`). ItemOnX: mantener X en el menú de objetos y elegir uno (nota en Opciones → Objetos).

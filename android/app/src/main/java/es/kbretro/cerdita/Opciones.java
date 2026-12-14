@@ -304,11 +304,11 @@ public class Opciones extends Activity {
         }
     }
 
-    /** Botones A/B/X/Y del mando ([GamepadMap] Controls): por letra o por posición; «Personalizado» si se cambiaron
-     *  en el menú del juego (al elegir otro se pierde ese cambio). */
+    /** Disposición del mando ([GamepadMap] Controls, como «Disposición del mando» del menú del juego, hd_menu.c
+     *  PadLayout): Nintendo = por letra, Xbox = por posición; «Personalizado» si se cambiaron a mano. */
     private Op botonesMando() {
         claves.add(new String[] { "GamepadMap", "Controls" });
-        return new Op("Botones A, B, X e Y del mando", new String[] { "Por letra", "Por posición", "Personalizado" }, () -> {
+        return new Op("Disposición del mando", new String[] { "Nintendo", "Xbox", "Personalizado" }, () -> {
             String v = ini.get("GamepadMap", "Controls", Ajustes.POR_LETRA).replace(" ", "");
             if (v.equalsIgnoreCase(Ajustes.POR_LETRA.replace(" ", ""))) return 0;
             if (v.equalsIgnoreCase(Ajustes.POR_POSICION.replace(" ", ""))) return 1;
@@ -482,8 +482,8 @@ public class Opciones extends Activity {
                 break;
             case 6: // Controles (los botones se cambian dentro del juego, en su menú de Controles)
                 o.add(botonesMando());
-                o.add(normal("Por letra: A acción, B espada, X mapa e Y objeto, como dice cada botón. Por posición: como "
-                    + "estaban en el mando de Super Nintendo (con un mando de Xbox, la espada en el botón de abajo)."));
+                o.add(normal("Nintendo: cada botón hace lo que dice su letra (A acción, B espada, X mapa, Y objeto). Xbox: "
+                    + "los botones en el sitio del mando de Super Nintendo (el de abajo, espada). También en el menú del juego."));
                 o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 2));
                 o.add(new Accion("Restaurar teclas predeterminadas", () -> {
                     try { Ajustes.restaurarTeclas(this, ini); ini = Ajustes.abrir(this); Toast.makeText(this, "Teclas predeterminadas", Toast.LENGTH_SHORT).show(); }

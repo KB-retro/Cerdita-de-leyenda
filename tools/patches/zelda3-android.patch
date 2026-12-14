@@ -179,10 +179,30 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..3fef302 100644
+index d2b8fb4..857a710 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
-@@ -713,6 +713,31 @@ static const char *Tr(const char *it) {
+@@ -82,6 +82,11 @@ static bool g_menu_modern; // menu col font del testo moderno
+ static int g_open_anim;    // fotogrammi dall'apertura (discesa del riquadro)
+ static bool g_last_input_pad;  // ultimo tasto premuto sul pad (non sulla tastiera)
+ static bool g_controls_dirty, g_lang_dirty;
++#if defined(__ANDROID__)
++static int PadLayout(void);
++static const char *PadLayoutName(void);
++static void SetPadLayout(bool nintendo);
++#endif
+ static uint8 g_last_stick;
+ 
+ static MenuItem g_items[kMaxItems];
+@@ -646,6 +651,7 @@ static const char *Tr(const char *it) {
+     { "Riavvolgi", "Rewind" },
+     { "Riavvolgimento", "Rewinding" },
+     { "Vibrazione del controller", "Controller rumble" },
++    { "Disposizione del controller", "Controller layout" },
+     { "Azione sugli slot", "Slot action" },
+     { "Salva", "Save" },
+     { "Carica", "Load" },
+@@ -713,6 +719,31 @@ static const char *Tr(const char *it) {
    // Spanish: the names of the GBA version (its dialogues and its ending), the
    // others as in the Spanish translation of pull request #2
    static const char *const kTrEs[][2] = {
@@ -214,7 +234,15 @@ index d2b8fb4..3fef302 100644
      { "Transizioni veloci", "Transiciones r\xc3\xa1pidas" },
      { "Mondo continuo", "Mundo continuo" },
      { "HUD moderno", "HUD moderno" },
-@@ -884,6 +909,30 @@ static const char *Tr(const char *it) {
+@@ -821,6 +852,7 @@ static const char *Tr(const char *it) {
+     { "Riavvolgi", "Rebobinar" },
+     { "Riavvolgimento", "Rebobinando" },
+     { "Vibrazione del controller", "Vibraci\xc3\xb3n del mando" },
++    { "Disposizione del controller", "Disposici\xc3\xb3n del mando" },
+     { "Azione sugli slot", "Acci\xc3\xb3n en la ranura" },
+     { "Salva", "Guardar" },
+     { "Carica", "Cargar" },
+@@ -884,6 +916,30 @@ static const char *Tr(const char *it) {
      { "Canali", "Canales" },
      { "Riprendi MSU", "Reanudar MSU" },
      { "Muto", "Silencio" },
@@ -245,7 +273,7 @@ index d2b8fb4..3fef302 100644
    };
    if (HudIt_Active())
      return it;
-@@ -898,9 +947,15 @@ static const char *Tr(const char *it) {
+@@ -898,9 +954,15 @@ static const char *Tr(const char *it) {
    return it;
  }
  
@@ -261,7 +289,7 @@ index d2b8fb4..3fef302 100644
  }
  
  static void AddIni(IniValue *v, int *n, const char *section, const char *key, const char *fmt, int value) {
-@@ -963,6 +1018,14 @@ static void SaveSettings() {
+@@ -963,6 +1025,14 @@ static void SaveSettings() {
    AddIni(v, &n, "[Graphics]", "HdText", "%d", g_config.hd_text);
    AddIni(v, &n, "[Graphics]", "ModernText", "%d", g_config.modern_text);
    AddIniStr(v, &n, "[Graphics]", "Shader", g_config.shader ? g_config.shader : "");
@@ -276,7 +304,7 @@ index d2b8fb4..3fef302 100644
    if (g_config.shader_custom && *g_config.shader_custom)
      AddIniStr(v, &n, "[Graphics]", "ShaderCustom", g_config.shader_custom);
    AddIni(v, &n, "[Graphics]", "OfficialArtwork", "%d", g_config.official_artwork);
-@@ -1110,6 +1173,14 @@ static const ShaderChoice kShaders[] = {
+@@ -1110,6 +1180,14 @@ static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
@@ -291,7 +319,7 @@ index d2b8fb4..3fef302 100644
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1143,6 +1214,9 @@ static const char *ShaderName(const char *path) {
+@@ -1143,6 +1221,9 @@ static const char *ShaderName(const char *path) {
  
  // Options that cannot be changed right now are not listed, so Activate
  // never receives them (DoAction rebuilds the list just before it)
@@ -301,7 +329,7 @@ index d2b8fb4..3fef302 100644
  static bool GfxAvailable(int id) {
    if (!g_config.new_renderer && (id == 2 || id == 5 || id == 6 || (id >= 7 && id <= 17) || id == 23 || id == 24))
      return false;  // servono gli strati e lo spostamento della vista
-@@ -1154,7 +1228,15 @@ static bool GfxAvailable(int id) {
+@@ -1154,7 +1235,15 @@ static bool GfxAvailable(int id) {
      return false;  // Link biondo: non con un Link personalizzato
    if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
      return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
@@ -318,7 +346,7 @@ index d2b8fb4..3fef302 100644
      return false;  // suggerimenti dei tasti: solo schermo largo
    return true;
  }
-@@ -1223,7 +1305,24 @@ static void AddGfx(int id, int off) {
+@@ -1223,7 +1312,24 @@ static void AddGfx(int id, int off) {
    case 24: label = "Triforza e cristalli in 3D", value = YesNo(g_config.sharp_triforce); break;
    case 3: label = "Prestazioni nel titolo", value = YesNo(g_config.display_perf_title); break;
    case 25: label = "VSync", value = YesNo(g_config.vsync); break;
@@ -344,7 +372,7 @@ index d2b8fb4..3fef302 100644
    case 4: label = "Testo nitido nei dialoghi", value = YesNo(g_config.hd_text); break;
    case 22: label = "Testo moderno", value = YesNo(g_config.modern_text); break;
    case 5: label = "Fluidit\xc3\xa0 oltre i 60 Hz", value = YesNo(g_config.high_refresh); break;
-@@ -1272,6 +1371,9 @@ static void BuildItemsRaw(void) {
+@@ -1272,6 +1378,9 @@ static void BuildItemsRaw(void) {
      AddItem(kPage_Audio, "Audio", ">");
      AddItem(kPage_Controls, "Controlli", ">");
      AddItem(kPage_Saves, "Salvataggi", ">");
@@ -354,7 +382,7 @@ index d2b8fb4..3fef302 100644
      AddItem(99, "Esci dal gioco", NULL);
      break;
    case kPage_General:
-@@ -1293,6 +1395,14 @@ static void BuildItemsRaw(void) {
+@@ -1293,6 +1402,14 @@ static void BuildItemsRaw(void) {
      AddGfx(24, 0);
      AddHeader("Shader");
      AddGfx(28, 0);
@@ -369,7 +397,7 @@ index d2b8fb4..3fef302 100644
      AddHeader("Stile e colori");
      AddGfx(26, 0);
      AddGfx(19, 0);
-@@ -1318,6 +1428,10 @@ static void BuildItemsRaw(void) {
+@@ -1318,6 +1435,10 @@ static void BuildItemsRaw(void) {
      AddItem(112, "Mappa dei labirinti moderna", YesNo(g_config.modern_map));
      AddFeature(kFeatures0_ProgressiveMap);
      AddItem(113, "Mappa come A Link Between Worlds", YesNo(g_config.lake_clearing));
@@ -380,11 +408,12 @@ index d2b8fb4..3fef302 100644
      AddHeader("Dialoghi");
      AddItem(100, "Velocit\xc3\xa0", kTextSpeedNames[g_config.text_speed % 3]);
      AddGfx(4, kGfxInGame);
-@@ -1441,6 +1555,12 @@ static void BuildItemsRaw(void) {
+@@ -1441,6 +1562,13 @@ static void BuildItemsRaw(void) {
        buf[0] = 0;
      AddItem(15, "Riavvolgi", buf);
      AddItem(14, "Vibrazione del controller", kLevelNames[g_config.rumble & 3]);
 +#if defined(__ANDROID__)
++    AddItem(124, "Disposizione del controller", PadLayoutName());
 +    if (Host_PortState() & kPortState_TouchPad) {
 +      AddItem(122, "Pulsanti sullo schermo", YesNo(Host_PortState() & kPortState_ButtonsShown));
 +      AddItem(123, "Colloca i pulsanti sullo schermo", NULL);
@@ -393,7 +422,7 @@ index d2b8fb4..3fef302 100644
      AddItem(13, "Ripristina tasti predefiniti", NULL);
      break;
    case kPage_Saves:
-@@ -1456,10 +1576,40 @@ static void BuildItemsRaw(void) {
+@@ -1456,10 +1584,40 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -434,7 +463,7 @@ index d2b8fb4..3fef302 100644
    // nelle pagine delle opzioni A non cambia niente (solo Sinistra e Destra,
    // come dice la riga di aiuto): A serve a entrare nelle pagine e per le azioni
    int page = g_page;
-@@ -1477,11 +1627,32 @@ static void Activate(int id, int dir) {
+@@ -1477,11 +1635,32 @@ static void Activate(int id, int dir) {
        return;
      if (id == 0) HdMenu_Close();
      else if (id == 99) { HdMenu_Close(); Host_Quit(); }
@@ -467,7 +496,7 @@ index d2b8fb4..3fef302 100644
      } else if (id == 26) {
        // the palaces' medallion changes when its graphics are loaded again
        g_config.official_artwork = !g_config.official_artwork;
-@@ -1499,7 +1670,11 @@ static void Activate(int id, int dir) {
+@@ -1499,7 +1678,11 @@ static void Activate(int id, int dir) {
        Host_SetVSync(!g_config.vsync);
      } else if (id == 28) {
        // None / Four Swords / CRT MIT / Personalizado, left or right
@@ -479,7 +508,7 @@ index d2b8fb4..3fef302 100644
        int i = (ShaderIndex(g_config.shader) + (dir < 0 ? total - 1 : 1)) % total;
        const char *path;
        if (i == kShaderCustom) {
-@@ -1621,6 +1796,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1804,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -493,7 +522,7 @@ index d2b8fb4..3fef302 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1815,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1823,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -507,7 +536,7 @@ index d2b8fb4..3fef302 100644
              ver = i;
          g_msu_version = kMsuVersions[(ver + (dir < 0 ? 3 : 1)) % 4];
 +#endif
-+      }
+       }
 +#ifdef __ANDROID__
 +      // the format is that of the files in the app (.opuz or .pcm): OPUZ is
 +      // kMsuEnabled_Opuz alone, OPUZ Deluxe adds kMsuEnabled_MsuDeluxe
@@ -517,12 +546,26 @@ index d2b8fb4..3fef302 100644
 +          g_msu_version = kMsuEnabled_Opuz | (deluxe ? kMsuEnabled_MsuDeluxe : 0);
 +        else
 +          g_msu_version = deluxe ? kMsuEnabled_MsuDeluxe : kMsuEnabled_Msu;
-       }
++      }
 +#endif
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -1766,6 +1964,29 @@ void HdMenu_Close() {
+@@ -1668,6 +1874,13 @@ static void Activate(int id, int dir) {
+     }
+     break;
+   case kPage_Controls:
++#if defined(__ANDROID__)
++    if (id == 124) {
++      if (dir != 0)
++        SetPadLayout(PadLayout() != 0);  // Nintendo <-> Xbox (from custom: Nintendo)
++      return;
++    }
++#endif
+     if (id == 14) {
+       if (dir == 0)  // scelta: solo Sinistra e Destra
+         return;
+@@ -1766,6 +1979,29 @@ void HdMenu_Close() {
  
  // A quick save just loaded (SaveLoadSlot) brings its continuous world setting:
  // set in the game and in the ini, so the launcher shows it too
@@ -552,7 +595,7 @@ index d2b8fb4..3fef302 100644
  void HdMenu_SetContinuousWorld(bool on) {
    if (on == ((g_config.features0 & kFeatures0_ContinuousWorld) != 0) || (on && !g_config.new_renderer))
      return;
-@@ -1774,6 +1995,9 @@ void HdMenu_SetContinuousWorld(bool on) {
+@@ -1774,6 +2010,9 @@ void HdMenu_SetContinuousWorld(bool on) {
    HdMenu_ShowMessage(on ? "Mondo continuo acceso dal salvataggio" : "Mondo continuo spento dal salvataggio");
  }
  
@@ -562,7 +605,7 @@ index d2b8fb4..3fef302 100644
  // Command of the Controls row waiting for a key or button
  static int CaptureCmd(int id) {
    return id == 12 ? kKeys_HdMenu : id == 15 ? kKeys_Rewind : id == 16 ? kKeys_LT : id == 17 ? kKeys_RT :
-@@ -2139,7 +2363,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -2139,7 +2378,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -575,7 +618,40 @@ index d2b8fb4..3fef302 100644
  }
  
  static void DrawButtonHints(Canvas *cv) {
-@@ -2559,7 +2787,7 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+@@ -2556,15 +2799,45 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+     }
+ }
+ 
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: layout of the A B X Y buttons of the controller (also in the launcher, Opciones.java:
++// Ajustes.POR_LETRA / POR_POSICION). Android sends the code of each button and SDL names it after it.
++// Nintendo: each button does what its letter says (A action, B sword, X map, Y item), for the consoles with
++// Super Nintendo buttons. Xbox: the buttons where they were on the Super Nintendo controller (the bottom one,
++// A on an Xbox controller, is the sword). 0 Nintendo, 1 Xbox, 2 custom (changed by hand)
++static const uint8 kPadNintendo[4] = { kGamepadBtn_A, kGamepadBtn_B, kGamepadBtn_X, kGamepadBtn_Y };
++static const uint8 kPadXbox[4] = { kGamepadBtn_B, kGamepadBtn_A, kGamepadBtn_Y, kGamepadBtn_X };
++
++static int PadLayout(void) {
++  bool n = true, x = true;
++  for (int i = 0; i < 4; i++) {
++    int b = Config_GetPadButtonForCmd(kKeys_Controls + 6 + i);  // A, B, X, Y
++    n &= b == kPadNintendo[i], x &= b == kPadXbox[i];
++  }
++  return n ? 0 : x ? 1 : 2;
++}
++
++static const char *PadLayoutName(void) {
++  static const char *const kNames[] = { "Nintendo", "Xbox", "Personalizzato" };
++  return kNames[PadLayout()];
++}
++
++static void SetPadLayout(bool nintendo) {
++  for (int i = 0; i < 4; i++)
++    Config_SetPadButtonForCmd(kKeys_Controls + 6 + i, (nintendo ? kPadNintendo : kPadXbox)[i]);
++  g_controls_dirty = true;
++}
++#endif
++
  // Voci con piu' di due valori: si scorrono con Sinistra e Destra
  static bool IsChoiceItem(int id) {
    switch (g_page) {
@@ -584,6 +660,12 @@ index d2b8fb4..3fef302 100644
    case kPage_Interface: return id == 100;        // velocita' dei dialoghi
    case kPage_General: return id == kGfxInGame + 1 || id == 101;  // display mode, language
    // volume, MSU version, frequency, buffer
+   case kPage_Audio: return id == 0 || id == 4 || id == 9 || id == 10;
+-  case kPage_Controls: return id == 14;          // vibrazione
++  case kPage_Controls: return id == 14 || id == 124;  // vibrazione (+ Android: disposizione)
+   }
+   return false;
+ }
 diff --git a/src/hd_menu.h b/src/hd_menu.h
 index 9e758b9..d00011d 100644
 --- a/src/hd_menu.h
