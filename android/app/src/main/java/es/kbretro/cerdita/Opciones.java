@@ -144,11 +144,11 @@ public class Opciones extends Activity {
         Melodia.pausar();
     }
 
-    // Trucos escondidos: se desbloquean con un código de mando clásico (↑ ↑ ↓ ↓ L R L R B A) o tocando 7 veces
+    // Trucos escondidos: se desbloquean con un código de mando (↓ ↓ ↑ ↑ L R L R ↓ X, elegido por el usuario) o tocando 7 veces
     // «Créditos»; luego salen siempre en General (prefs «trucos»), y también si alguno está puesto en el ini
-    private static final int[] CODIGO = { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L1,
-        KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A };
+    private static final int[] CODIGO = { KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L1,
+        KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_X };
     private int codigo, tragar = -1, toquesCreditos;
 
     private boolean trucosVisibles() {
@@ -166,7 +166,7 @@ public class Opciones extends Activity {
         construir(true);
     }
 
-    /** Sigue el código; true si la tecla es el B o el A del final (no hacen lo suyo: B saldría de Opciones). */
+    /** Sigue el código; true si la tecla es la X del final (se la queda: no hace nada más). */
     private boolean seguirCodigo(KeyEvent e) {
         int k = e.getKeyCode();
         if (k == tragar) {
@@ -175,11 +175,11 @@ public class Opciones extends Activity {
         }
         if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() != 0) return false;
         if (k == CODIGO[codigo]) codigo++;
-        else codigo = k == CODIGO[0] ? (codigo == 2 ? 2 : 1) : 0;   // (↑ ↑ ↑: siguen valiendo los dos últimos)
-        if (codigo < CODIGO.length - 2) return false;
-        if (k != KeyEvent.KEYCODE_BUTTON_B && k != KeyEvent.KEYCODE_BUTTON_A) return false;
+        else codigo = k == CODIGO[0] ? (codigo == 2 ? 2 : 1) : 0;   // (↓ ↓ ↓: siguen valiendo los dos últimos)
+        if (codigo < CODIGO.length) return false;
         tragar = k;
-        if (codigo == CODIGO.length) { codigo = 0; desbloquearTrucos(); }
+        codigo = 0;
+        desbloquearTrucos();
         return true;
     }
 
