@@ -13,7 +13,7 @@ import android.widget.Toast;
  * estados) y dos tarjetas, hacer copia (un .zip donde elijas) y restaurarla.
  */
 public class Backup extends Marco {
-    private static final int EXPORTAR = 1, IMPORTAR = 2;
+    private static final int EXPORTAR = 1, IMPORTAR = 2, REGISTRO = 3;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean ocupado;
     private String trabajando;
@@ -41,6 +41,11 @@ public class Backup extends Marco {
             null, this::importar);
         lista.addView(copia);
         lista.addView(restaurar);
+        // el registro de rendimiento ([Graphics] PerfLog, Opciones → Gráficos) si el juego lo ha escrito
+        if (new java.io.File(Datos.carpeta(this), "rendimiento.txt").length() > 0)
+            lista.addView(tarjeta("◆", false, "Guardar registro de rendimiento",
+                "Guarda rendimiento.txt (lo que tarda cada parte de la imagen, cada medio segundo) donde elijas, "
+                + "para enviarlo.", null, this::guardarRegistro));
         (enfocar == 1 ? restaurar : copia).requestFocus();
     }
 
@@ -52,6 +57,27 @@ public class Backup extends Marco {
         i.setType("application/zip");
         i.putExtra(Intent.EXTRA_TITLE, "zelda-hd-partidas.zip");
         startActivityForResult(i, EXPORTAR);
+    }
+
+    private void guardarRegistro() {
+        if (ocupado) return;
+        enfocar = 2;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TITLE, "rendimiento.txt");
+        startActivityForResult(i, REGISTRO);
+    }
+
+    private String copiarRegistro(Uri uri) throws java.io.IOException {
+        java.io.File f = new java.io.File(Datos.carpeta(this), "rendimiento.txt");
+        try (java.io.InputStream in = new java.io.FileInputStream(f);
+             java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) throw new java.io.IOException("no se puede escribir ahí");
+            byte[] b = new byte[65536];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+        }
+        return "Registro guardado";
     }
 
     private void importar() {
@@ -68,6 +94,7 @@ public class Backup extends Marco {
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (req == EXPORTAR) trabajar("Guardando la copia…", () -> Partidas.exportar(this, uri) + " archivos guardados en la copia");
+        else if (req == REGISTRO) trabajar("Guardando el registro…", () -> copiarRegistro(uri));
         else if (req == IMPORTAR) trabajar("Restaurando…", () -> Partidas.importar(this, uri) + " partidas restauradas");
     }
 

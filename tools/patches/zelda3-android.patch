@@ -1,12 +1,12 @@
 diff --git a/src/config.c b/src/config.c
-index 433b096..e697b53 100644
+index 433b096..1bed865 100644
 --- a/src/config.c
 +++ b/src/config.c
 @@ -353,6 +353,7 @@ static const PlainOption kPlainOptions[] = {
    OPT(1, "OfficialArtwork", official_artwork), OPT(1, "TriforceTitle", triforce_title),
    OPT(1, "DynamicLighting", dynamic_light), OPT(1, "HighRefreshInterpolation", high_refresh),
    OPT(1, "HdText", hd_text), OPT(1, "ModernText", modern_text),
-+  OPT(1, "IntegerScale", integer_scale), OPT(1, "ShowFps", show_fps),
++  OPT(1, "IntegerScale", integer_scale), OPT(1, "ShowFps", show_fps), OPT(1, "PerfLog", perf_log),
    OPT(2, "AlbwMusic", albw_music),
    BIT(4, "SwordAndItemsInteraction", SwordAndItems),
    OPT(4, "ItemOnLR", item_on_lr), OPT(4, "GbaHud", gba_hud),
@@ -42,14 +42,15 @@ index 433b096..e697b53 100644
            nospr = true;
          else if (strcmp(s, "no_visual_fixes") == 0)
 diff --git a/src/config.h b/src/config.h
-index 061ad80..488a141 100644
+index 061ad80..1caa726 100644
 --- a/src/config.h
 +++ b/src/config.h
-@@ -58,6 +58,10 @@ typedef struct Config {
+@@ -58,6 +58,11 @@ typedef struct Config {
    bool sharp_triforce;
    bool new_renderer;
    bool ignore_aspect_ratio;
 +  bool show_fps;  // Cerdita de Leyenda (Android): frames shown per second, top left
++  bool perf_log;  // Cerdita de Leyenda (Android): rendimiento.txt, the times of each half second (main.c)
 +  bool integer_scale;  // Cerdita de Leyenda (Android): pixel perfect, whole multiples of the picture
 +  int8 brightness, contrast;  // Cerdita de Leyenda (Android): -4..4, 0 = as is (opengl.c, DrawTone)
 +  uint8 shader_strength;  // Cerdita de Leyenda (Android): own shaders, 1 light, 2 (or 0) normal, 3 strong
@@ -731,10 +732,10 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..a29049a 100644
+index 2b786da..a55dfdc 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -229,7 +229,96 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -229,7 +229,157 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
@@ -809,18 +810,79 @@ index 2b786da..a29049a 100644
 +// a frame in the last half second (ms x10), under the FPS counter: game, rewind
 +// record, drawing, present (EndDraw: waits for the GPU and the VSync)
 +enum { kDiag_Game, kDiag_Rewind, kDiag_Draw, kDiag_Present, kDiag_Count };
-+static uint64 g_diag_max[kDiag_Count];
++static uint64 g_diag_max[kDiag_Count], g_diag_sum[kDiag_Count];
++static int g_diag_n[kDiag_Count];
 +static int g_diag_shown[kDiag_Count];
 +static void Diag_Add(int part, uint64 t0) {
 +  uint64 d = SDL_GetPerformanceCounter() - t0;
 +  if (d > g_diag_max[part])
 +    g_diag_max[part] = d;
++  g_diag_sum[part] += d, g_diag_n[part]++;
 +}
 +static bool Diag_RunFrame(int inputs) {
 +  uint64 t0 = SDL_GetPerformanceCounter();
 +  bool r = ZeldaRunFrame(inputs);
 +  Diag_Add(kDiag_Game, t0);
 +  return r;
++}
++
++#include <sys/syscall.h>
++#include <sys/system_properties.h>
++void Rewind_Stats(int *count, size_t *bytes);
++// Performance log ([Graphics] PerfLog): a line each half second in
++// rendimiento.txt (the launcher saves it from «Backup»): images shown, game
++// frames, average/slowest ms of each part, the CPU the game runs on and its
++// MHz, the CPU time of the game's thread and the rewind kept
++static FILE *g_perf_log;
++static int g_perf_lines;
++static void PerfLog_Window(double el, int shown) {
++  if (!g_config.perf_log) {
++    if (g_perf_log)
++      fclose(g_perf_log), g_perf_log = NULL;
++    return;
++  }
++  static double t;
++  static int64_t last_cpu;
++  int64_t cpu_ns = ThreadCpuNs();
++  if (!g_perf_log) {
++    g_perf_log = fopen("rendimiento.txt", "w");
++    if (!g_perf_log)
++      return;
++    char model[PROP_VALUE_MAX] = "", maker[PROP_VALUE_MAX] = "", sdk[PROP_VALUE_MAX] = "";
++    __system_property_get("ro.product.manufacturer", maker);
++    __system_property_get("ro.product.model", model);
++    __system_property_get("ro.build.version.sdk", sdk);
++    fprintf(g_perf_log, "# %s %s, Android SDK %s, pantalla %d Hz, fluidez >60 Hz %d, interpolación %d\n",
++            maker, model, sdk, g_display_refresh, g_config.high_refresh, HighRefreshActive());
++    fprintf(g_perf_log, "# s fps juego(n) | juego med/max ms | rebob med/max | dibujo med/max | presentar med/max | cpu MHz | cpu_hilo%% | rebob imgs MB\n");
++    g_perf_lines = 0, t = 0, last_cpu = cpu_ns;
++  }
++  t += el;
++  if (g_perf_lines++ > 40000)  // about 5 h: no more
++    return;
++  double f = 1000.0 / SDL_GetPerformanceFrequency();
++  unsigned cpu = 0;
++  syscall(__NR_getcpu, &cpu, NULL, NULL);
++  int mhz = 0;
++  char path[80];
++  snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%u/cpufreq/scaling_cur_freq", cpu);
++  FILE *fq = fopen(path, "r");
++  if (fq) {
++    if (fscanf(fq, "%d", &mhz) == 1)
++      mhz /= 1000;
++    fclose(fq);
++  }
++  int rw_count = 0;
++  size_t rw_bytes = 0;
++  Rewind_Stats(&rw_count, &rw_bytes);
++  fprintf(g_perf_log, "%.1f %d %d", t, shown, g_diag_n[kDiag_Game]);
++  for (int i = 0; i < kDiag_Count; i++)
++    fprintf(g_perf_log, " | %.1f/%.1f", g_diag_n[i] ? g_diag_sum[i] * f / g_diag_n[i] : 0.0, g_diag_max[i] * f);
++  fprintf(g_perf_log, " | %u %d | %d | %d %d\n", cpu, mhz,
++          (int)((cpu_ns - last_cpu) / (el * 1e7)), rw_count, (int)(rw_bytes >> 20));
++  last_cpu = cpu_ns;
++  if (g_perf_lines % 20 == 0)
++    fflush(g_perf_log);
 +}
 +#endif
 +
@@ -831,7 +893,7 @@ index 2b786da..a29049a 100644
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
    int pitch = 0;
-@@ -253,13 +342,48 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,13 +403,49 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -848,9 +910,10 @@ index 2b786da..a29049a 100644
 +    if (el >= 0.5) {
 +      fps_shown = (int)(fps_frames / el + 0.5);
 +      fps_frames = 0, fps_start = now;
++      PerfLog_Window(el, fps_shown);
 +      for (int i = 0; i < kDiag_Count; i++) {
 +        g_diag_shown[i] = (int)(g_diag_max[i] * 10000 / SDL_GetPerformanceFrequency());
-+        g_diag_max[i] = 0;
++        g_diag_max[i] = 0, g_diag_sum[i] = 0, g_diag_n[i] = 0;
 +      }
 +    }
 +    if (g_config.show_fps && !g_display_perf) {
@@ -880,7 +943,7 @@ index 2b786da..a29049a 100644
  }
  
  static SDL_mutex *g_audio_mutex;
-@@ -419,7 +543,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
+@@ -419,7 +605,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
  // After every game frame with a rewind key: the frame is kept, and the sound
  // played from now on is kept too (g_audio_mutex taken)
  static void RewindRecord(void) {
@@ -894,7 +957,7 @@ index 2b786da..a29049a 100644
    if (!g_hist && g_audiobuffer)
      g_hist = (int16 *)calloc(kHistFrames * 2, sizeof(int16));
  }
-@@ -513,6 +643,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +705,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -902,7 +965,7 @@ index 2b786da..a29049a 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +721,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +783,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -980,7 +1043,7 @@ index 2b786da..a29049a 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +968,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +1030,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -997,9 +1060,9 @@ index 2b786da..a29049a 100644
 +      case SDL_APP_DIDENTERFOREGROUND:
 +        g_port_background = false;
 +        break;
-       }
-     }
- 
++      }
++    }
++
 +    for (int port_cmd; (port_cmd = Zelda3Port_NextCommand()) != kPortCmd_None; ) {
 +      if (port_cmd == kPortCmd_Pause) g_port_paused = true;
 +      else if (port_cmd == kPortCmd_Resume) g_port_paused = false;
@@ -1033,11 +1096,11 @@ index 2b786da..a29049a 100644
 +      if (g_audio_device && !audiopaused) {
 +        audiopaused = true;
 +        SDL_PauseAudioDevice(g_audio_device, 1);
-+      }
+       }
 +      SDL_Delay(16);
 +      continue;
-+    }
-+
+     }
+ 
      bool menu_open = HdMenu_IsOpen();
 +    PlayTime_Frame(g_paused || menu_open);
 +    if (g_port_frames < 90)
@@ -1049,7 +1112,7 @@ index 2b786da..a29049a 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1044,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1106,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -1074,7 +1137,7 @@ index 2b786da..a29049a 100644
        continue;
      }
  
-@@ -855,7 +1115,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1177,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -1086,7 +1149,7 @@ index 2b786da..a29049a 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1161,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1223,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -1098,7 +1161,7 @@ index 2b786da..a29049a 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -927,7 +1195,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1257,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -1110,7 +1173,7 @@ index 2b786da..a29049a 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1265,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1327,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -1120,7 +1183,7 @@ index 2b786da..a29049a 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1780,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1842,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -1133,7 +1196,7 @@ index 2b786da..a29049a 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1873,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1935,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -1143,7 +1206,7 @@ index 2b786da..a29049a 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1884,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1946,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
@@ -1185,16 +1248,16 @@ index 2b786da..a29049a 100644
 +    (*env)->DeleteLocalRef(env, cls);
 +  (*env)->DeleteLocalRef(env, activity);
 +  return r;
- }
- 
++}
++
 +static void Port_Vibrate(int ms, float strength) {
 +  Port_CallJuego("vibrar", "(IF)V", ms, strength);
 +}
 +
 +void Host_PortAction(int action) {
 +  Port_CallJuego("accionPort", "(I)V", action, 0);
-+}
-+
+ }
+ 
 +int Host_PortState(void) {
 +  return Port_CallJuego("estadoPort", "()I", 0, 0);
 +}
@@ -1633,7 +1696,7 @@ index 2d30fc8..7bc460e 100644
    }
    return true;
 diff --git a/src/zelda_rtl.c b/src/zelda_rtl.c
-index 4e36576..012d98b 100644
+index 4e36576..89682fe 100644
 --- a/src/zelda_rtl.c
 +++ b/src/zelda_rtl.c
 @@ -1801,8 +1801,7 @@ int InputStateReadFromFile() {
@@ -1646,7 +1709,7 @@ index 4e36576..012d98b 100644
  };
  
  typedef struct RewindRec {
-@@ -1828,12 +1827,55 @@ static size_t g_rw_anim_at, g_rw_anim_end;
+@@ -1828,12 +1827,60 @@ static size_t g_rw_anim_at, g_rw_anim_end;
  static ByteArray g_rw_anim;
  bool g_rewind_frame;
  
@@ -1666,6 +1729,11 @@ index 4e36576..012d98b 100644
    g_rw[i].data = NULL, g_rw[i].size = 0;
  }
  
++// for the performance log (main.c)
++void Rewind_Stats(int *count, size_t *bytes) {
++  *count = g_rw_count, *bytes = g_rw_bytes;
++}
++
 +static int Rewind_Oldest(void) {
 +  return (g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames;
 +}
@@ -1703,7 +1771,7 @@ index 4e36576..012d98b 100644
  static void Rewind_Clear(void) {
    while (g_rw_count) {
      g_rw_head = (g_rw_head + kRewindFrames - 1) % kRewindFrames;
-@@ -1841,6 +1883,7 @@ static void Rewind_Clear(void) {
+@@ -1841,6 +1888,7 @@ static void Rewind_Clear(void) {
      g_rw_count--;
    }
    g_rw_head = 0;
@@ -1711,7 +1779,7 @@ index 4e36576..012d98b 100644
    g_rw_have_cur = false;
  }
  
-@@ -1927,23 +1970,20 @@ void Rewind_Record(void) {
+@@ -1927,23 +1975,20 @@ void Rewind_Record(void) {
        Rewind_Drop((g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames);
        g_rw_count--;
      }
@@ -1741,7 +1809,7 @@ index 4e36576..012d98b 100644
    }
    ByteArray t = g_rw_cur;
    g_rw_cur = g_rw_new, g_rw_new = t;
-@@ -1974,6 +2014,7 @@ bool Rewind_Step(void) {
+@@ -1974,6 +2019,7 @@ bool Rewind_Step(void) {
    memcpy(g_rw_cur.data + common, r->data + r->patch_size, r->prev_size - common);
    g_rw_cur_log = *r;
    g_rw_cur_log.data = NULL, g_rw_cur_log.size = 0;
@@ -1749,7 +1817,7 @@ index 4e36576..012d98b 100644
    Rewind_Drop(i);
    g_rw_head = i;
    g_rw_count--;
-@@ -2104,6 +2145,7 @@ bool ZeldaRunFrame(int inputs) {
+@@ -2104,6 +2150,7 @@ bool ZeldaRunFrame(int inputs) {
          StateRecorder_RecordPatchByte(&state_recorder, kRam_BugsFixed, &g_ram[kRam_BugsFixed], 1);
        }
  

@@ -360,6 +360,8 @@ public class Opciones extends Activity {
                 o.add(lista(GR, "Brightness", "Brillo", new String[] { "-4", "-3", "-2", "-1", "Normal", "+1", "+2", "+3", "+4" }, new String[] { "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4" }, 4));
                 o.add(lista(GR, "Contrast", "Contraste", new String[] { "-4", "-3", "-2", "-1", "Normal", "+1", "+2", "+3", "+4" }, new String[] { "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4" }, 4));
                 o.add(si(GR, "ShowFps", "Contador de FPS", false));
+                // diagnóstico: el juego escribe rendimiento.txt (main.c, PerfLog_Window); se guarda desde «Backup»
+                o.add(si(GR, "PerfLog", "Registro de rendimiento (se guarda desde Backup)", false));
                 o.add("Estilo y colores");
                 o.add(si(GR, "OfficialArtwork", "Aspecto de las ilustraciones oficiales", false));
                 o.add(si(GR, "BlondLink", "Link rubio", false));
