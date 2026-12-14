@@ -244,6 +244,13 @@ final class Ajustes {
             ini.set("Graphics", "HighRefreshInterpolation", false);
             prefs(c).edit().putBoolean("fluidez_no", true).apply();
         }
+        // Una vez (también al actualizar): los botones del mando por su letra (A acción, B espada, X mapa,
+        // Y objeto), si no se habían cambiado a mano
+        if (!prefs(c).getBoolean("botones_letra", false)) {
+            String m = ini.get("GamepadMap", "Controls", POR_POSICION).replace(" ", "");
+            if (m.equalsIgnoreCase(POR_POSICION.replace(" ", ""))) ini.set("GamepadMap", "Controls", POR_LETRA);
+            prefs(c).edit().putBoolean("botones_letra", true).apply();
+        }
         // Una vez (también al actualizar): en una gráfica MediaTek o inferior, «HD» sin agua mejorada
         if (!prefs(c).getBoolean("agua_mediatek", false)) {
             if (Consola.aguaLigera() && estilo(ini) == HD) estilo(ini, HD);
@@ -294,6 +301,16 @@ final class Ajustes {
         ini.guardar();
     }
 
+    /**
+     * [GamepadMap] Controls (orden: arriba, abajo, izquierda, derecha, Select, Start, A, B, X, Y, L, R del Super
+     * Nintendo; a la derecha, el botón del mando con el nombre de SDL, que en Android sale del código de Android).
+     * POR_POSICION es el de Zelda3 HD: el botón de abajo (A en un mando de Xbox) hace de B del Super Nintendo, como
+     * en su mando. POR_LETRA: cada botón hace lo de su letra (A acción, B espada, X mapa, Y objeto): lo que espera
+     * quien tiene una consola con los botones del Super Nintendo (A a la derecha, B abajo), como la RG477M.
+     */
+    static final String POR_POSICION = "DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb";
+    static final String POR_LETRA = "DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, A, B, X, Y, Lb, Rb";
+
     /** Como «Restaurar teclas predeterminadas» del juego: [KeyMap] y [GamepadMap] de la plantilla de Zelda3 HD. */
     static void restaurarTeclas(Context c, Ini ini) throws IOException {
         java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
@@ -307,6 +324,7 @@ final class Ajustes {
             if (i > 0) ini.set(sec, t.substring(0, i).trim(), t.substring(i + 1).trim());
         }
         r.close();
+        ini.set("GamepadMap", "Controls", POR_LETRA);   // de serie en el port: cada botón, lo de su letra
         ini.guardar();
         prepararIni(c);
     }

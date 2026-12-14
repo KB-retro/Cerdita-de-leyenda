@@ -304,6 +304,18 @@ public class Opciones extends Activity {
         }
     }
 
+    /** Botones A/B/X/Y del mando ([GamepadMap] Controls): por letra o por posición; «Personalizado» si se cambiaron
+     *  en el menú del juego (al elegir otro se pierde ese cambio). */
+    private Op botonesMando() {
+        claves.add(new String[] { "GamepadMap", "Controls" });
+        return new Op("Botones A, B, X e Y del mando", new String[] { "Por letra", "Por posición", "Personalizado" }, () -> {
+            String v = ini.get("GamepadMap", "Controls", Ajustes.POR_LETRA).replace(" ", "");
+            if (v.equalsIgnoreCase(Ajustes.POR_LETRA.replace(" ", ""))) return 0;
+            if (v.equalsIgnoreCase(Ajustes.POR_POSICION.replace(" ", ""))) return 1;
+            return 2;
+        }, i -> ini.set("GamepadMap", "Controls", i == 1 ? Ajustes.POR_POSICION : Ajustes.POR_LETRA));
+    }
+
     private Op lista(String sec, String clave, String nombre, String[] mostrados, String[] valoresIni, int def) {
         claves.add(new String[] { sec, clave });
         return new Op(nombre, mostrados, () -> {
@@ -419,6 +431,7 @@ public class Opciones extends Activity {
             case 4: // Objetos
                 o.add("Selección de objetos");
                 o.add(si(F, "ItemOnX", "Botón X para objetos", false));
+                o.add(normal("Con el menú de objetos (START) abierto, mantén X y elige un objeto: X lo usa. El mapa pasa a SELECT."));
                 o.add(si(F, "ItemSwitchLR", "Cambiar objetos con L y R", false));
                 o.add(si(F, "ItemOnLR", "Botones L y R para objetos", false));
                 o.add(si(F, "ItemSwitchLRLimit", "L/R solo en los 4 primeros objetos", false));
@@ -468,6 +481,9 @@ public class Opciones extends Activity {
                 }
                 break;
             case 6: // Controles (los botones se cambian dentro del juego, en su menú de Controles)
+                o.add(botonesMando());
+                o.add(normal("Por letra: A acción, B espada, X mapa e Y objeto, como dice cada botón. Por posición: como "
+                    + "estaban en el mando de Super Nintendo (con un mando de Xbox, la espada en el botón de abajo)."));
                 o.add(lista(F, "Rumble", "Vibración del mando", new String[] { "Apagado", "Suave", "Media", "Fuerte" }, new String[] { "0", "1", "2", "3" }, 2));
                 o.add(new Accion("Restaurar teclas predeterminadas", () -> {
                     try { Ajustes.restaurarTeclas(this, ini); ini = Ajustes.abrir(this); Toast.makeText(this, "Teclas predeterminadas", Toast.LENGTH_SHORT).show(); }

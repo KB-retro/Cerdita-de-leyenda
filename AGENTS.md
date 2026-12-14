@@ -148,3 +148,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   toma el del mismo punto del fondo (desplazado por la interpolación) o, sprites y HUD, el del mismo punto de pantalla
   si la imagen sin luces (g_pre) coincide; los nuevos (fondo que destapa un sprite, borde) copian el vecino si es agua.
   Más de 1/16 nuevo → cálculo entero. A 120 Hz con mucha agua el agua costaba ~9 ms de 8,3 (RG477M: 70-90 FPS).
+- Mando físico ([GamepadMap] Controls, `Ajustes.POR_LETRA`/`POR_POSICION`): Zelda3 HD asigna por posición de Xbox
+  (abajo = B de SNES); en las consolas con botones de Super Nintendo que mandan la letra (RG477M) A daba espada.
+  De serie «Por letra» (A acción, B espada, X mapa, Y objeto; una vez al actualizar si no se había cambiado, flag
+  botones_letra; también tras restaurar teclas). Opciones → Controles «Botones A, B, X e Y del mando» (letra/posición/
+  personalizado). ItemOnX: mantener X en el menú de objetos y elegir uno (nota en Opciones → Objetos).
