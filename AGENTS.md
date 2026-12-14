@@ -113,7 +113,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   azar a 65-80 y se quedaba). Manifiesto: appCategory=game, isGame. Sin bajadas automáticas de la fluidez (el usuario no las quiere).
 - Contador de FPS: [Graphics] ShowFps (parche main.c: imágenes mostradas por segundo arriba a la izquierda) y debajo (diagnóstico, `Diag_*`)
   lo más lento de cada parte en el último medio segundo, en décimas de ms: juego, grabar rebobinado, dibujo, presentar;
-  [Graphics] PerfLog (Opciones → Gráficos) escribe rendimiento.txt (`PerfLog_Window`: cada medio segundo media/máx de
+  [Graphics] PerfLog (Opciones → Gráficos y menú del juego Gráficos → Imagen, 45) escribe rendimiento.txt (`PerfLog_Window`: cada medio segundo media/máx de
   cada parte, CPU y MHz, CPU del hilo, rebobinado) en la carpeta de datos; «Backup» lo guarda donde elijas.
   menú del juego Gráficos → Imagen (44) y Opciones → Gráficos. Apagado de serie.
 - Vibración de los botones en pantalla: No/Suave/Media/Fuerte en el editor (8.ª línea).
@@ -130,3 +130,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   hundía la RG477M a ~55 FPS.
 - Con >60 Hz y VSync el bucle interpolado no duerme tras dibujar (en Android solo sin VSync): dormir hacía
   parecer ocioso el juego y despertar tarde perdía refrescos.
+- El aviso de rendimiento incluye los hilos de hd_par.c (`HdPar_ThreadIds`: agua, orillas…): el dibujo espera al
+  más lento y en la RG477M el dibujo llegaba a 19 ms (lluvia y agua) con solo el hilo del juego en la sesión.
