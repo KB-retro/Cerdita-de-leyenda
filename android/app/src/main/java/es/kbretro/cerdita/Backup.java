@@ -31,7 +31,8 @@ public class Backup extends Marco {
 
     private void construir() {
         lista.removeAllViews();
-        lista.addView(tarjeta("♥", true, "Tus partidas", Partidas.resumen(this), null, null));
+        // arriba lo que se elige (la selección empieza en «Hacer copia», a la vista); el resumen de las partidas,
+        // largo, debajo: encima empujaba las tarjetas abajo del todo y el foco no se veía o se quedaba en el pie
         if (trabajando != null) lista.addView(nota(trabajando));
         View copia = tarjeta("◆", false, "Hacer copia",
             "Guarda en un .zip, donde elijas, las partidas, «Continuar donde lo dejaste», los estados guardados y el "
@@ -49,7 +50,10 @@ public class Backup extends Marco {
                 + "para enviarlo.", null, this::guardarRegistro);
             lista.addView(registro);
         }
-        (enfocar == 2 && registro != null ? registro : enfocar == 1 ? restaurar : copia).requestFocus();
+        lista.addView(tarjeta("♥", true, "Tus partidas", Partidas.resumen(this), null, null));
+        View foco = enfocar == 2 && registro != null ? registro : enfocar == 1 ? restaurar : copia;
+        foco.requestFocus();
+        lista.post(foco::requestFocus);   // otra vez ya colocada (si no, a veces se quedaba en «✕ Salir»)
     }
 
     private void exportar() {

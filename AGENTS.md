@@ -132,3 +132,10 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   parecer ocioso el juego y despertar tarde perdía refrescos.
 - El aviso de rendimiento incluye los hilos de hd_par.c (`HdPar_ThreadIds`: agua, orillas…): el dibujo espera al
   más lento y en la RG477M el dibujo llegaba a 19 ms (lluvia y agua) con solo el hilo del juego en la sesión.
+- hd_par.c (Android): ayudantes del dibujo solo en los núcleos rápidos (`FastCores`: cpuinfo_max_freq ≥ 75 % del
+  máximo; uno por núcleo rápido menos el del juego, con sched_setaffinity). Con 7 ayudantes en 8 núcleos (4 lentos) la
+  parte del agua en un núcleo lento frenaba toda la imagen: la RG477M bajaba de 120 a ~85 FPS con agua en pantalla
+  (registro: dibujo 6 → 10 ms con el núcleo del juego a 2-3 GHz). El registro anota cada paso de HdWater_Apply
+  (`g_hdw_ticks`, ms por imagen) y los ayudantes.
+- Backup: primero las tarjetas que se eligen (Hacer copia…) y el resumen de partidas al final; el foco se pide otra vez
+  tras colocarlas (antes empezaba abajo del todo).

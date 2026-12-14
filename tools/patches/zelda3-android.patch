@@ -615,33 +615,89 @@ index 9e758b9..d00011d 100644
  bool HdMenu_HandleKey(int code, int mod, bool pressed);
  bool HdMenu_HandlePadButton(int button, bool pressed);
 diff --git a/src/hd_par.c b/src/hd_par.c
-index b34306a..555eca8 100644
+index b34306a..f9691da 100644
 --- a/src/hd_par.c
 +++ b/src/hd_par.c
-@@ -15,6 +15,11 @@ static HdParFunc *g_fn;
+@@ -3,6 +3,9 @@
+ // piccoli delle parti, che ogni thread (anche quello del gioco) prende uno
+ // alla volta finche' ce ne sono: chi trova righe senza acqua ne prende di
+ // piu'. Se SDL non riesce a creare i thread si lavora da soli
++#if defined(__ANDROID__) && !defined(_GNU_SOURCE)
++#define _GNU_SOURCE  // cpu_set_t, sched_setaffinity
++#endif
+ #include <stdint.h>
+ #include <SDL.h>
+ #include "hd_par.h"
+@@ -15,6 +18,45 @@ static HdParFunc *g_fn;
  static void *g_ctx;
  static int g_n, g_pieces;
  static SDL_atomic_t g_next;
 +#if defined(__ANDROID__)
 +#include <unistd.h>
++#include <sched.h>
++#include <stdio.h>
 +static int g_tid[kHdParMaxParts];
 +static SDL_sem *g_started;
++static cpu_set_t g_fast;   // the fast cores (big and prime), for the workers
++static int g_num_fast;
++
++// Cerdita de Leyenda: phones and handhelds mix fast and slow cores (the
++// RG477M: 4 + 4). A part on a slow core held up the whole job (the drawing
++// waits for the slowest part): the water fell from 120 to ~85 FPS. The workers
++// go only on the cores at 75 % or more of the top clock, one per fast core but
++// the game's own
++static int FastCores(void) {
++  int maxf[64], top = 0, n = SDL_GetCPUCount();
++  if (n > 64) n = 64;
++  for (int i = 0; i < n; i++) {
++    char path[96];
++    snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
++    FILE *f = fopen(path, "r");
++    maxf[i] = 0;
++    if (f) {
++      if (fscanf(f, "%d", &maxf[i]) != 1) maxf[i] = 0;
++      fclose(f);
++    }
++    if (maxf[i] > top) top = maxf[i];
++  }
++  CPU_ZERO(&g_fast);
++  g_num_fast = 0;
++  for (int i = 0; i < n && top > 0; i++)
++    if (maxf[i] >= top / 4 * 3)
++    {
++      CPU_SET(i, &g_fast);
++      g_num_fast++;
++    }
++  return top > 0 ? g_num_fast : 0;
++}
 +#endif
  
  static void RunPieces(int part) {
    for (;;) {
-@@ -27,6 +32,10 @@ static void RunPieces(int part) {
+@@ -27,6 +69,12 @@ static void RunPieces(int part) {
  
  static int Worker(void *arg) {
    int i = (int)(intptr_t)arg;
 +#if defined(__ANDROID__)
 +  g_tid[i] = gettid();
++  if (g_num_fast > 0)
++    sched_setaffinity(0, sizeof(g_fast), &g_fast);
 +  SDL_SemPost(g_started);
 +#endif
    for (;;) {
      SDL_SemWait(g_go[i]);
      RunPieces(i + 1);
-@@ -43,6 +52,9 @@ static void Init(void) {
+@@ -38,11 +86,19 @@ static int Worker(void *arg) {
+ static void Init(void) {
+   // lascia un core al gioco e uno al resto (audio, scheda video)
+   int want = SDL_GetCPUCount() - 2;
++#if defined(__ANDROID__)
++  int fast = FastCores();
++  if (fast > 0 && fast < SDL_GetCPUCount())
++    want = fast - 1 > 1 ? fast - 1 : 1;  // all fast cores but the game's (and at least one helper)
++#endif
+   if (want > kHdParMaxParts - 1)
+     want = kHdParMaxParts - 1;
    g_workers = 0;
    if (want <= 0 || !(g_done = SDL_CreateSemaphore(0)))
      return;
@@ -651,7 +707,7 @@ index b34306a..555eca8 100644
    for (int i = 0; i < want; i++) {
      if (!(g_go[i] = SDL_CreateSemaphore(0)))
        break;
-@@ -52,8 +64,25 @@ static void Init(void) {
+@@ -52,7 +108,28 @@ static void Init(void) {
      SDL_DetachThread(t);
      g_workers++;
    }
@@ -660,9 +716,13 @@ index b34306a..555eca8 100644
 +  for (int i = 0; i < g_workers && g_started; i++)
 +    SDL_SemWait(g_started);
 +#endif
- }
- 
++}
++
 +#if defined(__ANDROID__)
++int HdPar_Workers(void) {
++  return g_workers < 0 ? 0 : g_workers;
++}
++
 +int HdPar_ThreadIds(int *out, int max) {
 +  if (g_workers < 0)
 +    Init();
@@ -671,17 +731,16 @@ index b34306a..555eca8 100644
 +    if (g_tid[i] > 0)
 +      out[n++] = g_tid[i];
 +  return n;
-+}
+ }
 +#endif
-+
+ 
  static void Run(HdParFunc *fn, void *ctx, int n, int per_part) {
    if (g_workers < 0)
-     Init();
 diff --git a/src/hd_par.h b/src/hd_par.h
-index ae92862..f310872 100644
+index ae92862..696fd13 100644
 --- a/src/hd_par.h
 +++ b/src/hd_par.h
-@@ -14,5 +14,10 @@ typedef void HdParFunc(void *ctx, int part, int begin, int end);
+@@ -14,5 +14,11 @@ typedef void HdParFunc(void *ctx, int part, int begin, int end);
  void HdPar_For(HdParFunc *fn, void *ctx, int n);
  // un pezzo per parte: per i lavori che costano per pezzo (margini)
  void HdPar_ForParts(HdParFunc *fn, void *ctx, int n);
@@ -689,9 +748,118 @@ index ae92862..f310872 100644
 +// Cerdita de Leyenda: the worker threads' ids (Linux tids, started here if not
 +// yet), for the performance hint of main.c; returns how many
 +int HdPar_ThreadIds(int *out, int max);
++int HdPar_Workers(void);
 +#endif
  
  #endif  // ZELDA3_HD_PAR_H_
+diff --git a/src/hd_water.c b/src/hd_water.c
+index 11540d0..f6c4a68 100644
+--- a/src/hd_water.c
++++ b/src/hd_water.c
+@@ -16,6 +16,9 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include "hd_water.h"
++#if defined(__ANDROID__)
++#include <SDL.h>
++#endif
+ #include "hd_fx.h"
+ #include "hd_par.h"
+ #include "hd_light.h"
+@@ -2561,11 +2564,25 @@ static bool FallLight(const uint8 *pixels, int pitch, int w, int h) {
+   return true;
+ }
+ 
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: time of each step of HdWater_Apply, for the performance
++// log of main.c (summed, the log takes them every half second and resets)
++uint64 g_hdw_ticks[kHdWaterSteps];
++int g_hdw_calls;
++#define WATER_STEP(k) do { uint64 now_ = SDL_GetPerformanceCounter(); g_hdw_ticks[k] += now_ - wt_last; wt_last = now_; } while (0)
++#else
++#define WATER_STEP(k) do {} while (0)
++#endif
++
+ static uint8 g_last_frame;
+ static int g_mist_place = -1;  // stanza o area della nebbia
+ static uint32 g_time;  // frame di gioco con l'effetto attivo (anche nelle aree speciali)
+ 
+ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x, int bias_y) {
++#if defined(__ANDROID__)
++  uint64 wt_last = SDL_GetPerformanceCounter();
++  g_hdw_calls++;
++#endif
+   int mod;
+   g_light_sub = (float)g_hd_light_sub;
+   if (!g_pre_valid || !InScene(&mod)) {
+@@ -2624,6 +2641,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+   HdPar_For(ClassifyRows, &cj, h);
+   g_spr_src_ready = false;  // g_spr is new: the first fill looks for the sources
+   FillSpriteHoles(w, h);
++  WATER_STEP(0);  // classify the picture
+   int n_water = 0, n_fall = 0;
+   float fall_sum[3] = { 0 };
+   for (int p = 0; p < kHdParMaxParts; p++) {
+@@ -2674,6 +2692,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+     ComputeDistance(w, h, 2, 3, dist_done ? 27 : 5);
+     FindWaterColors(w * h, n_water, !outdoors && !see_floor);
+   }
++  WATER_STEP(1);  // islands, first distance, water colours
+   if (n_water && !see_floor) {
+     // nelle caselle d'acqua della riva i pixel che non sono acqua (linee della
+     // riva, pavimento attorno alle vasche) sono attaccati al terreno; i segni
+@@ -2714,11 +2733,13 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+     // (it reads only real pixels and writes only sprite pixels)
+     FillSpriteHoles(w, h);
+   }
++  WATER_STEP(2);  // the real shore
+   KeepSpritesOverWater(w, h, ext);
+   // fino a 27 pixel: piu' in la' l'acqua e' gia' "al largo" (deep = 1)
+   if (!dist_done)
+     ComputeDistance(w, h, 2, 3, 27);
+   BlurWater(w, h);
++  WATER_STEP(3);  // distance and blur
+ 
+   // 1 e 2: acqua
+   if (g_num_see_through)
+@@ -2727,6 +2748,7 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+   HdPar_For(PaintWaterRows, &pj, h);
+   if (g_num_see_through)
+     AddSeeThroughSprites(pixels, pitch, w, h);
++  WATER_STEP(4);  // painting
+ 
+   // 3: cascate
+   g_num_bases = 0;
+@@ -2806,9 +2828,11 @@ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x,
+     }
+   }
+ 
++  WATER_STEP(5);  // waterfalls
+   // 4: nebbia alla base delle cascate
+   UpdateMist(step);
+   DrawMist(pixels, pitch, width, height, cam_x, cam_y, ext, dark_shore);
++  WATER_STEP(6);  // mist
+ }
+ 
+ // Rewind and quick saves (zelda_rtl.c HdAnim_IO): the waves and the mist of the waterfalls
+diff --git a/src/hd_water.h b/src/hd_water.h
+index 418a670..2ef0ae7 100644
+--- a/src/hd_water.h
++++ b/src/hd_water.h
+@@ -15,6 +15,13 @@ void HdWater_AfterRender(struct Ppu *ppu);
+ void HdWater_BeforeEffects(uint8 *pixels, int pitch, int width, int height);
+ // Dopo HdFx_MarkWater: ridisegna l'acqua (layer 7) e le cascate
+ void HdWater_Apply(uint8 *pixels, int pitch, int width, int height, int bias_x, int bias_y);
++#if defined(__ANDROID__)
++// Cerdita de Leyenda: SDL performance-counter ticks spent in each step of
++// HdWater_Apply and how many calls (main.c, performance log)
++enum { kHdWaterSteps = 7 };
++extern uint64 g_hdw_ticks[kHdWaterSteps];
++extern int g_hdw_calls;
++#endif
+ 
+ // Acqua della chiusa (stanza della diga): il gioco la disegna sul piano di
+ // sopra senza cambiare gli attributi delle caselle. Si segnano qui le caselle
 diff --git a/src/hd_world.c b/src/hd_world.c
 index 3c28359..7a3c5ac 100644
 --- a/src/hd_world.c
@@ -817,10 +985,10 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..cfda836 100644
+index 2b786da..53bb801 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -229,7 +229,168 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -229,7 +229,176 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
@@ -838,6 +1006,7 @@ index 2b786da..cfda836 100644
 +#include <dlfcn.h>
 +#include <time.h>
 +#include "hd_par.h"
++#include "hd_water.h"
 +// Cerdita de Leyenda: Android performance hint (Android 13+, libandroid.so,
 +// loaded by hand so older versions still start). Waiting for the VSync, the
 +// game looks idle to the system, which moves it to the slow cores or lowers
@@ -948,9 +1117,10 @@ index 2b786da..cfda836 100644
 +    __system_property_get("ro.product.manufacturer", maker);
 +    __system_property_get("ro.product.model", model);
 +    __system_property_get("ro.build.version.sdk", sdk);
-+    fprintf(g_perf_log, "# %s %s, Android SDK %s, pantalla %d Hz, fluidez >60 Hz %d, interpolación %d, aviso de rendimiento %d hilos, %d núcleos\n",
-+            maker, model, sdk, g_display_refresh, g_config.high_refresh, HighRefreshActive(), g_ph_threads, SDL_GetCPUCount());
-+    fprintf(g_perf_log, "# s fps juego(n) | juego med/max ms | rebob med/max | dibujo med/max | presentar med/max | cpu MHz | cpu_hilo%% | rebob imgs MB\n");
++    fprintf(g_perf_log, "# %s %s, Android SDK %s, pantalla %d Hz, fluidez >60 Hz %d, interpolación %d, aviso de rendimiento %d hilos, %d núcleos, %d ayudantes del dibujo\n",
++            maker, model, sdk, g_display_refresh, g_config.high_refresh, HighRefreshActive(), g_ph_threads, SDL_GetCPUCount(), HdPar_Workers());
++    fprintf(g_perf_log, "# s fps juego(n) | juego med/max ms | rebob med/max | dibujo med/max | presentar med/max | cpu MHz | cpu_hilo%% | rebob imgs MB"
++                        " | agua por imagen ms: clasificar colores riva distancia pintar cascadas niebla\n");
 +    g_perf_lines = 0, t = 0, last_cpu = cpu_ns;
 +  }
 +  t += el;
@@ -974,8 +1144,14 @@ index 2b786da..cfda836 100644
 +  fprintf(g_perf_log, "%.1f %d %d", t, shown, g_diag_n[kDiag_Game]);
 +  for (int i = 0; i < kDiag_Count; i++)
 +    fprintf(g_perf_log, " | %.1f/%.1f", g_diag_n[i] ? g_diag_sum[i] * f / g_diag_n[i] : 0.0, g_diag_max[i] * f);
-+  fprintf(g_perf_log, " | %u %d | %d | %d %d\n", cpu, mhz,
++  fprintf(g_perf_log, " | %u %d | %d | %d %d |", cpu, mhz,
 +          (int)((cpu_ns - last_cpu) / (el * 1e7)), rw_count, (int)(rw_bytes >> 20));
++  for (int i = 0; i < kHdWaterSteps; i++) {
++    fprintf(g_perf_log, " %.2f", g_hdw_calls ? g_hdw_ticks[i] * f / g_hdw_calls : 0.0);
++    g_hdw_ticks[i] = 0;
++  }
++  g_hdw_calls = 0;
++  fprintf(g_perf_log, "\n");
 +  last_cpu = cpu_ns;
 +  if (g_perf_lines % 20 == 0)
 +    fflush(g_perf_log);
@@ -989,7 +1165,7 @@ index 2b786da..cfda836 100644
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
    int pitch = 0;
-@@ -253,13 +414,55 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,13 +422,55 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -1045,7 +1221,7 @@ index 2b786da..cfda836 100644
  }
  
  static SDL_mutex *g_audio_mutex;
-@@ -419,7 +622,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
+@@ -419,7 +630,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
  // After every game frame with a rewind key: the frame is kept, and the sound
  // played from now on is kept too (g_audio_mutex taken)
  static void RewindRecord(void) {
@@ -1059,7 +1235,7 @@ index 2b786da..cfda836 100644
    if (!g_hist && g_audiobuffer)
      g_hist = (int16 *)calloc(kHistFrames * 2, sizeof(int16));
  }
-@@ -513,6 +722,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +730,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -1067,7 +1243,7 @@ index 2b786da..cfda836 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,6 +800,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,6 +808,77 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -1145,7 +1321,7 @@ index 2b786da..cfda836 100644
  #undef main
  int main(int argc, char** argv) {
    argc--, argv++;
-@@ -766,12 +1047,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +1055,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -1214,7 +1390,7 @@ index 2b786da..cfda836 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1123,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1131,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -1239,7 +1415,7 @@ index 2b786da..cfda836 100644
        continue;
      }
  
-@@ -855,7 +1194,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1202,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -1251,7 +1427,7 @@ index 2b786da..cfda836 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1240,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1248,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -1263,7 +1439,7 @@ index 2b786da..cfda836 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -913,7 +1260,14 @@ int main(int argc, char** argv) {
+@@ -913,7 +1268,14 @@ int main(int argc, char** argv) {
        // Se il vsync non e' attivo si evita di occupare la CPU al 100%
        double spent = (SDL_GetPerformanceCounter() - now) / freq;
        double interval = 1.0 / g_display_refresh;
@@ -1278,7 +1454,7 @@ index 2b786da..cfda836 100644
          SDL_Delay((uint32)((interval * 0.5 - spent) * 1000.0));
        continue;
      }
-@@ -927,7 +1281,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1289,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -1290,7 +1466,7 @@ index 2b786da..cfda836 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1351,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1359,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -1300,7 +1476,7 @@ index 2b786da..cfda836 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1866,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +1874,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -1313,7 +1489,7 @@ index 2b786da..cfda836 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +1959,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +1967,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -1323,7 +1499,7 @@ index 2b786da..cfda836 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +1970,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +1978,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
