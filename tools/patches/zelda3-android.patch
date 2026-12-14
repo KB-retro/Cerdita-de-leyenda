@@ -178,6 +178,21 @@ index 0281e9a..ebeb2f8 100644
    }
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
+diff --git a/src/hd_light.c b/src/hd_light.c
+index fdc6fa1..9e77bc0 100644
+--- a/src/hd_light.c
++++ b/src/hd_light.c
+@@ -414,8 +414,8 @@ static bool InRoomView(int wx, int wy) {
+   static bool kept;
+   if (main_module_index != 15 || !kept) {
+     int qx = quadrant_fullsize_x >> 1, qy = quadrant_fullsize_y >> 1;
+-    x0 = room_bounds_x.v[qx], x1 = room_bounds_x.v[qx + 2] + 256;
+-    y0 = room_bounds_y.v[qy], y1 = room_bounds_y.v[qy + 2] + 240;
++    x0 = (int16)room_bounds_x.v[qx], x1 = (int16)room_bounds_x.v[qx + 2] + 256;
++    y0 = (int16)room_bounds_y.v[qy], y1 = (int16)room_bounds_y.v[qy + 2] + 240;  // (Ganon's room: -64)
+     kept = main_module_index != 15;
+   }
+   return wx >= x0 && wx < x1 && wy >= y0 && wy < y1;
 diff --git a/src/hd_menu.c b/src/hd_menu.c
 index d2b8fb4..857a710 100644
 --- a/src/hd_menu.c
@@ -2324,10 +2339,32 @@ index 2d30fc8..7bc460e 100644
    }
    return true;
 diff --git a/src/zelda_rtl.c b/src/zelda_rtl.c
-index 4e36576..cb49d1e 100644
+index 4e36576..ceb3923 100644
 --- a/src/zelda_rtl.c
 +++ b/src/zelda_rtl.c
-@@ -1801,8 +1801,7 @@ int InputStateReadFromFile() {
+@@ -222,8 +222,8 @@ static bool RoomScrollActive(void) {
+ static void RoomScrollBands(int *left, int *right, int *bottom) {
+   int qm = quadrant_fullsize_x >> 1, qy = quadrant_fullsize_y >> 1;
+   int vx = BG2HOFS_copy2 + g_render_bias_x, vy = BG2VOFS_copy2 + g_render_bias_y;
+-  int lo = room_bounds_x.v[qm], hi = room_bounds_x.v[qm + 2];
+-  int ly = room_bounds_y.v[qy], hy = room_bounds_y.v[qy + 2];
++  int lo = (int16)room_bounds_x.v[qm], hi = (int16)room_bounds_x.v[qm + 2];
++  int ly = (int16)room_bounds_y.v[qy], hy = (int16)room_bounds_y.v[qy + 2];
+   int old_lo = g_seam_prev_x0, old_hi = g_seam_prev_x1 - 256, old_hy = g_seam_prev_y1;
+   if (vx < lo) {  // verso destra: la parte vecchia e' a sinistra
+     *left = IntMax(*left, IntMin(vx - old_lo, lo - vx));
+@@ -499,7 +499,9 @@ static void EdgeSettle(int axis, int t) {
+ // the rule of the rooms (the other part of the room stays black)
+ static int EdgeRoomTarget(int gy) {
+   int qy = quadrant_fullsize_y >> 1;
+-  return EdgeLockTarget(1, gy, room_bounds_y.v[qy], room_bounds_y.v[qy + 2]);
++  // (signed: after Ganon dies his room's top bound is -64; read as 65472 the
++  // view went 32728 rows away and Link and the sprites were not drawn)
++  return EdgeLockTarget(1, gy, (int16)room_bounds_y.v[qy], (int16)room_bounds_y.v[qy + 2]);
+ }
+ 
+ static void UpdateEdgeLock(int gx, int gy, bool trans) {
+@@ -1801,8 +1803,7 @@ int InputStateReadFromFile() {
  // current state back into the one before it.
  
  enum {
@@ -2337,7 +2374,7 @@ index 4e36576..cb49d1e 100644
  };
  
  typedef struct RewindRec {
-@@ -1828,12 +1827,62 @@ static size_t g_rw_anim_at, g_rw_anim_end;
+@@ -1828,12 +1829,62 @@ static size_t g_rw_anim_at, g_rw_anim_end;
  static ByteArray g_rw_anim;
  bool g_rewind_frame;
  
@@ -2401,7 +2438,7 @@ index 4e36576..cb49d1e 100644
  static void Rewind_Clear(void) {
    while (g_rw_count) {
      g_rw_head = (g_rw_head + kRewindFrames - 1) % kRewindFrames;
-@@ -1841,6 +1890,7 @@ static void Rewind_Clear(void) {
+@@ -1841,6 +1892,7 @@ static void Rewind_Clear(void) {
      g_rw_count--;
    }
    g_rw_head = 0;
@@ -2409,7 +2446,7 @@ index 4e36576..cb49d1e 100644
    g_rw_have_cur = false;
  }
  
-@@ -1927,23 +1977,20 @@ void Rewind_Record(void) {
+@@ -1927,23 +1979,20 @@ void Rewind_Record(void) {
        Rewind_Drop((g_rw_head + kRewindFrames - g_rw_count) % kRewindFrames);
        g_rw_count--;
      }
@@ -2439,7 +2476,7 @@ index 4e36576..cb49d1e 100644
    }
    ByteArray t = g_rw_cur;
    g_rw_cur = g_rw_new, g_rw_new = t;
-@@ -1974,6 +2021,7 @@ bool Rewind_Step(void) {
+@@ -1974,6 +2023,7 @@ bool Rewind_Step(void) {
    memcpy(g_rw_cur.data + common, r->data + r->patch_size, r->prev_size - common);
    g_rw_cur_log = *r;
    g_rw_cur_log.data = NULL, g_rw_cur_log.size = 0;
@@ -2447,7 +2484,7 @@ index 4e36576..cb49d1e 100644
    Rewind_Drop(i);
    g_rw_head = i;
    g_rw_count--;
-@@ -2104,6 +2152,7 @@ bool ZeldaRunFrame(int inputs) {
+@@ -2104,6 +2154,7 @@ bool ZeldaRunFrame(int inputs) {
          StateRecorder_RecordPatchByte(&state_recorder, kRam_BugsFixed, &g_ram[kRam_BugsFixed], 1);
        }
  
