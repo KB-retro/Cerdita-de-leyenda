@@ -1,6 +1,6 @@
-# Four Swords suave para Zelda HD (Cerdita de Leyenda): los pasos del Four Swords de Zelda3 HD
-# (../foursword) con pinceladas, ombras y contraste más suaves, y un último paso propio (MIT)
-# que lleva la imagen a la pantalla con líneas de escaneo suaves.
+# «Acuarela» para Zelda HD (Cerdita de Leyenda): los pasos del Four Swords de Zelda3 HD
+# (../foursword) con pinceladas, sombras y contraste más suaves, y un último paso propio (MIT)
+# con un toque suave del color de tele y líneas de escaneo suaves.
 shaders = 4
 
 shader0 = ../foursword/01-masks.glsl
@@ -28,7 +28,7 @@ FSAClouds = ../foursword/fsa_clouds.png
 FSAClouds_linear = true
 FSAClouds_wrap_mode = repeat
 
-parameters = "FSA_SHADOW_DARK;FSA_BLOOM_THRESHOLD;FSA_SHADOW_SOFT;FSA_PIXEL_SHARP;FSA_HATCH;FSA_BRUSH_SCALE;FSA_BRUSH_SKIP;FSA_SHADOW;FSA_CLOUDS;FSA_CLOUD_AMOUNT;FSA_CLOUD_WIND;FSA_BLOOM;FSA_SATURATION;FSA_CONTRAST;FSA_KEEP_SPRITES;FSA_KEEP_HUD;FSA_SKIP_MENUS;FSS_LINEAS"
+parameters = "FSA_SHADOW_DARK;FSA_BLOOM_THRESHOLD;FSA_SHADOW_SOFT;FSA_PIXEL_SHARP;FSA_HATCH;FSA_BRUSH_SCALE;FSA_BRUSH_SKIP;FSA_SHADOW;FSA_CLOUDS;FSA_CLOUD_AMOUNT;FSA_CLOUD_WIND;FSA_BLOOM;FSA_SATURATION;FSA_CONTRAST;FSA_KEEP_SPRITES;FSA_KEEP_HUD;FSA_SKIP_MENUS;FSS_LINEAS;FSS_SAT;FSS_CALIDO;FSS_GAMMA;FSS_NEGRO"
 
 # Más suave que el Four Swords normal (entre paréntesis, su valor)
 FSA_PIXEL_SHARP  = 1.80   # (2.50)
@@ -51,3 +51,9 @@ FSA_SKIP_MENUS   = 1.00
 
 # Líneas de escaneo (0 = sin líneas)
 FSS_LINEAS       = 0.30
+
+# Toque de color de tele (el shader «Color de tele» en suave)
+FSS_SAT          = 1.10
+FSS_CALIDO       = 0.03
+FSS_GAMMA        = 1.05
+FSS_NEGRO        = 0.010

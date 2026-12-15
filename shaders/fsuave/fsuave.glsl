@@ -1,12 +1,17 @@
 /*
- * fsuave.glsl - último paso del «Four Swords suave» (Cerdita de Leyenda): lleva a la pantalla la imagen
- * ya pintada (con filtro linear) y le pone líneas de escaneo suaves, una por fila del juego, más
+ * fsuave.glsl - último paso de «Acuarela» (Cerdita de Leyenda): lleva a la pantalla la imagen ya
+ * pintada (con filtro lineal), le da un toque suave del color de tele de tubo (como tele.glsl: algo más
+ * saturado y cálido, gamma de tubo, negro apenas levantado) y líneas de escaneo suaves, una por fila del juego, más
  * flojas en las zonas claras. Con menos de 3 pixeles de pantalla por fila se van apagando (no darían
  * líneas, solo oscurecerían o harían bandas).
  * Código propio, licencia MIT (ver ../LICENSE).
  */
 
 #pragma parameter FSS_LINEAS "Líneas de escaneo" 0.30 0.00 0.80 0.05
+#pragma parameter FSS_SAT    "Saturación (color de tele)" 1.10 0.80 1.60 0.05
+#pragma parameter FSS_CALIDO "Calidez (color de tele)" 0.03 0.00 0.20 0.01
+#pragma parameter FSS_GAMMA  "Gamma (color de tele)" 1.05 0.80 1.40 0.05
+#pragma parameter FSS_NEGRO  "Negro (color de tele)" 0.010 0.000 0.080 0.005
 
 #if defined(VERTEX)
 
@@ -56,8 +61,16 @@ out vec4 FragColor;
 
 #ifdef PARAMETER_UNIFORM
 uniform float FSS_LINEAS;
+uniform float FSS_SAT;
+uniform float FSS_CALIDO;
+uniform float FSS_GAMMA;
+uniform float FSS_NEGRO;
 #else
 #define FSS_LINEAS 0.30
+#define FSS_SAT 1.10
+#define FSS_CALIDO 0.03
+#define FSS_GAMMA 1.05
+#define FSS_NEGRO 0.010
 #endif
 
 uniform sampler2D Texture;
@@ -68,6 +81,12 @@ COMPAT_VARYING vec4 TEX0;
 void main()
 {
     vec3 c = COMPAT_TEXTURE(Texture, TEX0.xy).rgb;
+    // toque de color de tele: saturación, calidez, gamma de tubo y negro de fósforo
+    float g = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(g), c, FSS_SAT);
+    c *= vec3(1.0 + FSS_CALIDO, 1.0 + FSS_CALIDO * 0.3, 1.0 - FSS_CALIDO);
+    c = pow(clamp(c, 0.0, 1.0), vec3(FSS_GAMMA));
+    c = FSS_NEGRO + c * (1.0 - FSS_NEGRO);
     float filas = OrigTextureSize.y > 0.0 ? OrigTextureSize.y : 224.0;
     float porFila = OutputSize.y / filas;  // pixeles de pantalla por fila del juego
     float y = TEX0.y * filas;

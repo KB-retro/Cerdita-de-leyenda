@@ -226,7 +226,7 @@ index fdc6fa1..9e77bc0 100644
    }
    return wx >= x0 && wx < x1 && wy >= y0 && wy < y1;
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..a54ae30 100644
+index d2b8fb4..6b240c3 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -82,6 +82,11 @@ static bool g_menu_modern; // menu col font del testo moderno
@@ -266,7 +266,7 @@ index d2b8fb4..a54ae30 100644
 +    { "Pixel art morbido", "Pixel art suave" },
 +    { "Colore da TV", "Color de tele" },
 +    { "Tubo CRT curvo", "Tele de tubo (CRT)" },
-+    { "Four Swords morbido", "Four Swords suave" },
++    { "Acquerello", "Acuarela" },
 +    { "Immagine", "Imagen" },
 +    { "Scala intera (pixel esatti)", "Escalado entero (p\xc3\xadxeles exactos)" },
 +    { "Contatore FPS", "Contador de FPS" },
@@ -307,7 +307,7 @@ index d2b8fb4..a54ae30 100644
 +    { "Pixel art morbido", "Smooth pixel art" },
 +    { "Colore da TV", "TV colour" },
 +    { "Tubo CRT curvo", "Curved CRT" },
-+    { "Four Swords morbido", "Soft Four Swords" },
++    { "Acquerello", "Watercolour" },
 +    { "Immagine", "Picture" },
 +    { "Scala intera (pixel esatti)", "Integer scaling (exact pixels)" },
 +    { "Contatore FPS", "FPS counter" },
@@ -359,8 +359,8 @@ index d2b8fb4..a54ae30 100644
  static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
-+#if defined(__ANDROID__)  // Cerdita de Leyenda (shaders/fsuave): softer, with soft scanlines
-+  { "Four Swords morbido", "shaders/fsuave/fsuave.glslp" },
++#if defined(__ANDROID__)  // Cerdita de Leyenda (shaders/fsuave): Four Swords softer, TV colour, soft scanlines
++  { "Acquerello", "shaders/fsuave/fsuave.glslp" },
 +#endif
 +#if !defined(__ANDROID__)  // Cerdita de Leyenda: not in the APK (it looked ugly)
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
