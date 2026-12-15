@@ -44,7 +44,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - GLES: arreglos Mali en el parche.
 - Pantalla completa siempre: `Ui.pantallaCompleta` (también al recuperar el foco) y, en el parche, el modo
   «Ventana» del menú del juego pasa a pantalla completa en Android (SDL enseñaba reloj y batería).
-- Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR —código propio, no el de AMD—, LCD, pixel art suave, color de tele):
+- Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR —código propio, no el de AMD—, LCD, pixel art suave, color de tele,
+  tele de tubo `crt/` —curva, haz que engorda con el brillo, máscara RGB, estilo CRT-Geom pero código propio: el de RetroArch es GPL—):
   Gradle los copia con los de Zelda3 HD; en el parche, `kShaders` de hd_menu.c y Opciones.java los listan.
   Textos del menú que salían en italiano: traducidos en kTrEs (parche).
 - Sin Mundo continuo (todos los formatos tienen bandas en Android): se activan las transiciones rápidas (prepararIni y, en el menú, al quitar el
@@ -170,3 +171,5 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - Shader Four Swords (de Zelda3 HD) en OpenGL ES: fsa_common.inc declaraba los uniform en mediump (16 bits en Mali):
   ScrollOffset (miles de píxeles del mundo) iba a saltos de 2-4 px y las pinceladas y nubes temblaban al moverse.
   Parche: COMPAT_PRECISION highp en los dos pasos (glsl_shader.c ya pone precision highp en los fragment de ES).
+- CRT MIT de Zelda3 HD fuera del APK (pedido por el usuario, se veía feo): Gradle lo excluye, hd_menu.c no lo lista en
+  Android, Opciones tampoco y prepararIni pasa a «Ninguno» a quien lo tenía puesto.

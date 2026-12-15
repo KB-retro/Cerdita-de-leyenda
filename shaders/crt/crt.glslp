@@ -1,0 +1,14 @@
+# tele de tubo curva para Zelda HD (Cerdita de Leyenda, MIT): pantalla curvada, líneas de haz, máscara de fósforo.
+shaders = 1
+
+shader0 = crt.glsl
+filter_linear0 = false
+
+parameters = "CRT_CURVA;CRT_ESQUINA;CRT_LINEAS;CRT_MASCARA;CRT_NITIDEZ;CRT_BRILLO"
+
+CRT_CURVA    = 1.00
+CRT_ESQUINA  = 0.03
+CRT_LINEAS   = 0.55
+CRT_MASCARA  = 0.30
+CRT_NITIDEZ  = 3.00
+CRT_BRILLO   = 1.25

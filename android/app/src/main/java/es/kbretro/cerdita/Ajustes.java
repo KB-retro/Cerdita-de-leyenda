@@ -258,6 +258,8 @@ final class Ajustes {
         }
         // el registro de rendimiento ya no está en los ajustes: apagado siempre
         ini.set("Graphics", "PerfLog", false);
+        // el shader CRT MIT ya no viene en el APK (se veía feo): quien lo tenía puesto pasa a ninguno
+        if (ini.get("Graphics", "Shader", "").contains("crt-mit")) ini.set("Graphics", "Shader", "");
         // Una vez (también al actualizar): la música MSU que trae el APK, puesta de serie
         if (!prefs(c).getBoolean("msu_defecto", false) && Datos.formatoMsu(c) != null) {
             setMusica(c, ini, musicaPorDefecto(c));

@@ -60,6 +60,7 @@ android {
 val copiarZelda3Hd by tasks.registering(Sync::class) {
     from("../../third_party/zelda3") {
         include("zelda3.ini", "shaders/**")
+        exclude("shaders/crt-mit/**")  // el CRT MIT no va en el APK (se veía feo)
     }
     // shaders propios (MIT): líneas de escaneo y escalado nítido
     from("../../shaders") {
