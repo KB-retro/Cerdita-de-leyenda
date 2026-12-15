@@ -154,3 +154,22 @@ JNIEXPORT jboolean JNICALL Java_es_kbretro_cerdita_Mapa_nativeMazmorra(JNIEnv *e
   (*env)->SetByteArrayRegion(env, salas, 0, 1000, (const jbyte *)s);
   return JNI_TRUE;
 }
+
+// Mapa moderno de mazmorra de Zelda3 HD (su página Mapa), dibujado por el hilo del juego
+// (main.c, CerditaMapaJuego_*): pide que se siga dibujando y copia la última imagen (ARGB).
+// sitio = píxeles que tiene la segunda pantalla para él (ancho | alto << 16): el juego lo dibuja al
+// mayor tamaño entero que quepa (hasta 4 veces). Devuelve ancho | alto << 16, 0 si no hay (fuera de las
+// mazmorras o aún sin dibujar).
+int CerditaMapaJuego_Copy(uint32 *out, int max, int sitio);
+
+JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativeMapaJuego(JNIEnv *env, jclass cls, jintArray salida, jint sitio) {
+  if (!MapaJugando())
+    return 0;
+  jint n = (*env)->GetArrayLength(env, salida);
+  jint *px = (*env)->GetIntArrayElements(env, salida, NULL);
+  if (!px)
+    return 0;
+  int r = CerditaMapaJuego_Copy((uint32 *)px, n, sitio);
+  (*env)->ReleaseIntArrayElements(env, salida, px, r ? 0 : JNI_ABORT);
+  return r;
+}

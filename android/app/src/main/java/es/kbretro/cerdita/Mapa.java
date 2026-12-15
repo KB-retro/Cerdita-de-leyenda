@@ -40,6 +40,7 @@ final class Mapa {
     static native int nativeObjetivos(int[] salida);
     static native int nativePendientes(int oscuro, int[] salida);
     static native boolean nativeMazmorra(int[] cab, byte[] salas);
+    static native int nativeMapaJuego(int[] pixeles, int sitio);
 
     /** Nombres de las mazmorras (cur_palace_index_x2 / 2). */
     private static final String[] MAZMORRA = {
@@ -53,6 +54,23 @@ final class Mapa {
     /** Se apaga desde la pausa del juego (archivo sin_mapa en la carpeta de datos). */
     static File sinMapa(Context c) { return new File(Datos.carpeta(c), "sin_mapa"); }
     static boolean activado(Context c) { return !sinMapa(c).exists(); }
+
+    /**
+     * En las mazmorras, el mapa moderno de Zelda3 HD (su página «Mapa», la del botón X) en lugar del
+     * nuestro: archivo mapa_juego. Se cambia con R3 (Juego) o tocando la barra de abajo.
+     */
+    private static volatile int estiloJuego = -1;   // -1 sin leer
+    static File archivoEstilo(Context c) { return new File(Datos.carpeta(c), "mapa_juego"); }
+    static boolean estiloJuego(Context c) {
+        if (estiloJuego < 0) estiloJuego = archivoEstilo(c).exists() ? 1 : 0;
+        return estiloJuego == 1;
+    }
+    static void alternarEstilo(Context c) {
+        boolean juego = !estiloJuego(c);
+        estiloJuego = juego ? 1 : 0;
+        File f = archivoEstilo(c);
+        try { if (juego) f.createNewFile(); else f.delete(); } catch (java.io.IOException ignored) { }
+    }
 
     /** Pantalla donde puede ir el mapa: otra que no sea la del juego, ni la principal, ni privada. */
     private static boolean valida(Display d, int propia) {
@@ -91,6 +109,16 @@ final class Mapa {
             int propia = act.getWindowManager().getDefaultDisplay().getDisplayId();
             for (Display d : dm.getDisplays()) if (valida(d, propia)) return true;
             return false;
+        }
+
+        /** ¿Se ve el mapa en la segunda pantalla? */
+        boolean visible() { return ventana != null; }
+
+        /** R3: nuestro mapa de mazmorra o el del juego. */
+        void alternarEstilo() {
+            Mapa.alternarEstilo(act);
+            Ventana v = ventana;
+            if (v != null && v.vista != null) v.vista.invalidate();
         }
 
         /** Tras cambiar la opción: abre o cierra el mapa. */
@@ -139,6 +167,7 @@ final class Mapa {
 
     /** La ventana de la segunda pantalla. */
     static final class Ventana extends Presentation {
+        Vista vista;
         Ventana(Context c, Display d) { super(c, d); }
 
         @Override protected void onCreate(Bundle b) {
@@ -155,7 +184,8 @@ final class Mapa {
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
             }
             setCancelable(false);
-            setContentView(new Vista(getContext()));
+            vista = new Vista(getContext());
+            setContentView(vista);
         }
     }
 
@@ -174,6 +204,10 @@ final class Mapa {
         private int pisoVisto = -1, ultMazmorra = -1;   // piso elegido tocando (-1: el de Link)
         private final RectF[] botonPiso = new RectF[8];
         private final android.graphics.Path forma = new android.graphics.Path();
+        private int[] juegoPx;                          // el mapa del juego (lo dibuja el hilo del juego)
+        private Bitmap juegoBm;
+        private final Paint suave = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final RectF barra = new RectF();        // «Mapa Cerdita | Mapa del juego» (tocar = cambiar)
 
         Vista(Context c) {
             super(c);
@@ -207,9 +241,13 @@ final class Mapa {
             if (modo == 2) {
                 try { enMazmorra = nativeMazmorra(cab, salas); } catch (UnsatisfiedLinkError e) { enMazmorra = false; }
             }
+            barra.setEmpty();
             if (enMazmorra) {
-                dibujarMazmorra(c, w, h, d);
-                postInvalidateDelayed(100);
+                float alto = 34 * d, m = 8 * d;
+                boolean juego = estiloJuego(getContext()) && dibujarMapaJuego(c, w, (int) (h - alto - m), d);
+                if (!juego) dibujarMazmorra(c, w, (int) (h - alto - m), d);
+                dibujarBarra(c, w, h, alto, m, d, juego);
+                postInvalidateDelayed(juego ? 66 : 100);
                 return;
             }
             ultMazmorra = -1;
@@ -361,6 +399,51 @@ final class Mapa {
             p.setStyle(Paint.Style.FILL);
         }
 
+        /** El mapa moderno de Zelda3 HD, tal cual lo dibuja el juego; falso si aún no hay imagen. */
+        private boolean dibujarMapaJuego(Canvas c, int w, int h, float d) {
+            // el juego lo dibuja al mayor tamaño entero que quepa en este sitio (hasta 4 veces); lo que
+            // falte para llenarlo se escala aquí: vale para pantallas 4:3, 16:9, cuadradas…
+            float m = 8 * d;
+            int sw = Math.max(1, (int) (w - 2 * m)), sh = Math.max(1, (int) (h - 2 * m));
+            if (juegoPx == null) juegoPx = new int[1024 * 1024];
+            int r;
+            try { r = nativeMapaJuego(juegoPx, Math.min(sw, 0xffff) | Math.min(sh, 0x7fff) << 16); }
+            catch (UnsatisfiedLinkError e) { return false; }
+            int iw = r & 0xffff, ih = r >>> 16;
+            if (iw == 0 || ih == 0) return false;
+            if (juegoBm == null || juegoBm.getWidth() != iw || juegoBm.getHeight() != ih)
+                juegoBm = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
+            juegoBm.setPixels(juegoPx, 0, iw, 0, 0, iw, ih);
+            float esc = Math.min(sw / (float) iw, sh / (float) ih);
+            // sin suavizar si cabe a un múltiplo entero
+            Paint pinta = esc >= 1 && Math.abs(esc - Math.round(esc)) < 0.02f ? pixel : suave;
+            float dw = iw * esc, dh = ih * esc, x0 = (w - dw) / 2, y0 = m + (h - 2 * m - dh) / 2;
+            src.set(0, 0, iw, ih);
+            dst.set(Math.round(x0), Math.round(y0), Math.round(x0 + dw), Math.round(y0 + dh));
+            c.drawBitmap(juegoBm, src, dst, pinta);
+            return true;
+        }
+
+        /** Barra de abajo: qué mapa se ve (tocar o R3 para cambiar). */
+        private void dibujarBarra(Canvas c, int w, int h, float alto, float m, float d, boolean juego) {
+            float ancho = Math.min(w - 2 * m, 360 * d);
+            barra.set((w - ancho) / 2, h - m - alto, (w + ancho) / 2, h - m);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF141C3A);
+            c.drawRoundRect(barra, alto / 2, alto / 2, p);
+            float mitad = barra.centerX();
+            RectF sel = juego ? new RectF(mitad, barra.top, barra.right, barra.bottom) : new RectF(barra.left, barra.top, mitad, barra.bottom);
+            p.setColor(0xFF2A3C78);
+            c.drawRoundRect(sel, alto / 2, alto / 2, p);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(Math.min(14 * d, alto * 0.42f));
+            float ty = barra.centerY() + p.getTextSize() * 0.35f;
+            p.setColor(juego ? Ui.CREMA : Ui.ORO_CLARO);
+            c.drawText("Mapa Cerdita", (barra.left + mitad) / 2, ty, p);
+            p.setColor(juego ? Ui.ORO_CLARO : Ui.CREMA);
+            c.drawText("Mapa del juego", (mitad + barra.right) / 2, ty, p);
+        }
+
         /** Plano de la mazmorra: rejilla de 5x5 salas por piso, lista de pisos a la izquierda. */
         private void dibujarMazmorra(Canvas c, int w, int h, float d) {
             int maz = cab[0], pisos = cab[1], sotanos = cab[2];
@@ -466,6 +549,12 @@ final class Mapa {
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             if (e.getAction() != android.view.MotionEvent.ACTION_DOWN) return true;
+            if (!barra.isEmpty() && barra.contains(e.getX(), e.getY())) {
+                alternarEstilo(getContext());
+                invalidate();
+                return true;
+            }
+            if (estiloJuego(getContext())) return true;   // el mapa del juego sigue el piso de Link
             for (int i = 0; i < 8; i++) {
                 RectF r = botonPiso[i];
                 if (r != null && r.contains(e.getX(), e.getY())) {

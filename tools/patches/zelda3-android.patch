@@ -225,6 +225,172 @@ index 0281e9a..ebeb2f8 100644
    }
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
+diff --git a/src/hd_inv.c b/src/hd_inv.c
+index a72a62f..413bee2 100644
+--- a/src/hd_inv.c
++++ b/src/hd_inv.c
+@@ -1079,6 +1079,7 @@ static void DrawQuestPage(float x, float y) {
+ // colours of the menu), the dungeon items below and the name of the dungeon
+ // in the bar. The tiles come from the ROM (LoadDungeonMapChr), so the page
+ // draws the same in the item menu and over the dungeon map module.
++// (Cerdita: also alone, for the second screen: HdInv_DrawMapPanel)
+ 
+ enum {
+   kMapColW = 60,      // floors column
+@@ -1262,6 +1263,12 @@ static void MapFloorRange(int *lo, int *hi) {
+     *hi = *lo;
+ }
+ 
++// Cerdita (second screen): 0 all, 1 only what stays still, 2 only what blinks
++// (Link's spot, the corners round his room, the skull), drawn over a copy of 1
++static int g_mj_mode;
++#define MJ_STILL (g_mj_mode != 2)
++#define MJ_BLINK (g_mj_mode != 1)
++
+ static void DrawMapPage(float x, float y) {
+   MapChrLoad();
+   CaptureDungeonIcons();
+@@ -1280,24 +1287,28 @@ static void DrawMapPage(float x, float y) {
+   for (int f = hi; f >= lo; f--) {
+     float fy = top + (hi - f) * (kFloorH + gap), fx = x + kFloorX;
+     bool on = f == g_map_floor;
+-    SlotColor(fx, fy, kFloorW, kFloorH, on ? kColTabOn : kColSlot, on ? 0x6e6e6e : kColSlotHi);
+-    FloorLabel(f, label, sizeof(label));
+-    SmallText(label, fx + floorf((kFloorW - SmallW(label)) / 2.0f), fy + 3, on ? kColTabOnInk : kColInkSoft);
+-    if (f == (int8)dung_cur_floor)
+-      DrawLinkPointing(x + 8, fy + kFloorH / 2.0f);
+-    if (boss && f == boss_floor && blink_on)
++    if (MJ_STILL) {
++      SlotColor(fx, fy, kFloorW, kFloorH, on ? kColTabOn : kColSlot, on ? 0x6e6e6e : kColSlotHi);
++      FloorLabel(f, label, sizeof(label));
++      SmallText(label, fx + floorf((kFloorW - SmallW(label)) / 2.0f), fy + 3, on ? kColTabOnInk : kColInkSoft);
++      if (f == (int8)dung_cur_floor)
++        DrawLinkPointing(x + 8, fy + kFloorH / 2.0f);
++    }
++    if (MJ_BLINK && boss && f == boss_floor && blink_on)
+       DrawSkull(fx + kFloorW + 7, fy + kFloorH / 2.0f);
+     if (on)
+       cur_y = fy;
+   }
+-  Cursor(x + kFloorX, cur_y, kFloorW, kFloorH);
+-  // the floor shown, in the middle of its slot
+   float mx = x + kMapColW, mw = kGridW - kMapColW;
+-  Slot(mx, y, mw, kMapAreaH);
+   float ox = mx + floorf((mw - kFloorMapW) / 2), oy = y + floorf((kMapAreaH - kFloorMapW) / 2);
+-  DrawFloorMap(g_map_floor, ox, oy);
++  if (MJ_STILL) {
++    Cursor(x + kFloorX, cur_y, kFloorW, kFloorH);
++    // the floor shown, in the middle of its slot
++    Slot(mx, y, mw, kMapAreaH);
++    DrawFloorMap(g_map_floor, ox, oy);
++  }
+   int lx, ly;
+-  if (DungeonMap_LinkSpot(&lx, &ly)) {
++  if (MJ_BLINK && DungeonMap_LinkSpot(&lx, &ly)) {
+     // Link's room: four corners around it, his spot blinking inside. As on
+     // the SNES (DungeonMap_DrawLocationMarker) the corners blink on his
+     // floor, white and brown (OBJ palettes 4 and 5) 4 frames each, brown
+@@ -1318,8 +1329,10 @@ static void DrawMapPage(float x, float y) {
+     if (here)
+       DrawLinkSpot(ox + lx - 3, oy + ly - 3);  // where the SNES puts the sprite
+   }
+-  if (boss && boss_floor == g_map_floor && blink_on)
++  if (MJ_BLINK && boss && boss_floor == g_map_floor && blink_on)
+     DrawSkull(ox + bx + 4, oy + by + 4);
++  if (!MJ_STILL)
++    return;
+   // the dungeon items, where the Quest page has them
+   for (int i = 0; i < 3; i++) {
+     float sx = x + i * (kSlot + kGap), sy = y + kQDungeonHead + kHeadH;
+@@ -1505,6 +1518,69 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
+   SideArrow(px + kPanelW, acy, 1);
+ }
+ 
++#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
++// Cerdita (Android): the Map page alone, for the map of the second screen
++// (Mapa.java), in a picture of its own: the panel with its tab, without the
++// game behind and without its shadow. Link's floor; false outside dungeons.
++// Only from the game's thread (it shares the drawing state with the menu)
++void HdInv_MapPanelSize(int *w, int *h) {
++  *w = kPanelW + 8;
++  *h = TabH() + kTabGap + kPanelH + 8;
++}
++
++// What the still part depends on: it is drawn again only when this changes
++uint32 HdInv_MapPanelKey(void) {
++  if (!player_is_indoors || cur_palace_index_x2 >= 28)
++    return 0;
++  uint16 t[100];
++  DungeonMap_FloorTiles((int8)dung_cur_floor, t);
++  int lo, hi;
++  MapFloorRange(&lo, &hi);
++  uint32 h = 2166136261u;
++#define MJ_MIX(v) (h = (h ^ (uint32)(v)) * 16777619u)
++  MJ_MIX(cur_palace_index_x2), MJ_MIX(dung_cur_floor), MJ_MIX(lo), MJ_MIX(hi);
++  MJ_MIX(palette_swap_flag), MJ_MIX(HudEs_Active()), MJ_MIX(HudIt_Active());
++  for (int i = 0; i < 100; i++)
++    MJ_MIX(t[i]);
++  for (int i = 0; i < 3; i++)
++    MJ_MIX(Hud_GetQuestIconTiles(kHudQuest_Map + i) != NULL);
++#undef MJ_MIX
++  return h ? h : 1;
++}
++
++bool HdInv_DrawMapPanel(uint8 *pixels, int pitch, int width, int height, int scale, int mode) {
++  if (!player_is_indoors || cur_palace_index_x2 >= 28)
++    return false;
++  int saved_floor = g_map_floor, saved_arrow = g_arrow;
++  g_map_floor = (int8)dung_cur_floor;
++  g_arrow = 0;
++  g_mj_mode = mode;
++  if (mode != 2) {
++    for (int y = 0; y < height; y++) {
++      uint32 *row = (uint32 *)(pixels + y * pitch);
++      for (int x = 0; x < width; x++)
++        row[x] = 0x04060f;
++    }
++  }
++  g_d = (Dst){ pixels, pitch, width, height, scale, 0, 0, width, height, 1.0f };
++  float cw = (float)width / scale, ch = (float)height / scale;
++  float total = TabH() + kTabGap + kPanelH;
++  float top = floorf((ch - total) / 2);
++  float px = floorf((cw - kPanelW) / 2), py = top + TabH() + kTabGap;
++  if (mode != 2) {
++    DrawTabs(cw / 2, top, true);
++    RoundRect(px, py, kPanelW, kPanelH, 5, 0, kColPanelTop, kColPanelBottom, 1);
++    RoundRect(px + 0.5f, py + 0.5f, kPanelW - 1, kPanelH - 1, 4.5f, 1, kColBorder, kColBorder, 1);
++    RoundRect(px + 1.6f, py + 1.6f, kPanelW - 3.2f, kPanelH - 3.2f, 3.5f, 1.0f / scale, kColInner, kColInner, 0.8f);
++  }
++  DrawPage(kPageMap, px + kPad, py + kPad);
++  g_mj_mode = 0;
++  g_map_floor = saved_floor;
++  g_arrow = saved_arrow;
++  return true;
++}
++#endif
++
+ void HdInv_Draw(uint8 *pixels, int pitch, int width, int height, int scale) {
+   if (HdInv_MapScreen()) {
+     float open = MapOpenAmount();
+diff --git a/src/hd_inv.h b/src/hd_inv.h
+index cb6f76a..9a1efbe 100644
+--- a/src/hd_inv.h
++++ b/src/hd_inv.h
+@@ -41,5 +41,14 @@ bool HdInv_MapHandleInput(void);
+ // From ZeldaDrawPpuFrame before the menu blur: keeps the game frame while
+ // the map opens and puts it back while the map is on
+ void HdInv_MapBackdrop(uint8 *pixels, int pitch, int width, int height);
++#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
++// Cerdita: the Map page alone (Link's floor) for the second screen; its size
++// in SNES pixels. mode 1: what stays still (again when HdInv_MapPanelKey
++// changes, 0 outside dungeons), 2: what blinks, over a copy of 1; 0 both.
++// Only from the game's thread
++void HdInv_MapPanelSize(int *w, int *h);
++uint32 HdInv_MapPanelKey(void);
++bool HdInv_DrawMapPanel(uint8 *pixels, int pitch, int width, int height, int scale, int mode);
++#endif
+ 
+ #endif  // ZELDA3_HD_INV_H_
 diff --git a/src/hd_light.c b/src/hd_light.c
 index fdc6fa1..9e77bc0 100644
 --- a/src/hd_light.c
@@ -1289,10 +1455,20 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..419fd3b 100644
+index 2b786da..827b2a1 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -229,7 +229,176 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -33,6 +33,9 @@
+ #include "hd_art.h"
+ #include "select_file.h"
+ #include "hd_cheats.h"
++#if defined(__ANDROID__)
++#include "hd_inv.h"
++#endif
+ 
+ static bool g_run_without_emu = 0;
+ 
+@@ -229,7 +232,252 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
@@ -1462,6 +1638,82 @@ index 2b786da..419fd3b 100644
 +}
 +#endif
 +
++#if defined(__ANDROID__)
++// Cerdita: the modern dungeon map of Zelda3 HD (its Map page) for the second
++// screen (Mapa.java, Mapa_nativeMapaJuego in port_main.c), as big as the
++// second screen takes it in whole times (at most 4: what is left Java scales).
++// Drawn here, on the game's thread (the page shares its drawing state with the
++// menu), every 4 frames and only while the second screen asks for it: what
++// stays still only when it changes (HdInv_MapPanelKey), what blinks over a copy
++static SDL_mutex *g_mj_mutex;
++static uint32 *g_mj_still, *g_mj_draw, *g_mj_shared;
++static int g_mj_w, g_mj_h, g_mj_ok;
++static uint32 g_mj_key;
++static SDL_atomic_t g_mj_wanted;  // game frames left to keep drawing it
++static SDL_atomic_t g_mj_room;    // room on the second screen: w | h << 16
++
++static void CerditaMapaJuego_Frame(void) {
++  static int n;
++  if (SDL_AtomicGet(&g_mj_wanted) <= 0)
++    return;
++  SDL_AtomicAdd(&g_mj_wanted, -1);
++  if (++n & 3)
++    return;
++  if (!g_mj_mutex && !(g_mj_mutex = SDL_CreateMutex()))
++    return;
++  int room = SDL_AtomicGet(&g_mj_room), rw = room & 0xffff, rh = (unsigned)room >> 16;
++  int pw, ph;
++  HdInv_MapPanelSize(&pw, &ph);
++  int scale = IntMin(rw / pw, rh / ph);
++  scale = scale < 1 ? 1 : scale > 4 ? 4 : scale;
++  int w = pw * scale, h = ph * scale;
++  if (w != g_mj_w || h != g_mj_h) {
++    SDL_LockMutex(g_mj_mutex);
++    free(g_mj_still), free(g_mj_draw), free(g_mj_shared);
++    g_mj_still = malloc(w * h * 4), g_mj_draw = malloc(w * h * 4), g_mj_shared = malloc(w * h * 4);
++    g_mj_w = g_mj_still && g_mj_draw && g_mj_shared ? w : 0, g_mj_h = g_mj_w ? h : 0, g_mj_ok = 0;
++    g_mj_key = 0;
++    SDL_UnlockMutex(g_mj_mutex);
++    if (!g_mj_w)
++      return;
++  }
++  uint32 key = HdInv_MapPanelKey();
++  bool ok = key != 0;
++  if (ok && key != g_mj_key)
++    ok = HdInv_DrawMapPanel((uint8 *)g_mj_still, w * 4, w, h, scale, 1);
++  g_mj_key = ok ? key : 0;
++  if (ok) {
++    memcpy(g_mj_draw, g_mj_still, w * h * 4);
++    ok = HdInv_DrawMapPanel((uint8 *)g_mj_draw, w * 4, w, h, scale, 2);
++  }
++  SDL_LockMutex(g_mj_mutex);
++  if (ok)
++    memcpy(g_mj_shared, g_mj_draw, w * h * 4);
++  g_mj_ok = ok;
++  SDL_UnlockMutex(g_mj_mutex);
++}
++
++// From the second screen's thread, room = the pixels it has for the map
++// (w | h << 16): keeps the map drawn for one more second and copies the last
++// picture (ARGB) into out if it fits. Returns w | h << 16, 0 if there is none
++// (outside dungeons)
++int CerditaMapaJuego_Copy(uint32 *out, int max, int room) {
++  SDL_AtomicSet(&g_mj_room, room);
++  SDL_AtomicSet(&g_mj_wanted, 60);
++  if (!g_mj_mutex)
++    return 0;
++  int r = 0;
++  SDL_LockMutex(g_mj_mutex);
++  if (g_mj_ok && g_mj_w * g_mj_h <= max) {
++    for (int i = 0, n = g_mj_w * g_mj_h; i < n; i++)
++      out[i] = g_mj_shared[i] | 0xff000000;
++    r = g_mj_w | g_mj_h << 16;
++  }
++  SDL_UnlockMutex(g_mj_mutex);
++  return r;
++}
++#endif
++
  static void DrawPpuFrameWithPerf() {
 +#if defined(__ANDROID__)
 +  uint64 diag_t0 = SDL_GetPerformanceCounter();
@@ -1469,7 +1721,7 @@ index 2b786da..419fd3b 100644
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
    int pitch = 0;
-@@ -253,13 +422,52 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,13 +501,53 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -1518,11 +1770,12 @@ index 2b786da..419fd3b 100644
 +    work_start = end;
 +    PerfHint_Frame(1000000000LL / (HighRefreshActive() || MotionClarityActive() ? IntMax(g_display_refresh, 60) : 60), work);
 +  }
++  CerditaMapaJuego_Frame();  // after the present: it does not hold up the frame
 +#endif
  }
  
  static SDL_mutex *g_audio_mutex;
-@@ -419,7 +627,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
+@@ -419,7 +707,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
  // After every game frame with a rewind key: the frame is kept, and the sound
  // played from now on is kept too (g_audio_mutex taken)
  static void RewindRecord(void) {
@@ -1536,7 +1789,7 @@ index 2b786da..419fd3b 100644
    if (!g_hist && g_audiobuffer)
      g_hist = (int16 *)calloc(kHistFrames * 2, sizeof(int16));
  }
-@@ -513,6 +727,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +807,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -1544,7 +1797,7 @@ index 2b786da..419fd3b 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,7 +805,171 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,7 +885,171 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -1716,7 +1969,7 @@ index 2b786da..419fd3b 100644
  int main(int argc, char** argv) {
    argc--, argv++;
    const char *config_file = NULL;
-@@ -720,6 +1099,12 @@ int main(int argc, char** argv) {
+@@ -720,6 +1179,12 @@ int main(int argc, char** argv) {
    if (g_config.autosave)
      HandleCommand(kKeys_Load + 0, true);
  
@@ -1729,7 +1982,7 @@ index 2b786da..419fd3b 100644
    while(g_running) {
      while(SDL_PollEvent(&event)) {
        switch(event.type) {
-@@ -766,12 +1151,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +1231,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -1798,7 +2051,7 @@ index 2b786da..419fd3b 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1227,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1307,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -1823,7 +2076,7 @@ index 2b786da..419fd3b 100644
        continue;
      }
  
-@@ -855,7 +1298,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1378,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -1835,7 +2088,7 @@ index 2b786da..419fd3b 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1344,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1424,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -1847,7 +2100,7 @@ index 2b786da..419fd3b 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -913,7 +1364,14 @@ int main(int argc, char** argv) {
+@@ -913,7 +1444,14 @@ int main(int argc, char** argv) {
        // Se il vsync non e' attivo si evita di occupare la CPU al 100%
        double spent = (SDL_GetPerformanceCounter() - now) / freq;
        double interval = 1.0 / g_display_refresh;
@@ -1862,7 +2115,7 @@ index 2b786da..419fd3b 100644
          SDL_Delay((uint32)((interval * 0.5 - spent) * 1000.0));
        continue;
      }
-@@ -927,7 +1385,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1465,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -1874,7 +2127,7 @@ index 2b786da..419fd3b 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1455,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1535,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -1884,7 +2137,7 @@ index 2b786da..419fd3b 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +1970,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +2050,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -1897,7 +2150,7 @@ index 2b786da..419fd3b 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +2063,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +2143,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -1907,7 +2160,7 @@ index 2b786da..419fd3b 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +2074,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +2154,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
@@ -1918,7 +2171,7 @@ index 2b786da..419fd3b 100644
 -      SDL_GameControllerRumble(gc, (uint16)(low * k * 0xffff), (uint16)(high * k * 0xffff), (uint32)ms);
 +    if (gc && SDL_GameControllerRumble(gc, (uint16)(low * k * 0xffff), (uint16)(high * k * 0xffff), (uint32)ms) == 0)
 +      rumbled = true;
-+  }
+   }
 +#if defined(__ANDROID__)
 +  // Cerdita de Leyenda: no controller that rumbles (touch, or handhelds whose built-in pad has
 +  // no rumble for SDL): the device's own motor, Juego.vibrar(ms, strength)
@@ -1942,15 +2195,15 @@ index 2b786da..419fd3b 100644
 +    if (!strcmp(sig, "(IF)V")) (*env)->CallStaticVoidMethod(env, cls, m, a, f);
 +    else if (!strcmp(sig, "(I)V")) (*env)->CallStaticVoidMethod(env, cls, m, a);
 +    else if (!strcmp(sig, "()I")) r = (*env)->CallStaticIntMethod(env, cls, m);
-   }
++  }
 +  if ((*env)->ExceptionCheck(env))
 +    (*env)->ExceptionClear(env);
 +  if (cls)
 +    (*env)->DeleteLocalRef(env, cls);
 +  (*env)->DeleteLocalRef(env, activity);
 +  return r;
-+}
-+
+ }
+ 
 +static void Port_Vibrate(int ms, float strength) {
 +  Port_CallJuego("vibrar", "(IF)V", ms, strength);
 +}
@@ -1961,8 +2214,8 @@ index 2b786da..419fd3b 100644
 +
 +int Host_PortState(void) {
 +  return Port_CallJuego("estadoPort", "()I", 0, 0);
- }
- 
++}
++
 +void Host_SetIntegerScale(bool on) {
 +  g_config.integer_scale = on;
 +  if (g_renderer)
