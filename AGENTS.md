@@ -175,3 +175,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   Parche: COMPAT_PRECISION highp en los dos pasos (glsl_shader.c ya pone precision highp en los fragment de ES).
 - CRT MIT de Zelda3 HD fuera del APK (pedido por el usuario, se veía feo): Gradle lo excluye, hd_menu.c no lo lista en
   Android, Opciones tampoco y prepararIni pasa a «Ninguno» a quien lo tenía puesto.
+- Carpeta de datos (`Datos.carpeta`): Android/data/…/files si se puede escribir; si no (RG Rotate: EACCES al copiar
+  shaders/LICENSE, carpeta que dejó otra instalación), la interna de la app, y se queda (marca usar_interna). Un fallo
+  copiando shaders ya no impide copiar los datos del juego; sin zelda3_assets.dat se vuelve a preparar.

@@ -35,11 +35,40 @@ final class Datos {
 
     interface Progreso { void avance(String texto); }
 
-    static File carpeta(Context c) {
-        File d = c.getExternalFilesDir(null);
-        if (d == null) d = c.getFilesDir();
-        d.mkdirs();
+    private static File carpeta;
+
+    /**
+     * Android/data/es.kbretro.cerdita/files si se puede escribir en ella; si no (en algunas consolas,
+     * como la RG Rotate, daba EACCES: carpeta que dejó otra instalación con otro usuario), la interna
+     * de la app. Una vez elegida la interna se queda (marca «usar_interna»), para no perder los datos.
+     */
+    static synchronized File carpeta(Context c) {
+        if (carpeta != null) return carpeta;
+        File interna = c.getFilesDir();
+        interna.mkdirs();
+        File marca = new File(interna, "usar_interna");
+        File d = marca.exists() ? null : c.getExternalFilesDir(null);
+        if (d != null && !sePuedeEscribir(d)) d = null;
+        if (d == null) {
+            d = interna;
+            try { marca.createNewFile(); } catch (IOException ignored) {}
+        }
+        carpeta = d;
         return d;
+    }
+
+    private static boolean sePuedeEscribir(File d) {
+        d.mkdirs();
+        File prueba = new File(d, ".prueba");
+        try (FileOutputStream o = new FileOutputStream(prueba)) {
+            o.write(1);
+        } catch (IOException e) {
+            return false;
+        }
+        prueba.delete();
+        File sh = new File(d, "shaders");  // una carpeta vieja de otro usuario también fallaba
+        if (sh.exists() && !(sh.isDirectory() && sh.canWrite())) return false;
+        return true;
     }
 
     static File msu(Context c) { return new File(carpeta(c), "msu"); }
@@ -100,7 +129,8 @@ final class Datos {
 
     /** ¿Hay que copiar lo que trae el APK? (primera vez, o el APK se ha actualizado) */
     static boolean hayQuePreparar(Context c) {
-        return Ajustes.prefs(c).getLong("datos_apk", -1) != versionApk(c);
+        if (Ajustes.prefs(c).getLong("datos_apk", -1) != versionApk(c)) return true;
+        return !hayDatos(c) && enApk(c, ASSETS);  // p. ej. si la carpeta de datos ha cambiado
     }
 
     private static long versionApk(Context c) {
@@ -125,6 +155,7 @@ final class Datos {
             copiar(c.getAssets().open(origen), destino);
             return;
         }
+        if (destino.isFile()) destino.delete();
         destino.mkdirs();
         for (String h : hijos) copiarCarpeta(c, origen + "/" + h, new File(destino, h));
     }
@@ -137,7 +168,12 @@ final class Datos {
         if (!hayQuePreparar(c)) return;
         File dir = carpeta(c);
         p.avance("Preparando los shaders…");
-        copiarCarpeta(c, "zelda3/shaders", new File(dir, "shaders"));
+        try {
+            copiarCarpeta(c, "zelda3/shaders", new File(dir, "shaders"));
+        } catch (IOException e) {
+            // sin shaders el juego va igual (sin filtro): que no impida copiar los datos del juego
+            android.util.Log.w("Cerdita", "shaders", e);
+        }
         if (enApk(c, ASSETS)) {
             p.avance("Preparando los datos del juego…");
             copiar(c.getAssets().open(ASSETS), new File(dir, ASSETS));
@@ -221,12 +257,21 @@ final class Datos {
 
     static void copiar(InputStream in, File destino) throws IOException {
         if (in == null) throw new IOException("No se puede leer el archivo");
+        File padre = destino.getParentFile();
+        if (padre != null) padre.mkdirs();
         File tmp = new File(destino.getPath() + ".part");
+        if (tmp.isDirectory()) borrar(tmp);
         try (InputStream i = in; OutputStream o = new FileOutputStream(tmp)) {
             byte[] buf = new byte[1 << 16];
             for (int n; (n = i.read(buf)) > 0; ) o.write(buf, 0, n);
         }
-        destino.delete();
+        if (destino.isDirectory()) borrar(destino); else destino.delete();
         if (!tmp.renameTo(destino)) throw new IOException("No se pudo guardar " + destino.getName());
+    }
+
+    private static void borrar(File f) {
+        File[] hs = f.listFiles();
+        if (hs != null) for (File h : hs) borrar(h);
+        f.delete();
     }
 }
