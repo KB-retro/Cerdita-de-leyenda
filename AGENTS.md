@@ -62,8 +62,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   parche): la parte fija solo cuando cambia `HdInv_MapPanelKey` (~6 ms a 4x en PC) y lo que parpadea (Link, esquinas,
   calavera) encima de una copia. Tamaño: el mayor entero que quepa en el sitio que da Java (hasta 4x); Java escala el resto
   (4:3, 16:9…). Con lo de nuestro mapa: cofres cerrados con la brújula (`MapChests`, diseño pedido por el usuario: un
-  cofre de pixel art 11x10 por sala, dorado si queda el cofre grande, plateado si alguno guarda una llave —0x24 pequeña,
-  0x32 grande; bit 1 de salas[800]—, de madera si no; con varios, número en una placa con el borde de su color; datos de
+  cofre pequeño de pixel art (7x6, para que se vea la sala) por sala, dorado si queda el cofre grande, plateado si alguno guarda una llave —0x24 pequeña,
+  0x32 grande; bit 1 de salas[800]—, de madera si no; con varios, número en una placa oscura de 5x7 con una raya de su color; datos de
   CerditaMapa_Mazmorra, también en -DCERDITA_RENDER_TOOL), calavera grande y fija en la sala del jefe (`BigSkull`, en lugar
   de la pequeña que parpadea; la de la lista de pisos sigue) y piso elegido tocando su botón (los botones vuelven a Java en pisos[41]; el de Link vuelve a
   seguirle).
