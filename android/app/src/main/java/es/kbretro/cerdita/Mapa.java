@@ -40,7 +40,7 @@ final class Mapa {
     static native int nativeObjetivos(int[] salida);
     static native int nativePendientes(int oscuro, int[] salida);
     static native boolean nativeMazmorra(int[] cab, byte[] salas);
-    static native int nativeMapaJuego(int[] pixeles, int sitio, int piso, int[] pisos);
+    static native int nativeMapaJuego(int[] pixeles, int sitio, int piso, boolean cofres, int[] pisos);
 
     /** Nombres de las mazmorras (cur_palace_index_x2 / 2). */
     private static final String[] MAZMORRA = {
@@ -54,6 +54,9 @@ final class Mapa {
     /** Se apaga desde la pausa del juego (archivo sin_mapa en la carpeta de datos). */
     static File sinMapa(Context c) { return new File(Datos.carpeta(c), "sin_mapa"); }
     static boolean activado(Context c) { return !sinMapa(c).exists(); }
+
+    /** Cofres en el mapa de la mazmorra: se ocultan con su botón (archivo sin_cofres). */
+    static File sinCofres(Context c) { return new File(Datos.carpeta(c), "sin_cofres"); }
 
     /** Pantalla donde puede ir el mapa: otra que no sea la del juego, ni la principal, ni privada. */
     private static boolean valida(Display d, int propia) {
@@ -183,6 +186,8 @@ final class Mapa {
         private final int[] pisosJuego = new int[41];   // botones de los pisos en la imagen del juego
         private int pisoJuego = -128;                   // piso elegido tocando en el del juego (-128: el de Link)
         private float juegoEsc;                         // imagen del juego → pantalla
+        private Boolean cofres;                         // se ven los cofres (sin leer: null)
+        private final RectF botonCofres = new RectF();  // arriba a la derecha del mapa, con la brújula
 
         Vista(Context c) {
             super(c);
@@ -387,7 +392,8 @@ final class Mapa {
             if (juegoPx == null) juegoPx = new int[1024 * 1024];
             int r;
             if (cab[0] != ultMazmorra) { ultMazmorra = cab[0]; pisoJuego = -128; }
-            try { r = nativeMapaJuego(juegoPx, Math.min(sw, 0xffff) | Math.min(sh, 0x7fff) << 16, pisoJuego, pisosJuego); }
+            if (cofres == null) cofres = !sinCofres(getContext()).exists();
+            try { r = nativeMapaJuego(juegoPx, Math.min(sw, 0xffff) | Math.min(sh, 0x7fff) << 16, pisoJuego, cofres, pisosJuego); }
             catch (UnsatisfiedLinkError e) { return false; }
             int iw = r & 0xffff, ih = r >>> 16;
             if (iw == 0 || ih == 0) return false;
@@ -402,11 +408,74 @@ final class Mapa {
             dst.set(Math.round(x0), Math.round(y0), Math.round(x0 + dw), Math.round(y0 + dh));
             c.drawBitmap(juegoBm, src, dst, pinta);
             juegoEsc = esc;
+            // botón de los cofres (solo con la brújula, que es cuando salen)
+            botonCofres.setEmpty();
+            if (cab[4] != 0) {
+                float lado = 40 * d;
+                botonCofres.set(dst.right - lado - 4 * d, dst.top + 4 * d, dst.right - 4 * d, dst.top + 4 * d + lado);
+                dibujarBotonCofres(c, botonCofres, d, cofres);
+            }
             return true;
+        }
+
+        private static final String[] COFRE = {
+            "..OOOOOOO..", ".OTHHHHHTO.", "OTLLLLLLLTO", "OTLLLLLLLTO", "OTTTTKTTTTO",
+            "OTWWKkKWWTO", "OTWWKKKWWTO", "OTWWWWWWWTO", "OTTTTTTTTTO", ".OOOOOOOOO.",
+        };
+
+        /** Botón redondo con el cofre de madera del mapa; apagado y tachado si están ocultos. */
+        private void dibujarBotonCofres(Canvas c, RectF r, float d, boolean on) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? 0xE0182040 : 0xE0101018);
+            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2 * d);
+            p.setColor(on ? Ui.ORO : 0xFF5A5A66);
+            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
+            p.setStyle(Paint.Style.FILL);
+            float px = Math.max(1, (float) Math.floor(r.width() * 0.6f / 11));
+            float x0 = r.centerX() - px * 11 / 2, y0 = r.centerY() - px * 10 / 2;
+            for (int fila = 0; fila < 10; fila++)
+                for (int k = 0; k < 11; k++) {
+                    int col;
+                    switch (COFRE[fila].charAt(k)) {
+                        case 'O': case 'k': col = 0xFF1A0E06; break;
+                        case 'L': col = 0xFFB4703A; break;
+                        case 'H': col = 0xFFD89050; break;
+                        case 'W': col = 0xFF8E5428; break;
+                        case 'T': col = 0xFFF0C048; break;
+                        case 'K': col = 0xFFFFF0B0; break;
+                        default: continue;
+                    }
+                    p.setColor(on ? col : (0xFF000000 | ((col >> 17 & 0x7f) * 0x10101 & 0x7f7f7f)));
+                    c.drawRect(x0 + k * px, y0 + fila * px, x0 + (k + 1) * px, y0 + (fila + 1) * px, p);
+                }
+            if (!on) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(3 * d);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(0xFFE04848);
+                float k = r.width() * 0.28f;
+                c.drawLine(r.centerX() - k, r.centerY() + k, r.centerX() + k, r.centerY() - k, p);
+                p.setStrokeCap(Paint.Cap.BUTT);
+                p.setStyle(Paint.Style.FILL);
+            }
         }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             if (e.getAction() != android.view.MotionEvent.ACTION_DOWN || !mazmorraVista || juegoEsc <= 0) return true;
+            // el botón de los cofres (con un poco de margen para el dedo)
+            if (!botonCofres.isEmpty()) {
+                RectF t = new RectF(botonCofres);
+                t.inset(-8 * getResources().getDisplayMetrics().density, -8 * getResources().getDisplayMetrics().density);
+                if (t.contains(e.getX(), e.getY())) {
+                    cofres = !(cofres == null || cofres);
+                    File f = sinCofres(getContext());
+                    try { if (cofres) f.delete(); else f.createNewFile(); } catch (java.io.IOException ignored) { }
+                    invalidate();
+                    return true;
+                }
+            }
             // en la mazmorra, tocar un piso lo enseña; el de Link vuelve a seguirle
             float ix = (e.getX() - dst.left) / juegoEsc, iy = (e.getY() - dst.top) / juegoEsc;
             int[] b = pisosJuego;

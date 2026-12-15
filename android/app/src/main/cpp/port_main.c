@@ -159,12 +159,13 @@ JNIEXPORT jboolean JNICALL Java_es_kbretro_cerdita_Mapa_nativeMazmorra(JNIEnv *e
 // (main.c, CerditaMapaJuego_*): pide que se siga dibujando y copia la última imagen (ARGB).
 // sitio = píxeles que tiene la segunda pantalla para él (ancho | alto << 16): el juego lo dibuja al
 // mayor tamaño entero que quepa (hasta 4 veces). Devuelve ancho | alto << 16, 0 si no hay (fuera de las
-// mazmorras o aún sin dibujar). piso: el que se quiere ver (-128: el de Link); pisos[41]: sus botones
+// mazmorras o aún sin dibujar). piso: el que se quiere ver (-128: el de Link); cofres: si se ven (botón de
+// la segunda pantalla); pisos[41]: sus botones
 // (cuántos y, por piso: piso, x0, y0, x1, y1 en la imagen).
-int CerditaMapaJuego_Copy(uint32 *out, int max, int sitio, int piso, int *pisos);
+int CerditaMapaJuego_Copy(uint32 *out, int max, int sitio, int piso, int cofres, int *pisos);
 
 JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativeMapaJuego(JNIEnv *env, jclass cls, jintArray salida, jint sitio,
-                                                                    jint piso, jintArray pisos) {
+                                                                    jint piso, jboolean cofres, jintArray pisos) {
   if (!MapaJugando() || (*env)->GetArrayLength(env, pisos) < 41)
     return 0;
   jint n = (*env)->GetArrayLength(env, salida);
@@ -172,7 +173,7 @@ JNIEXPORT jint JNICALL Java_es_kbretro_cerdita_Mapa_nativeMapaJuego(JNIEnv *env,
   if (!px)
     return 0;
   int bot[41];
-  int r = CerditaMapaJuego_Copy((uint32 *)px, n, sitio, piso, bot);
+  int r = CerditaMapaJuego_Copy((uint32 *)px, n, sitio, piso, cofres ? 1 : 0, bot);
   (*env)->ReleaseIntArrayElements(env, salida, px, r ? 0 : JNI_ABORT);
   if (r) {
     jint b[41];

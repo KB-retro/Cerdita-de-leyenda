@@ -226,7 +226,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_inv.c b/src/hd_inv.c
-index a72a62f..1cc1f29 100644
+index a72a62f..8aa644a 100644
 --- a/src/hd_inv.c
 +++ b/src/hd_inv.c
 @@ -1079,6 +1079,7 @@ static void DrawQuestPage(float x, float y) {
@@ -237,7 +237,7 @@ index a72a62f..1cc1f29 100644
  
  enum {
    kMapColW = 60,      // floors column
-@@ -1262,6 +1263,118 @@ static void MapFloorRange(int *lo, int *hi) {
+@@ -1262,6 +1263,123 @@ static void MapFloorRange(int *lo, int *hi) {
      *hi = *lo;
  }
  
@@ -248,21 +248,27 @@ index a72a62f..1cc1f29 100644
 +#define MJ_BLINK (g_mj_mode != 1)
 +#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
 +static bool g_mj_panel;     // drawing the panel of the second screen
++static bool g_mj_chests = true;  // the chests on it (a button of the second screen)
 +static int *g_mj_floors;    // where the floors are (HdInv_DrawMapPanel)
 +int CerditaMapa_Mazmorra(int *cab, uint8 *salas);  // messaging.c
 +
 +// As the map of the second screen of the port did: with the compass, the
-+// chests still closed in each room. One small chest in the middle of the
-+// room, in pixel art (lid, band, the lock): gold for the big chest, silver
++// chests still closed in each room. One chest in the middle of the room, in
++// pixel art (rounded lid, trims, the lock): gold for the big chest, silver
 +// for one with a key (small or big), wood for the rest; with more than one,
-+// how many on a small badge at its top right corner
-+static const char *const kChestArt[6] = {
-+  ".OOOOO.",
-+  "OLHHHLO",
-+  "OTTKTTO",
-+  "OWWkWWO",
-+  "OWWWWWO",
-+  ".OOOOO.",
++// how many on a badge at its top right corner, its rim in the chest's colour.
++// They can be hidden from the second screen (HdInv_MapPanelChests)
++static const char *const kChestArt[10] = {
++  "..OOOOOOO..",
++  ".OTHHHHHTO.",
++  "OTLLLLLLLTO",
++  "OTLLLLLLLTO",
++  "OTTTTKTTTTO",
++  "OTWWKkKWWTO",
++  "OTWWKKKWWTO",
++  "OTWWWWWWWTO",
++  "OTTTTTTTTTO",
++  ".OOOOOOOOO.",
 +};
 +static const uint8 kDigit3x5[10][5] = {
 +  {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,3,1,7}, {5,5,7,1,1},
@@ -290,11 +296,10 @@ index a72a62f..1cc1f29 100644
 +      continue;
 +    int kind = (salas[800 + c] & 1) ? 2 : (salas[800 + c] & 2) ? 1 : 0;
 +    const uint32 *pal = kChestPal[kind];
-+    // small (7x6), so the shape of the room shows round it; with a badge it
-+    // goes a little left and down
-+    int cx = x00 + ((i % 5) * 16 + (n > 1 ? 3 : 4)) * s, cy = y00 + ((i / 5) * 16 + (n > 1 ? 7 : 5)) * s;
-+    for (int r = 0; r < 6; r++)
-+      for (int k = 0; k < 7; k++) {
++    // with a badge the chest goes down and left, to leave it room in the room
++    int cx = x00 + ((i % 5) * 16 + (n > 1 ? 0 : 2)) * s, cy = y00 + ((i / 5) * 16 + (n > 1 ? 6 : 3)) * s;
++    for (int r = 0; r < 10; r++)
++      for (int k = 0; k < 11; k++) {
 +        uint32 col;
 +        switch (kChestArt[r][k]) {
 +        case 'O': col = 0x1a0e06; break;
@@ -309,15 +314,15 @@ index a72a62f..1cc1f29 100644
 +        Block(cx + k * s, cy + r * s, s, col, 1);
 +      }
 +    if (n > 1) {
-+      // badge 5x7 at its top right: dark, round corners, the digit in white
-+      // with a line under it in the chest's colour
-+      int bx = cx + 6 * s, by = cy - 4 * s, d = n > 9 ? 9 : n;
-+      for (int r = 0; r < 7; r++)
-+        for (int k = 0; k < 5; k++) {
-+          if ((r == 0 || r == 6) && (k == 0 || k == 4))
++      // badge 7x9: rim in the chest's colour, dark inside, the digit in white
++      int bx = cx + 9 * s, by = cy - 6 * s, d = n > 9 ? 9 : n;
++      for (int r = 0; r < 9; r++)
++        for (int k = 0; k < 7; k++) {
++          bool rim = r == 0 || r == 8 || k == 0 || k == 6;
++          if ((r == 0 || r == 8) && (k == 0 || k == 6))
 +            continue;  // round corners
-+          bool on = r >= 1 && r <= 5 && k >= 1 && k <= 3 && (kDigit3x5[d][r - 1] >> (3 - k) & 1);
-+          Block(bx + k * s, by + r * s, s, on ? 0xffffff : r == 6 ? pal[5] : 0x14101c, 1);
++          bool on = !rim && r >= 2 && r <= 6 && k >= 2 && k <= 4 && (kDigit3x5[d][r - 2] >> (4 - k) & 1);
++          Block(bx + k * s, by + r * s, s, rim ? pal[5] : on ? 0xffffff : 0x14101c, 1);
 +        }
 +    }
 +  }
@@ -356,7 +361,7 @@ index a72a62f..1cc1f29 100644
  static void DrawMapPage(float x, float y) {
    MapChrLoad();
    CaptureDungeonIcons();
-@@ -1280,24 +1393,39 @@ static void DrawMapPage(float x, float y) {
+@@ -1280,24 +1398,39 @@ static void DrawMapPage(float x, float y) {
    for (int f = hi; f >= lo; f--) {
      float fy = top + (hi - f) * (kFloorH + gap), fx = x + kFloorX;
      bool on = f == g_map_floor;
@@ -397,7 +402,7 @@ index a72a62f..1cc1f29 100644
 +    Slot(mx, y, mw, kMapAreaH);
 +    DrawFloorMap(g_map_floor, ox, oy);
 +#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
-+    if (g_mj_panel)
++    if (g_mj_panel && g_mj_chests)
 +      MapChests(g_map_floor, ox, oy);
 +#endif
 +  }
@@ -407,7 +412,7 @@ index a72a62f..1cc1f29 100644
      // Link's room: four corners around it, his spot blinking inside. As on
      // the SNES (DungeonMap_DrawLocationMarker) the corners blink on his
      // floor, white and brown (OBJ palettes 4 and 5) 4 frames each, brown
-@@ -1318,8 +1446,17 @@ static void DrawMapPage(float x, float y) {
+@@ -1318,8 +1451,17 @@ static void DrawMapPage(float x, float y) {
      if (here)
        DrawLinkSpot(ox + lx - 3, oy + ly - 3);  // where the SNES puts the sprite
    }
@@ -426,7 +431,7 @@ index a72a62f..1cc1f29 100644
    // the dungeon items, where the Quest page has them
    for (int i = 0; i < 3; i++) {
      float sx = x + i * (kSlot + kGap), sy = y + kQDungeonHead + kHeadH;
-@@ -1505,6 +1642,94 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
+@@ -1505,6 +1647,98 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
    SideArrow(px + kPanelW, acy, 1);
  }
  
@@ -447,6 +452,10 @@ index a72a62f..1cc1f29 100644
 +  return floor >= lo && floor <= hi ? floor : (int8)dung_cur_floor;
 +}
 +
++void HdInv_MapPanelChests(bool on) {
++  g_mj_chests = on;
++}
++
 +uint32 HdInv_MapPanelKey(int floor) {
 +  if (!player_is_indoors || cur_palace_index_x2 >= 28)
 +    return 0;
@@ -457,7 +466,7 @@ index a72a62f..1cc1f29 100644
 +  MapFloorRange(&lo, &hi);
 +  uint32 h = 2166136261u;
 +#define MJ_MIX(v) (h = (h ^ (uint32)(v)) * 16777619u)
-+  MJ_MIX(cur_palace_index_x2), MJ_MIX(dung_cur_floor), MJ_MIX(floor), MJ_MIX(lo), MJ_MIX(hi);
++  MJ_MIX(cur_palace_index_x2), MJ_MIX(dung_cur_floor), MJ_MIX(floor), MJ_MIX(lo), MJ_MIX(hi), MJ_MIX(g_mj_chests);
 +  {
 +    static int cab[12];
 +    static uint8 salas[1000];
@@ -522,10 +531,10 @@ index a72a62f..1cc1f29 100644
    if (HdInv_MapScreen()) {
      float open = MapOpenAmount();
 diff --git a/src/hd_inv.h b/src/hd_inv.h
-index cb6f76a..7cec7f3 100644
+index cb6f76a..8ecfc4c 100644
 --- a/src/hd_inv.h
 +++ b/src/hd_inv.h
-@@ -41,5 +41,18 @@ bool HdInv_MapHandleInput(void);
+@@ -41,5 +41,20 @@ bool HdInv_MapHandleInput(void);
  // From ZeldaDrawPpuFrame before the menu blur: keeps the game frame while
  // the map opens and puts it back while the map is on
  void HdInv_MapBackdrop(uint8 *pixels, int pitch, int width, int height);
@@ -539,6 +548,8 @@ index cb6f76a..7cec7f3 100644
 +// game's thread
 +void HdInv_MapPanelSize(int *w, int *h);
 +uint32 HdInv_MapPanelKey(int floor);
++// The chests on it, shown or hidden (a button of the second screen)
++void HdInv_MapPanelChests(bool on);
 +bool HdInv_DrawMapPanel(uint8 *pixels, int pitch, int width, int height, int scale, int mode,
 +                        int floor, int *floors);
 +#endif
@@ -1608,7 +1619,7 @@ index d8f3afd..8062f9a 100644
  
    memcpy(hdma_table_unused, hdma_table_dynamic, 224  * sizeof(uint16));
 diff --git a/src/main.c b/src/main.c
-index 2b786da..3726a3c 100644
+index 2b786da..e941f59 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -33,6 +33,9 @@
@@ -1621,7 +1632,7 @@ index 2b786da..3726a3c 100644
  
  static bool g_run_without_emu = 0;
  
-@@ -229,7 +232,260 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
+@@ -229,7 +232,264 @@ static SDL_HitTestResult HitTestCallback(SDL_Window *win, const SDL_Point *pt, v
    return SDL_HITTEST_NORMAL;
  }
  
@@ -1805,6 +1816,7 @@ index 2b786da..3726a3c 100644
 +static SDL_atomic_t g_mj_wanted;  // game frames left to keep drawing it
 +static SDL_atomic_t g_mj_room;    // room on the second screen: w | h << 16
 +static SDL_atomic_t g_mj_floor;   // floor chosen on the second screen (-128: Link's)
++static SDL_atomic_t g_mj_chests;  // its button: chests shown (1) or hidden (0)
 +static int g_mj_floors[1 + 8 * 5], g_mj_floors_shared[1 + 8 * 5];  // its floor buttons
 +
 +static void CerditaMapaJuego_Frame(void) {
@@ -1833,6 +1845,7 @@ index 2b786da..3726a3c 100644
 +      return;
 +  }
 +  int floor = SDL_AtomicGet(&g_mj_floor);
++  HdInv_MapPanelChests(SDL_AtomicGet(&g_mj_chests) != 0);
 +  uint32 key = HdInv_MapPanelKey(floor);
 +  bool ok = key != 0;
 +  if (ok && key != g_mj_key)
@@ -1852,13 +1865,15 @@ index 2b786da..3726a3c 100644
 +}
 +
 +// From the second screen's thread, room = the pixels it has for the map
-+// (w | h << 16), floor = the floor to show (-128: Link's): keeps the map drawn
++// (w | h << 16), floor = the floor to show (-128: Link's), chests = shown or
++// not: keeps the map drawn
 +// for one more second and copies the last picture (ARGB) into out if it fits,
 +// and its floor buttons into floors (41 ints, as HdInv_DrawMapPanel).
 +// Returns w | h << 16, 0 if there is none (outside dungeons)
-+int CerditaMapaJuego_Copy(uint32 *out, int max, int room, int floor, int *floors) {
++int CerditaMapaJuego_Copy(uint32 *out, int max, int room, int floor, int chests, int *floors) {
 +  SDL_AtomicSet(&g_mj_room, room);
 +  SDL_AtomicSet(&g_mj_floor, floor);
++  SDL_AtomicSet(&g_mj_chests, chests);
 +  SDL_AtomicSet(&g_mj_wanted, 60);
 +  if (!g_mj_mutex)
 +    return 0;
@@ -1882,7 +1897,7 @@ index 2b786da..3726a3c 100644
    int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
    uint8 *pixel_buffer = 0;
    int pitch = 0;
-@@ -253,13 +509,53 @@ static void DrawPpuFrameWithPerf() {
+@@ -253,13 +513,53 @@ static void DrawPpuFrameWithPerf() {
    }
    if (g_display_perf)
      RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
@@ -1936,7 +1951,7 @@ index 2b786da..3726a3c 100644
  }
  
  static SDL_mutex *g_audio_mutex;
-@@ -419,7 +715,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
+@@ -419,7 +719,13 @@ static void TurboAudio_Fill(int16 *out, int frames) {
  // After every game frame with a rewind key: the frame is kept, and the sound
  // played from now on is kept too (g_audio_mutex taken)
  static void RewindRecord(void) {
@@ -1950,7 +1965,7 @@ index 2b786da..3726a3c 100644
    if (!g_hist && g_audiobuffer)
      g_hist = (int16 *)calloc(kHistFrames * 2, sizeof(int16));
  }
-@@ -513,6 +815,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -513,6 +819,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
    g_renderer = renderer;
    if (!g_config.ignore_aspect_ratio)
      SDL_RenderSetLogicalSize(renderer, g_snes_width, g_snes_height);
@@ -1958,7 +1973,7 @@ index 2b786da..3726a3c 100644
    if (g_config.linear_filtering)
      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
  
-@@ -590,7 +893,171 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
+@@ -590,7 +897,171 @@ static const struct RendererFuncs kSdlRendererFuncs  = {
  
  void OpenGLRenderer_Create(struct RendererFuncs *funcs, bool use_opengl_es);
  
@@ -2130,7 +2145,7 @@ index 2b786da..3726a3c 100644
  int main(int argc, char** argv) {
    argc--, argv++;
    const char *config_file = NULL;
-@@ -720,6 +1187,12 @@ int main(int argc, char** argv) {
+@@ -720,6 +1191,12 @@ int main(int argc, char** argv) {
    if (g_config.autosave)
      HandleCommand(kKeys_Load + 0, true);
  
@@ -2143,7 +2158,7 @@ index 2b786da..3726a3c 100644
    while(g_running) {
      while(SDL_PollEvent(&event)) {
        switch(event.type) {
-@@ -766,12 +1239,68 @@ int main(int argc, char** argv) {
+@@ -766,12 +1243,68 @@ int main(int argc, char** argv) {
            HandleInput(event.key.keysym.sym, event.key.keysym.mod, false);
          break;
        case SDL_QUIT:
@@ -2212,7 +2227,7 @@ index 2b786da..3726a3c 100644
      bool rewinding = g_rewind_held && !g_paused && !menu_open;
      HdMenu_SetRewinding(rewinding);
      // col menu opzioni aperto l'audio e' in pausa: e' un menu "sopra" il
-@@ -786,20 +1315,22 @@ int main(int argc, char** argv) {
+@@ -786,20 +1319,22 @@ int main(int argc, char** argv) {
      // l'ultimo frame con il menu sopra (anche in pausa, altrimenti il menu
      // sarebbe aperto ma invisibile)
      if (menu_open) {
@@ -2237,7 +2252,7 @@ index 2b786da..3726a3c 100644
        continue;
      }
  
-@@ -855,7 +1386,11 @@ int main(int argc, char** argv) {
+@@ -855,7 +1390,11 @@ int main(int argc, char** argv) {
            SDL_LockMutex(g_audio_mutex);
            TurboAudio_Set(false);
            StickCircle_Expire();
@@ -2249,7 +2264,7 @@ index 2b786da..3726a3c 100644
            if (RewindBound())
              RewindRecord();
            HdMenu_AfterFrame();
-@@ -897,7 +1432,11 @@ int main(int argc, char** argv) {
+@@ -897,7 +1436,11 @@ int main(int argc, char** argv) {
          SDL_LockMutex(g_audio_mutex);
          TurboAudio_Set(false);
          StickCircle_Expire();
@@ -2261,7 +2276,7 @@ index 2b786da..3726a3c 100644
          if (RewindBound())
            RewindRecord();
          HdMenu_AfterFrame();
-@@ -913,7 +1452,14 @@ int main(int argc, char** argv) {
+@@ -913,7 +1456,14 @@ int main(int argc, char** argv) {
        // Se il vsync non e' attivo si evita di occupare la CPU al 100%
        double spent = (SDL_GetPerformanceCounter() - now) / freq;
        double interval = 1.0 / g_display_refresh;
@@ -2276,7 +2291,7 @@ index 2b786da..3726a3c 100644
          SDL_Delay((uint32)((interval * 0.5 - spent) * 1000.0));
        continue;
      }
-@@ -927,7 +1473,11 @@ int main(int argc, char** argv) {
+@@ -927,7 +1477,11 @@ int main(int argc, char** argv) {
      SDL_LockMutex(g_audio_mutex);
      TurboAudio_Set(g_turbo && g_audiobuffer != NULL);
      StickCircle_Expire();
@@ -2288,7 +2303,7 @@ index 2b786da..3726a3c 100644
      if (RewindBound())
        RewindRecord();
      TurboAudio_Frame();
-@@ -993,6 +1543,9 @@ int main(int argc, char** argv) {
+@@ -993,6 +1547,9 @@ int main(int argc, char** argv) {
    g_renderer_funcs.Destroy();
  
    SDL_DestroyWindow(window);
@@ -2298,7 +2313,7 @@ index 2b786da..3726a3c 100644
    SDL_Quit();
    //SaveConfigFile();
    return 0;
-@@ -1505,6 +2058,12 @@ int Host_GetDisplayMode(void) {
+@@ -1505,6 +2062,12 @@ int Host_GetDisplayMode(void) {
  }
  
  void Host_SetDisplayMode(int mode) {
@@ -2311,7 +2326,7 @@ index 2b786da..3726a3c 100644
    uint32 f = mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP : mode == 2 ? SDL_WINDOW_FULLSCREEN : 0;
    g_win_flags = (g_win_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | f;
    g_config.fullscreen = mode;
-@@ -1592,6 +2151,9 @@ void Host_AdjustVolume(int step) {
+@@ -1592,6 +2155,9 @@ void Host_AdjustVolume(int step) {
    HandleVolumeAdjustment(step);
  }
  
@@ -2321,7 +2336,7 @@ index 2b786da..3726a3c 100644
  void Host_Rumble(float low, float high, int ms) {
    static const float kScale[4] = { 0, 0.4f, 0.7f, 1.0f };
    float k = kScale[g_config.rumble & 3];
-@@ -1600,13 +2162,63 @@ void Host_Rumble(float low, float high, int ms) {
+@@ -1600,13 +2166,63 @@ void Host_Rumble(float low, float high, int ms) {
    low = low < 0 ? 0 : low > 1 ? 1 : low;
    high = high < 0 ? 0 : high > 1 ? 1 : high;
    // tutti i controller aperti (OpenOneGamepad); chi non vibra lo ignora
