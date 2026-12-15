@@ -49,8 +49,8 @@ FSA_KEEP_SPRITES = 1.00
 FSA_KEEP_HUD     = 1.00
 FSA_SKIP_MENUS   = 1.00
 
-# Líneas de escaneo (0 = sin líneas)
-FSS_LINEAS       = 0.30
+# Líneas de escaneo, siempre suaves (la intensidad del shader no las cambia)
+FSS_LINEAS       = 0.18
 
 # Toque de color de tele (el shader «Color de tele» en suave)
 FSS_SAT          = 1.10

@@ -7,7 +7,7 @@
  * Código propio, licencia MIT (ver ../LICENSE).
  */
 
-#pragma parameter FSS_LINEAS "Líneas de escaneo" 0.30 0.00 0.80 0.05
+#pragma parameter FSS_LINEAS "Líneas de escaneo" 0.18 0.00 0.80 0.05
 #pragma parameter FSS_SAT    "Saturación (color de tele)" 1.10 0.80 1.60 0.05
 #pragma parameter FSS_CALIDO "Calidez (color de tele)" 0.03 0.00 0.20 0.01
 #pragma parameter FSS_GAMMA  "Gamma (color de tele)" 1.05 0.80 1.40 0.05
@@ -66,7 +66,7 @@ uniform float FSS_CALIDO;
 uniform float FSS_GAMMA;
 uniform float FSS_NEGRO;
 #else
-#define FSS_LINEAS 0.30
+#define FSS_LINEAS 0.18
 #define FSS_SAT 1.10
 #define FSS_CALIDO 0.03
 #define FSS_GAMMA 1.05
