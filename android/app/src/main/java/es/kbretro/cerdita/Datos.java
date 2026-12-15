@@ -48,7 +48,9 @@ final class Datos {
         interna.mkdirs();
         File marca = new File(interna, "usar_interna");
         File d = marca.exists() ? null : c.getExternalFilesDir(null);
-        if (d != null && !sePuedeEscribir(d)) d = null;
+        // Solo se cambia si allí aún no hay datos del juego (nunca ha funcionado): a quien ya juega no le
+        // afecta aunque la prueba fallase por un momento (y no se separa de sus partidas)
+        if (d != null && !new File(d, ASSETS).isFile() && !sePuedeEscribir(d)) d = null;
         if (d == null) {
             d = interna;
             try { marca.createNewFile(); } catch (IOException ignored) {}
@@ -67,7 +69,15 @@ final class Datos {
         }
         prueba.delete();
         File sh = new File(d, "shaders");  // una carpeta vieja de otro usuario también fallaba
-        if (sh.exists() && !(sh.isDirectory() && sh.canWrite())) return false;
+        if (!sh.exists()) return true;
+        if (!sh.isDirectory()) return false;
+        File p2 = new File(sh, ".prueba");
+        try (FileOutputStream o = new FileOutputStream(p2)) {
+            o.write(1);
+        } catch (IOException e) {
+            return false;
+        }
+        p2.delete();
         return true;
     }
 

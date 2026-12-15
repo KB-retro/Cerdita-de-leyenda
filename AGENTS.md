@@ -176,5 +176,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
 - CRT MIT de Zelda3 HD fuera del APK (pedido por el usuario, se veía feo): Gradle lo excluye, hd_menu.c no lo lista en
   Android, Opciones tampoco y prepararIni pasa a «Ninguno» a quien lo tenía puesto.
 - Carpeta de datos (`Datos.carpeta`): Android/data/…/files si se puede escribir; si no (RG Rotate: EACCES al copiar
-  shaders/LICENSE, carpeta que dejó otra instalación), la interna de la app, y se queda (marca usar_interna). Un fallo
+  shaders/LICENSE, carpeta que dejó otra instalación), la interna de la app, y se queda (marca usar_interna). Solo se prueba si allí no hay zelda3_assets.dat (a quien ya
+  juega no le cambia nada). Un fallo
   copiando shaders ya no impide copiar los datos del juego; sin zelda3_assets.dat se vuelve a preparar.
