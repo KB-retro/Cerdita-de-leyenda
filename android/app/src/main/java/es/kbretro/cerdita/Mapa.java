@@ -40,7 +40,7 @@ final class Mapa {
     static native int nativeObjetivos(int[] salida);
     static native int nativePendientes(int oscuro, int[] salida);
     static native boolean nativeMazmorra(int[] cab, byte[] salas);
-    static native int nativeMapaJuego(int[] pixeles, int sitio);
+    static native int nativeMapaJuego(int[] pixeles, int sitio, int piso, int[] pisos);
 
     /** Nombres de las mazmorras (cur_palace_index_x2 / 2). */
     private static final String[] MAZMORRA = {
@@ -208,6 +208,9 @@ final class Mapa {
         private Bitmap juegoBm;
         private final Paint suave = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF barra = new RectF();        // «Mapa Cerdita | Mapa del juego» (tocar = cambiar)
+        private final int[] pisosJuego = new int[41];   // botones de los pisos en la imagen del juego
+        private int pisoJuego = -128;                   // piso elegido tocando en el del juego (-128: el de Link)
+        private float juegoEsc;                         // imagen del juego → pantalla
 
         Vista(Context c) {
             super(c);
@@ -407,7 +410,8 @@ final class Mapa {
             int sw = Math.max(1, (int) (w - 2 * m)), sh = Math.max(1, (int) (h - 2 * m));
             if (juegoPx == null) juegoPx = new int[1024 * 1024];
             int r;
-            try { r = nativeMapaJuego(juegoPx, Math.min(sw, 0xffff) | Math.min(sh, 0x7fff) << 16); }
+            if (cab[0] != ultMazmorra) { ultMazmorra = cab[0]; pisoVisto = -1; pisoJuego = -128; }
+            try { r = nativeMapaJuego(juegoPx, Math.min(sw, 0xffff) | Math.min(sh, 0x7fff) << 16, pisoJuego, pisosJuego); }
             catch (UnsatisfiedLinkError e) { return false; }
             int iw = r & 0xffff, ih = r >>> 16;
             if (iw == 0 || ih == 0) return false;
@@ -421,6 +425,7 @@ final class Mapa {
             src.set(0, 0, iw, ih);
             dst.set(Math.round(x0), Math.round(y0), Math.round(x0 + dw), Math.round(y0 + dh));
             c.drawBitmap(juegoBm, src, dst, pinta);
+            juegoEsc = esc;
             return true;
         }
 
@@ -554,7 +559,21 @@ final class Mapa {
                 invalidate();
                 return true;
             }
-            if (estiloJuego(getContext())) return true;   // el mapa del juego sigue el piso de Link
+            if (estiloJuego(getContext())) {
+                // tocar un piso lo enseña; el de Link vuelve a seguirle
+                if (juegoEsc <= 0) return true;
+                float ix = (e.getX() - dst.left) / juegoEsc, iy = (e.getY() - dst.top) / juegoEsc;
+                for (int i = 0; i < Math.min(8, pisosJuego[0]); i++) {
+                    int[] b = pisosJuego;
+                    int o = 1 + i * 5;
+                    if (ix >= b[o + 1] && ix < b[o + 3] && iy >= b[o + 2] && iy < b[o + 4]) {
+                        pisoJuego = cab[5] >= 0 && b[o] == cab[5] - cab[2] ? -128 : b[o];
+                        invalidate();
+                        return true;
+                    }
+                }
+                return true;
+            }
             for (int i = 0; i < 8; i++) {
                 RectF r = botonPiso[i];
                 if (r != null && r.contains(e.getX(), e.getY())) {

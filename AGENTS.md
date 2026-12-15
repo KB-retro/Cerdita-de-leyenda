@@ -61,7 +61,9 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   juego» (archivo mapa_juego). Lo dibuja el hilo del juego (main.c `CerditaMapaJuego_*`, tras el present, cada 4 imágenes y
   solo si Mapa lo pide) con `HdInv_DrawMapPanel` (hd_inv.c, parche): la parte fija solo cuando cambia `HdInv_MapPanelKey`
   (~6 ms a 4x en PC) y lo que parpadea (Link, esquinas, calavera) encima de una copia. Tamaño: el mayor entero que quepa en el
-  sitio que da Java (hasta 4x); Java escala el resto (4:3, 16:9…). Sigue el piso de Link.
+  sitio que da Java (hasta 4x); Java escala el resto (4:3, 16:9…). Con lo de nuestro mapa: cofres cerrados con la brújula
+  (`MapChests`, de CerditaMapa_Mazmorra, también en -DCERDITA_RENDER_TOOL) y piso elegido tocando su botón (los botones
+  vuelven a Java en pisos[41]; el de Link vuelve a seguirle).
 - Créditos (Opciones, en este orden, pedido por el usuario): «The Legend of Zelda: A Link to the Past HD Android Edition»
   @Cerebrosolido, Zelda3, Zelda3 HD, Nintendo; sin sección de doble pantalla, solo una línea con el aviso MIT de Dj0-ops al final.
 - Actions solo a mano (workflow_dispatch) o con etiqueta v*: no lanzar compilaciones sin que el usuario lo pida
