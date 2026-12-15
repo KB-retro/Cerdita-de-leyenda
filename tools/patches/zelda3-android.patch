@@ -1,3 +1,35 @@
+diff --git a/shaders/foursword/fsa_common.inc b/shaders/foursword/fsa_common.inc
+index e1cbf25..0253503 100644
+--- a/shaders/foursword/fsa_common.inc
++++ b/shaders/foursword/fsa_common.inc
+@@ -14,7 +14,7 @@
+ #endif
+ 
+ #ifdef GL_ES
+-#define COMPAT_PRECISION mediump
++#define COMPAT_PRECISION highp
+ #else
+ #define COMPAT_PRECISION
+ #endif
+@@ -53,12 +53,13 @@ out vec4 FragColor;
+ #endif
+ 
+ #ifdef GL_ES
+-#ifdef GL_FRAGMENT_PRECISION_HIGH
++// OpenGL ES (Android): highp for the uniforms too. With mediump (16 bits on Mali)
++// ScrollOffset, in world pixels (thousands), kept only steps of 2-4 pixels: the
++// brush strokes and cloud shadows, anchored to the world, shook while moving
++// (zelda3 already puts "precision highp float" before every fragment pass on
++// OpenGL ES; the same precision as the vertex stage, where uniforms are shared)
+ precision highp float;
+-#else
+-precision mediump float;
+-#endif
+-#define COMPAT_PRECISION mediump
++#define COMPAT_PRECISION highp
+ #else
+ #define COMPAT_PRECISION
+ #endif
 diff --git a/src/config.c b/src/config.c
 index 433b096..ecdd2b5 100644
 --- a/src/config.c

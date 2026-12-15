@@ -167,3 +167,6 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   Parche: (int16) en EdgeRoomTarget, RoomScrollBands y hd_light.c. Diagnóstico: workflow `diagnostico.yml` +
   `tools/diagnostico.sh` (-DCERDITA_RENDER_TOOL, main.c: dibuja con y sin las piezas de Link y cuenta los píxeles;
   en esa compilación «4:3» es el de Android) con un estado cifrado en tools/diag/estado.sav.enc (se borra al acabar).
+- Shader Four Swords (de Zelda3 HD) en OpenGL ES: fsa_common.inc declaraba los uniform en mediump (16 bits en Mali):
+  ScrollOffset (miles de píxeles del mundo) iba a saltos de 2-4 px y las pinceladas y nubes temblaban al moverse.
+  Parche: COMPAT_PRECISION highp en los dos pasos (glsl_shader.c ya pone precision highp en los fragment de ES).
