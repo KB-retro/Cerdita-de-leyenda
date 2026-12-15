@@ -2145,7 +2145,7 @@ index c1bb129..a9cee70 100644
 +}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..b3b84a4 100644
+index 2d30fc8..77ed712 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -9,6 +9,9 @@
@@ -2187,7 +2187,7 @@ index 2d30fc8..b3b84a4 100644
    out vec4 FragColor;
    in vec2 TexCoord;
    // texture samplers
-@@ -173,12 +188,65 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
+@@ -173,12 +188,67 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
      printf("%s\n", infolog);
    }
  
@@ -2215,7 +2215,9 @@ index 2d30fc8..b3b84a4 100644
 +    { "tele", "TELE_GAMMA", { 1.05f, 1.10f, 1.18f } }, { "tele", "TELE_NEGRO", { 0.010f, 0.020f, 0.035f } },
 +    { "crt", "CRT_LINEAS", { 0.35f, 0.55f, 0.75f } }, { "crt", "CRT_MASCARA", { 0.15f, 0.30f, 0.45f } },
 +    { "crt", "CRT_CURVA", { 0.60f, 1.00f, 1.40f } }, { "crt", "CRT_BRILLO", { 1.15f, 1.25f, 1.40f } },
++    // Acuarela: only the Four Swords look and the scanlines, never its TV colour
 +    { "fsuave", "FSS_LINEAS", { 0.18f, 0.30f, 0.45f } }, { "fsuave", "FSA_HATCH", { 0.30f, 0.45f, 0.60f } },
++    { "fsuave", "FSA_SHADOW", { 0.20f, 0.30f, 0.40f } },
 +  };
 +  int s = g_config.shader_strength;
 +  s = (s < 1 || s > 3) ? 1 : s - 1;
@@ -2254,7 +2256,7 @@ index 2d30fc8..b3b84a4 100644
  static void OpenGLRenderer_Destroy() {
  }
  
-@@ -501,8 +569,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -501,8 +571,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    if (!*tex)
      glGenTextures(1, tex);
    glBindTexture(GL_TEXTURE_2D, *tex);
@@ -2265,7 +2267,7 @@ index 2d30fc8..b3b84a4 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -521,6 +590,54 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -521,6 +592,54 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    glBindTexture(GL_TEXTURE_2D, g_texture.gl_texture);
  }
  
@@ -2320,7 +2322,7 @@ index 2d30fc8..b3b84a4 100644
  static void OpenGLRenderer_EndDraw() {
    int drawable_width, drawable_height;
  
-@@ -535,18 +652,25 @@ static void OpenGLRenderer_EndDraw() {
+@@ -535,18 +654,25 @@ static void OpenGLRenderer_EndDraw() {
    
    int viewport_width = drawable_width, viewport_height = drawable_height;
  
@@ -2349,7 +2351,7 @@ index 2d30fc8..b3b84a4 100644
    g_mc_view[0] = (float)viewport_x, g_mc_view[1] = (float)viewport_y;
    g_mc_view[2] = (float)viewport_width, g_mc_view[3] = (float)viewport_height;
    g_mc_game[0] = (float)(g_draw_width / game_scale), g_mc_game[1] = (float)lines;
-@@ -556,14 +680,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -556,14 +682,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else
@@ -2367,7 +2369,7 @@ index 2d30fc8..b3b84a4 100644
    }
  
    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-@@ -609,6 +734,8 @@ static void OpenGLRenderer_EndDraw() {
+@@ -609,6 +736,8 @@ static void OpenGLRenderer_EndDraw() {
      DrawOverlay(&g_overlay_texture, overlay_pixels, rx, ry, rw, rh, 4,
                  viewport_x, viewport_y, viewport_width, viewport_height);
  
@@ -2376,7 +2378,7 @@ index 2d30fc8..b3b84a4 100644
    if (compose) {
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
      if (g_config.motion_clarity == 2)
-@@ -642,6 +769,7 @@ bool OpenGLRenderer_ReloadShader(void) {
+@@ -642,6 +771,7 @@ bool OpenGLRenderer_ReloadShader(void) {
    }
    if (g_config.shader && *g_config.shader) {
      g_glsl_shader = GlslShader_CreateFromFile(g_config.shader, g_opengl_es);
