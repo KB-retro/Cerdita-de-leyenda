@@ -226,7 +226,7 @@ index fdc6fa1..9e77bc0 100644
    }
    return wx >= x0 && wx < x1 && wy >= y0 && wy < y1;
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..2e48e89 100644
+index d2b8fb4..a54ae30 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -82,6 +82,11 @@ static bool g_menu_modern; // menu col font del testo moderno
@@ -249,7 +249,7 @@ index d2b8fb4..2e48e89 100644
      { "Azione sugli slot", "Slot action" },
      { "Salva", "Save" },
      { "Carica", "Load" },
-@@ -713,6 +719,32 @@ static const char *Tr(const char *it) {
+@@ -713,6 +719,33 @@ static const char *Tr(const char *it) {
    // Spanish: the names of the GBA version (its dialogues and its ending), the
    // others as in the Spanish translation of pull request #2
    static const char *const kTrEs[][2] = {
@@ -266,6 +266,7 @@ index d2b8fb4..2e48e89 100644
 +    { "Pixel art morbido", "Pixel art suave" },
 +    { "Colore da TV", "Color de tele" },
 +    { "Tubo CRT curvo", "Tele de tubo (CRT)" },
++    { "Four Swords morbido", "Four Swords suave" },
 +    { "Immagine", "Imagen" },
 +    { "Scala intera (pixel esatti)", "Escalado entero (p\xc3\xadxeles exactos)" },
 +    { "Contatore FPS", "Contador de FPS" },
@@ -282,7 +283,7 @@ index d2b8fb4..2e48e89 100644
      { "Transizioni veloci", "Transiciones r\xc3\xa1pidas" },
      { "Mondo continuo", "Mundo continuo" },
      { "HUD moderno", "HUD moderno" },
-@@ -821,6 +853,7 @@ static const char *Tr(const char *it) {
+@@ -821,6 +854,7 @@ static const char *Tr(const char *it) {
      { "Riavvolgi", "Rebobinar" },
      { "Riavvolgimento", "Rebobinando" },
      { "Vibrazione del controller", "Vibraci\xc3\xb3n del mando" },
@@ -290,7 +291,7 @@ index d2b8fb4..2e48e89 100644
      { "Azione sugli slot", "Acci\xc3\xb3n en la ranura" },
      { "Salva", "Guardar" },
      { "Carica", "Cargar" },
-@@ -884,6 +917,31 @@ static const char *Tr(const char *it) {
+@@ -884,6 +918,32 @@ static const char *Tr(const char *it) {
      { "Canali", "Canales" },
      { "Riprendi MSU", "Reanudar MSU" },
      { "Muto", "Silencio" },
@@ -306,6 +307,7 @@ index d2b8fb4..2e48e89 100644
 +    { "Pixel art morbido", "Smooth pixel art" },
 +    { "Colore da TV", "TV colour" },
 +    { "Tubo CRT curvo", "Curved CRT" },
++    { "Four Swords morbido", "Soft Four Swords" },
 +    { "Immagine", "Picture" },
 +    { "Scala intera (pixel esatti)", "Integer scaling (exact pixels)" },
 +    { "Contatore FPS", "FPS counter" },
@@ -322,7 +324,7 @@ index d2b8fb4..2e48e89 100644
    };
    if (HudIt_Active())
      return it;
-@@ -898,9 +956,15 @@ static const char *Tr(const char *it) {
+@@ -898,9 +958,15 @@ static const char *Tr(const char *it) {
    return it;
  }
  
@@ -338,7 +340,7 @@ index d2b8fb4..2e48e89 100644
  }
  
  static void AddIni(IniValue *v, int *n, const char *section, const char *key, const char *fmt, int value) {
-@@ -963,6 +1027,14 @@ static void SaveSettings() {
+@@ -963,6 +1029,14 @@ static void SaveSettings() {
    AddIni(v, &n, "[Graphics]", "HdText", "%d", g_config.hd_text);
    AddIni(v, &n, "[Graphics]", "ModernText", "%d", g_config.modern_text);
    AddIniStr(v, &n, "[Graphics]", "Shader", g_config.shader ? g_config.shader : "");
@@ -353,10 +355,13 @@ index d2b8fb4..2e48e89 100644
    if (g_config.shader_custom && *g_config.shader_custom)
      AddIniStr(v, &n, "[Graphics]", "ShaderCustom", g_config.shader_custom);
    AddIni(v, &n, "[Graphics]", "OfficialArtwork", "%d", g_config.official_artwork);
-@@ -1109,7 +1181,18 @@ typedef struct {
+@@ -1109,7 +1183,21 @@ typedef struct {
  static const ShaderChoice kShaders[] = {
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
++#if defined(__ANDROID__)  // Cerdita de Leyenda (shaders/fsuave): softer, with soft scanlines
++  { "Four Swords morbido", "shaders/fsuave/fsuave.glslp" },
++#endif
 +#if !defined(__ANDROID__)  // Cerdita de Leyenda: not in the APK (it looked ugly)
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
 +#endif
@@ -372,7 +377,7 @@ index d2b8fb4..2e48e89 100644
  };
  enum { kShaderCount = (int)countof(kShaders), kShaderCustom = kShaderCount };
  
-@@ -1143,6 +1226,9 @@ static const char *ShaderName(const char *path) {
+@@ -1143,6 +1231,9 @@ static const char *ShaderName(const char *path) {
  
  // Options that cannot be changed right now are not listed, so Activate
  // never receives them (DoAction rebuilds the list just before it)
@@ -382,7 +387,7 @@ index d2b8fb4..2e48e89 100644
  static bool GfxAvailable(int id) {
    if (!g_config.new_renderer && (id == 2 || id == 5 || id == 6 || (id >= 7 && id <= 17) || id == 23 || id == 24))
      return false;  // servono gli strati e lo spostamento della vista
-@@ -1154,7 +1240,15 @@ static bool GfxAvailable(int id) {
+@@ -1154,7 +1245,15 @@ static bool GfxAvailable(int id) {
      return false;  // Link biondo: non con un Link personalizzato
    if (id == 11 && (g_config.features0 & kFeatures0_DimFlashes))
      return false;  // pioggia e lampi: non con meno flash VC (con GBA si')
@@ -399,7 +404,7 @@ index d2b8fb4..2e48e89 100644
      return false;  // suggerimenti dei tasti: solo schermo largo
    return true;
  }
-@@ -1223,7 +1317,24 @@ static void AddGfx(int id, int off) {
+@@ -1223,7 +1322,24 @@ static void AddGfx(int id, int off) {
    case 24: label = "Triforza e cristalli in 3D", value = YesNo(g_config.sharp_triforce); break;
    case 3: label = "Prestazioni nel titolo", value = YesNo(g_config.display_perf_title); break;
    case 25: label = "VSync", value = YesNo(g_config.vsync); break;
@@ -425,7 +430,7 @@ index d2b8fb4..2e48e89 100644
    case 4: label = "Testo nitido nei dialoghi", value = YesNo(g_config.hd_text); break;
    case 22: label = "Testo moderno", value = YesNo(g_config.modern_text); break;
    case 5: label = "Fluidit\xc3\xa0 oltre i 60 Hz", value = YesNo(g_config.high_refresh); break;
-@@ -1272,6 +1383,9 @@ static void BuildItemsRaw(void) {
+@@ -1272,6 +1388,9 @@ static void BuildItemsRaw(void) {
      AddItem(kPage_Audio, "Audio", ">");
      AddItem(kPage_Controls, "Controlli", ">");
      AddItem(kPage_Saves, "Salvataggi", ">");
@@ -435,7 +440,7 @@ index d2b8fb4..2e48e89 100644
      AddItem(99, "Esci dal gioco", NULL);
      break;
    case kPage_General:
-@@ -1293,6 +1407,14 @@ static void BuildItemsRaw(void) {
+@@ -1293,6 +1412,14 @@ static void BuildItemsRaw(void) {
      AddGfx(24, 0);
      AddHeader("Shader");
      AddGfx(28, 0);
@@ -450,7 +455,7 @@ index d2b8fb4..2e48e89 100644
      AddHeader("Stile e colori");
      AddGfx(26, 0);
      AddGfx(19, 0);
-@@ -1318,6 +1440,10 @@ static void BuildItemsRaw(void) {
+@@ -1318,6 +1445,10 @@ static void BuildItemsRaw(void) {
      AddItem(112, "Mappa dei labirinti moderna", YesNo(g_config.modern_map));
      AddFeature(kFeatures0_ProgressiveMap);
      AddItem(113, "Mappa come A Link Between Worlds", YesNo(g_config.lake_clearing));
@@ -461,7 +466,7 @@ index d2b8fb4..2e48e89 100644
      AddHeader("Dialoghi");
      AddItem(100, "Velocit\xc3\xa0", kTextSpeedNames[g_config.text_speed % 3]);
      AddGfx(4, kGfxInGame);
-@@ -1441,6 +1567,13 @@ static void BuildItemsRaw(void) {
+@@ -1441,6 +1572,13 @@ static void BuildItemsRaw(void) {
        buf[0] = 0;
      AddItem(15, "Riavvolgi", buf);
      AddItem(14, "Vibrazione del controller", kLevelNames[g_config.rumble & 3]);
@@ -475,7 +480,7 @@ index d2b8fb4..2e48e89 100644
      AddItem(13, "Ripristina tasti predefiniti", NULL);
      break;
    case kPage_Saves:
-@@ -1456,10 +1589,40 @@ static void BuildItemsRaw(void) {
+@@ -1456,10 +1594,40 @@ static void BuildItemsRaw(void) {
    }
  }
  
@@ -516,7 +521,7 @@ index d2b8fb4..2e48e89 100644
    // nelle pagine delle opzioni A non cambia niente (solo Sinistra e Destra,
    // come dice la riga di aiuto): A serve a entrare nelle pagine e per le azioni
    int page = g_page;
-@@ -1477,11 +1640,32 @@ static void Activate(int id, int dir) {
+@@ -1477,11 +1645,32 @@ static void Activate(int id, int dir) {
        return;
      if (id == 0) HdMenu_Close();
      else if (id == 99) { HdMenu_Close(); Host_Quit(); }
@@ -549,7 +554,7 @@ index d2b8fb4..2e48e89 100644
      } else if (id == 26) {
        // the palaces' medallion changes when its graphics are loaded again
        g_config.official_artwork = !g_config.official_artwork;
-@@ -1499,7 +1683,11 @@ static void Activate(int id, int dir) {
+@@ -1499,7 +1688,11 @@ static void Activate(int id, int dir) {
        Host_SetVSync(!g_config.vsync);
      } else if (id == 28) {
        // None / Four Swords / CRT MIT / Personalizado, left or right
@@ -561,7 +566,7 @@ index d2b8fb4..2e48e89 100644
        int i = (ShaderIndex(g_config.shader) + (dir < 0 ? total - 1 : 1)) % total;
        const char *path;
        if (i == kShaderCustom) {
-@@ -1621,6 +1809,13 @@ static void Activate(int id, int dir) {
+@@ -1621,6 +1814,13 @@ static void Activate(int id, int dir) {
          g_config.modern_map = false;
        if (bit == kFeatures0_SwordAndItems)
          Config_ApplySwordAndItems();
@@ -575,7 +580,7 @@ index d2b8fb4..2e48e89 100644
      }
      break;
    case kPage_Audio:
-@@ -1633,12 +1828,28 @@ static void Activate(int id, int dir) {
+@@ -1633,12 +1833,28 @@ static void Activate(int id, int dir) {
        // MSU on/off or another version, at once: the sound at the frequency
        // of its files (48000 for OPUZ, 44100 for PCM)
        if (id == 4) {
@@ -604,7 +609,7 @@ index d2b8fb4..2e48e89 100644
        uint8 msu = (id == 3 && g_config.enable_msu) ? 0 : g_msu_version;
        if (msu)
          Host_SetAudioFreq(msu & kMsuEnabled_Opuz ? 48000 : 44100);
-@@ -1668,6 +1879,13 @@ static void Activate(int id, int dir) {
+@@ -1668,6 +1884,13 @@ static void Activate(int id, int dir) {
      }
      break;
    case kPage_Controls:
@@ -618,7 +623,7 @@ index d2b8fb4..2e48e89 100644
      if (id == 14) {
        if (dir == 0)  // scelta: solo Sinistra e Destra
          return;
-@@ -1766,6 +1984,29 @@ void HdMenu_Close() {
+@@ -1766,6 +1989,29 @@ void HdMenu_Close() {
  
  // A quick save just loaded (SaveLoadSlot) brings its continuous world setting:
  // set in the game and in the ini, so the launcher shows it too
@@ -648,7 +653,7 @@ index d2b8fb4..2e48e89 100644
  void HdMenu_SetContinuousWorld(bool on) {
    if (on == ((g_config.features0 & kFeatures0_ContinuousWorld) != 0) || (on && !g_config.new_renderer))
      return;
-@@ -1774,6 +2015,9 @@ void HdMenu_SetContinuousWorld(bool on) {
+@@ -1774,6 +2020,9 @@ void HdMenu_SetContinuousWorld(bool on) {
    HdMenu_ShowMessage(on ? "Mondo continuo acceso dal salvataggio" : "Mondo continuo spento dal salvataggio");
  }
  
@@ -658,7 +663,7 @@ index d2b8fb4..2e48e89 100644
  // Command of the Controls row waiting for a key or button
  static int CaptureCmd(int id) {
    return id == 12 ? kKeys_HdMenu : id == 15 ? kKeys_Rewind : id == 16 ? kKeys_LT : id == 17 ? kKeys_RT :
-@@ -2139,7 +2383,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
+@@ -2139,7 +2388,11 @@ static void DrawInventoryLetterOutlines(Canvas *cv) {
  // I suggerimenti stanno nelle fasce del widescreen (16:9, 16:10, 3:2, 18:9): in 4:3 non
  // c'e' posto e coprirebbero il menu o uscirebbero dallo schermo
  bool HdMenu_ButtonHintsOn(void) {
@@ -671,7 +676,7 @@ index d2b8fb4..2e48e89 100644
  }
  
  static void DrawButtonHints(Canvas *cv) {
-@@ -2556,15 +2804,45 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
+@@ -2556,15 +2809,45 @@ static void DrawHudFrame(Canvas *cv, int x, int y, int cols, int rows) {
      }
  }
  
@@ -2140,7 +2145,7 @@ index c1bb129..a9cee70 100644
 +}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..3cbb7e8 100644
+index 2d30fc8..b3b84a4 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -9,6 +9,9 @@
@@ -2182,7 +2187,7 @@ index 2d30fc8..3cbb7e8 100644
    out vec4 FragColor;
    in vec2 TexCoord;
    // texture samplers
-@@ -173,12 +188,64 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
+@@ -173,12 +188,65 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
      printf("%s\n", infolog);
    }
  
@@ -2210,6 +2215,7 @@ index 2d30fc8..3cbb7e8 100644
 +    { "tele", "TELE_GAMMA", { 1.05f, 1.10f, 1.18f } }, { "tele", "TELE_NEGRO", { 0.010f, 0.020f, 0.035f } },
 +    { "crt", "CRT_LINEAS", { 0.35f, 0.55f, 0.75f } }, { "crt", "CRT_MASCARA", { 0.15f, 0.30f, 0.45f } },
 +    { "crt", "CRT_CURVA", { 0.60f, 1.00f, 1.40f } }, { "crt", "CRT_BRILLO", { 1.15f, 1.25f, 1.40f } },
++    { "fsuave", "FSS_LINEAS", { 0.18f, 0.30f, 0.45f } }, { "fsuave", "FSA_HATCH", { 0.30f, 0.45f, 0.60f } },
 +  };
 +  int s = g_config.shader_strength;
 +  s = (s < 1 || s > 3) ? 1 : s - 1;
@@ -2232,7 +2238,7 @@ index 2d30fc8..3cbb7e8 100644
 +
 +bool OpenGLRenderer_IsOwnShader(void) {
 +#if defined(__ANDROID__)
-+  static const char *const kOwn[] = { "scanlines", "nitido", "lcd", "suave", "tele", "crt" };
++  static const char *const kOwn[] = { "scanlines", "nitido", "lcd", "suave", "tele", "crt", "fsuave" };
 +  if (!g_glsl_shader || !g_config.shader)
 +    return false;
 +  for (size_t i = 0; i < sizeof(kOwn) / sizeof(kOwn[0]); i++) {
@@ -2248,7 +2254,7 @@ index 2d30fc8..3cbb7e8 100644
  static void OpenGLRenderer_Destroy() {
  }
  
-@@ -501,8 +568,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -501,8 +569,9 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    if (!*tex)
      glGenTextures(1, tex);
    glBindTexture(GL_TEXTURE_2D, *tex);
@@ -2259,7 +2265,7 @@ index 2d30fc8..3cbb7e8 100644
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-@@ -521,6 +589,54 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
+@@ -521,6 +590,54 @@ static void DrawOverlay(unsigned int *tex, const uint32 *pixels, int rx, int ry,
    glBindTexture(GL_TEXTURE_2D, g_texture.gl_texture);
  }
  
@@ -2314,7 +2320,7 @@ index 2d30fc8..3cbb7e8 100644
  static void OpenGLRenderer_EndDraw() {
    int drawable_width, drawable_height;
  
-@@ -535,18 +651,25 @@ static void OpenGLRenderer_EndDraw() {
+@@ -535,18 +652,25 @@ static void OpenGLRenderer_EndDraw() {
    
    int viewport_width = drawable_width, viewport_height = drawable_height;
  
@@ -2343,7 +2349,7 @@ index 2d30fc8..3cbb7e8 100644
    g_mc_view[0] = (float)viewport_x, g_mc_view[1] = (float)viewport_y;
    g_mc_view[2] = (float)viewport_width, g_mc_view[3] = (float)viewport_height;
    g_mc_game[0] = (float)(g_draw_width / game_scale), g_mc_game[1] = (float)lines;
-@@ -556,14 +679,15 @@ static void OpenGLRenderer_EndDraw() {
+@@ -556,14 +680,15 @@ static void OpenGLRenderer_EndDraw() {
      if (!g_opengl_es)
        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_draw_width, g_draw_height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, g_screen_buffer);
      else
@@ -2361,7 +2367,7 @@ index 2d30fc8..3cbb7e8 100644
    }
  
    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-@@ -609,6 +733,8 @@ static void OpenGLRenderer_EndDraw() {
+@@ -609,6 +734,8 @@ static void OpenGLRenderer_EndDraw() {
      DrawOverlay(&g_overlay_texture, overlay_pixels, rx, ry, rw, rh, 4,
                  viewport_x, viewport_y, viewport_width, viewport_height);
  
@@ -2370,7 +2376,7 @@ index 2d30fc8..3cbb7e8 100644
    if (compose) {
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
      if (g_config.motion_clarity == 2)
-@@ -642,6 +768,7 @@ bool OpenGLRenderer_ReloadShader(void) {
+@@ -642,6 +769,7 @@ bool OpenGLRenderer_ReloadShader(void) {
    }
    if (g_config.shader && *g_config.shader) {
      g_glsl_shader = GlslShader_CreateFromFile(g_config.shader, g_opengl_es);

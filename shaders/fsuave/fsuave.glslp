@@ -1,0 +1,53 @@
+# Four Swords suave para Zelda HD (Cerdita de Leyenda): los pasos del Four Swords de Zelda3 HD
+# (../foursword) con pinceladas, ombras y contraste más suaves, y un último paso propio (MIT)
+# que lleva la imagen a la pantalla con líneas de escaneo suaves.
+shaders = 4
+
+shader0 = ../foursword/01-masks.glsl
+filter_linear0 = false
+scale_type0 = source
+scale0 = 1.0
+
+shader1 = ../foursword/02-blur.glsl
+filter_linear1 = true
+scale_type1 = source
+scale1 = 0.5
+
+shader2 = ../foursword/03-final.glsl
+filter_linear2 = true
+scale_type2 = integer
+
+shader3 = fsuave.glsl
+filter_linear3 = true
+
+textures = "FSABrush;FSAClouds"
+FSABrush = ../foursword/fsa_brush.png
+FSABrush_linear = true
+FSABrush_wrap_mode = repeat
+FSAClouds = ../foursword/fsa_clouds.png
+FSAClouds_linear = true
+FSAClouds_wrap_mode = repeat
+
+parameters = "FSA_SHADOW_DARK;FSA_BLOOM_THRESHOLD;FSA_SHADOW_SOFT;FSA_PIXEL_SHARP;FSA_HATCH;FSA_BRUSH_SCALE;FSA_BRUSH_SKIP;FSA_SHADOW;FSA_CLOUDS;FSA_CLOUD_AMOUNT;FSA_CLOUD_WIND;FSA_BLOOM;FSA_SATURATION;FSA_CONTRAST;FSA_KEEP_SPRITES;FSA_KEEP_HUD;FSA_SKIP_MENUS;FSS_LINEAS"
+
+# Más suave que el Four Swords normal (entre paréntesis, su valor)
+FSA_PIXEL_SHARP  = 1.80   # (2.50)
+FSA_HATCH        = 0.45   # (0.80) pinceladas
+FSA_BRUSH_SCALE  = 0.25
+FSA_BRUSH_SKIP   = 0.70
+FSA_SHADOW       = 0.30   # (0.45)
+FSA_SHADOW_DARK  = 0.30
+FSA_SHADOW_SOFT  = 1.90   # (1.60)
+FSA_CLOUDS       = 0.12   # (0.17)
+FSA_CLOUD_AMOUNT = 1.00
+FSA_CLOUD_WIND   = 16.00
+FSA_BLOOM        = 0.20   # (0.30)
+FSA_BLOOM_THRESHOLD = 0.80
+FSA_SATURATION   = 0.96
+FSA_CONTRAST     = 0.06   # (0.12)
+FSA_KEEP_SPRITES = 1.00
+FSA_KEEP_HUD     = 1.00
+FSA_SKIP_MENUS   = 1.00
+
+# Líneas de escaneo (0 = sin líneas)
+FSS_LINEAS       = 0.30
