@@ -226,7 +226,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_inv.c b/src/hd_inv.c
-index a72a62f..72696df 100644
+index a72a62f..1eb884f 100644
 --- a/src/hd_inv.c
 +++ b/src/hd_inv.c
 @@ -1079,6 +1079,7 @@ static void DrawQuestPage(float x, float y) {
@@ -237,7 +237,7 @@ index a72a62f..72696df 100644
  
  enum {
    kMapColW = 60,      // floors column
-@@ -1262,6 +1263,76 @@ static void MapFloorRange(int *lo, int *hi) {
+@@ -1262,6 +1263,121 @@ static void MapFloorRange(int *lo, int *hi) {
      *hi = *lo;
  }
  
@@ -252,21 +252,31 @@ index a72a62f..72696df 100644
 +int CerditaMapa_Mazmorra(int *cab, uint8 *salas);  // messaging.c
 +
 +// As the map of the second screen of the port did: with the compass, the
-+// chests still closed in each room. One small chest in the middle of the
-+// room, in pixel art (wood with gold bands and the lock; the big chest all
-+// gold) and, with more than one, how many on a small badge at its corner
-+static const char *const kChestArt[7] = {
-+  ".OOOOOOO.",
-+  "OWWWGWWWO",
-+  "OGGGGGGGO",
-+  "OwwwLwwwO",
-+  "OWWWGWWWO",
-+  "OwwwGwwwO",
-+  ".OOOOOOO.",
++// chests still closed in each room. One chest in the middle of the room, in
++// pixel art (rounded lid, trims, the lock): gold for the big chest, silver
++// for one with a key (small or big), wood for the rest; with more than one,
++// how many on a badge at its top right corner, its rim in the chest's colour
++static const char *const kChestArt[10] = {
++  "..OOOOOOO..",
++  ".OTHHHHHTO.",
++  "OTLLLLLLLTO",
++  "OTLLLLLLLTO",
++  "OTTTTKTTTTO",
++  "OTWWKkKWWTO",
++  "OTWWKKKWWTO",
++  "OTWWWWWWWTO",
++  "OTTTTTTTTTO",
++  ".OOOOOOOOO.",
 +};
 +static const uint8 kDigit3x5[10][5] = {
 +  {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,3,1,7}, {5,5,7,1,1},
 +  {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,2,2}, {7,5,7,5,7}, {7,5,7,1,7},
++};
++// lid, lid highlight, body, trim, lock plate, rim of the badge
++static const uint32 kChestPal[3][6] = {
++  { 0xb4703a, 0xd89050, 0x8e5428, 0xf0c048, 0xfff0b0, 0xf0c048 },  // wood
++  { 0x9aa4b8, 0xd4dae6, 0x727c90, 0xc8d0dc, 0xf4f6fa, 0xc8d0dc },  // silver: a key
++  { 0xf0b830, 0xffe070, 0xd89a20, 0xfff4c0, 0xffffff, 0xf0c048 },  // gold: the big chest
 +};
 +
 +static void MapChests(int floor, float ox, float oy) {
@@ -282,39 +292,74 @@ index a72a62f..72696df 100644
 +    int c = f * 25 + i, n = salas[600 + c];
 +    if (salas[c] == 0xf || n <= 0)
 +      continue;
-+    bool big = salas[800 + c] != 0;
-+    // wood, dark wood, gold band, lock; the big chest gold with white bands
-+    uint32 W = big ? 0xe0a828 : 0xa0602c, w = big ? 0xb07818 : 0x74401c;
-+    uint32 G = big ? 0xfff6d0 : 0xf0c048, L = big ? 0xe03030 : 0xfff4b0, O = 0x1a0e06;
-+    // with a badge the chest goes left, to leave it room in the room
-+    int cx = x00 + ((i % 5) * 16 + (n > 1 ? 2 : 4)) * s, cy = y00 + ((i / 5) * 16 + (n > 1 ? 6 : 5)) * s;
-+    for (int r = 0; r < 7; r++)
-+      for (int k = 0; k < 9; k++) {
-+        char ch = kChestArt[r][k];
-+        uint32 col = ch == 'O' ? O : ch == 'W' ? W : ch == 'w' ? w : ch == 'G' ? G : ch == 'L' ? L : 0;
-+        if (ch != '.')
-+          Block(cx + k * s, cy + r * s, s, col, 1);
++    int kind = (salas[800 + c] & 1) ? 2 : (salas[800 + c] & 2) ? 1 : 0;
++    const uint32 *pal = kChestPal[kind];
++    // with a badge the chest goes down and left, to leave it room in the room
++    int cx = x00 + ((i % 5) * 16 + (n > 1 ? 0 : 2)) * s, cy = y00 + ((i / 5) * 16 + (n > 1 ? 6 : 3)) * s;
++    for (int r = 0; r < 10; r++)
++      for (int k = 0; k < 11; k++) {
++        uint32 col;
++        switch (kChestArt[r][k]) {
++        case 'O': col = 0x1a0e06; break;
++        case 'L': col = pal[0]; break;
++        case 'H': col = pal[1]; break;
++        case 'W': col = pal[2]; break;
++        case 'T': col = pal[3]; break;
++        case 'K': col = pal[4]; break;
++        case 'k': col = 0x1a0e06; break;
++        default: continue;
++        }
++        Block(cx + k * s, cy + r * s, s, col, 1);
 +      }
 +    if (n > 1) {
-+      // badge 7x9: gold rim, a dark ring, the digit (3x5) in white
-+      int bx = cx + 8 * s, by = cy - 5 * s, d = n > 9 ? 9 : n;
++      // badge 7x9: rim in the chest's colour, dark inside, the digit in white
++      int bx = cx + 9 * s, by = cy - 6 * s, d = n > 9 ? 9 : n;
 +      for (int r = 0; r < 9; r++)
 +        for (int k = 0; k < 7; k++) {
 +          bool rim = r == 0 || r == 8 || k == 0 || k == 6;
 +          if ((r == 0 || r == 8) && (k == 0 || k == 6))
 +            continue;  // round corners
 +          bool on = !rim && r >= 2 && r <= 6 && k >= 2 && k <= 4 && (kDigit3x5[d][r - 2] >> (4 - k) & 1);
-+          Block(bx + k * s, by + r * s, s, rim ? 0xf0c048 : on ? 0xffffff : 0x1a1420, 1);
++          Block(bx + k * s, by + r * s, s, rim ? pal[5] : on ? 0xffffff : 0x14101c, 1);
 +        }
 +    }
 +  }
++}
++
++// The boss on the map of the second screen: a big skull in his room (as the
++// SNES map's small one, with the compass), still
++static const char *const kSkullArt[12] = {
++  "...OOOOOO...",
++  "..OWWWWWWO..",
++  ".OWWWWWWWSO.",
++  "OWWWWWWWWWSO",
++  "OWKKKWWKKKSO",
++  "OWKKKWWKKKSO",
++  "OWWKWWWWKWSO",
++  ".OWWWKKWWSO.",
++  "..OWWWWWSO..",
++  "..OWOWOWOO..",
++  "..OSWSWSWO..",
++  "...OOOOOO...",
++};
++
++static void BigSkull(int room_x, int room_y, float ox, float oy) {
++  int s = g_d.s;
++  int x0 = (int)floorf(ox * s + 0.5f) + (room_x * 16 + 2) * s, y0 = (int)floorf(oy * s + 0.5f) + (room_y * 16 + 2) * s;
++  for (int r = 0; r < 12; r++)
++    for (int k = 0; k < 12; k++) {
++      char ch = kSkullArt[r][k];
++      uint32 col = ch == 'O' ? 0x18181c : ch == 'W' ? 0xf4f2ea : ch == 'S' ? 0xb8b6ae : ch == 'K' ? 0x202024 : 0;
++      if (ch != '.')
++        Block(x0 + k * s, y0 + r * s, s, col, 1);
++    }
 +}
 +#endif
 +
  static void DrawMapPage(float x, float y) {
    MapChrLoad();
    CaptureDungeonIcons();
-@@ -1280,24 +1351,39 @@ static void DrawMapPage(float x, float y) {
+@@ -1280,24 +1396,39 @@ static void DrawMapPage(float x, float y) {
    for (int f = hi; f >= lo; f--) {
      float fy = top + (hi - f) * (kFloorH + gap), fx = x + kFloorX;
      bool on = f == g_map_floor;
@@ -365,11 +410,18 @@ index a72a62f..72696df 100644
      // Link's room: four corners around it, his spot blinking inside. As on
      // the SNES (DungeonMap_DrawLocationMarker) the corners blink on his
      // floor, white and brown (OBJ palettes 4 and 5) 4 frames each, brown
-@@ -1318,8 +1404,10 @@ static void DrawMapPage(float x, float y) {
+@@ -1318,8 +1449,17 @@ static void DrawMapPage(float x, float y) {
      if (here)
        DrawLinkSpot(ox + lx - 3, oy + ly - 3);  // where the SNES puts the sprite
    }
 -  if (boss && boss_floor == g_map_floor && blink_on)
++#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
++  if (g_mj_panel) {
++    // second screen: the big skull, still, in the boss room
++    if (MJ_STILL && boss && boss_floor == g_map_floor)
++      BigSkull((bx + 4) / 16, (by + 4) / 16, ox, oy);
++  } else
++#endif
 +  if (MJ_BLINK && boss && boss_floor == g_map_floor && blink_on)
      DrawSkull(ox + bx + 4, oy + by + 4);
 +  if (!MJ_STILL)
@@ -377,7 +429,7 @@ index a72a62f..72696df 100644
    // the dungeon items, where the Quest page has them
    for (int i = 0; i < 3; i++) {
      float sx = x + i * (kSlot + kGap), sy = y + kQDungeonHead + kHeadH;
-@@ -1505,6 +1593,92 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
+@@ -1505,6 +1645,94 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
    SideArrow(px + kPanelW, acy, 1);
  }
  
@@ -412,6 +464,8 @@ index a72a62f..72696df 100644
 +  {
 +    static int cab[12];
 +    static uint8 salas[1000];
++    int bf = -100, bx = 0, by = 0;
++    MJ_MIX(DungeonMap_BossSpot(&bf, &bx, &by)), MJ_MIX(bf), MJ_MIX(bx), MJ_MIX(by);
 +    if (CerditaMapa_Mazmorra(cab, salas)) {
 +      MJ_MIX(cab[4]);
 +      for (int i = 600; i < 1000; i++)
@@ -2337,10 +2391,10 @@ index 2b786da..3726a3c 100644
    return g_config.output_method == kOutputMethod_OpenGL || g_config.output_method == kOutputMethod_OpenGL_ES;
  }
 diff --git a/src/messaging.c b/src/messaging.c
-index c1bb129..3efccf0 100644
+index c1bb129..c6dee04 100644
 --- a/src/messaging.c
 +++ b/src/messaging.c
-@@ -3945,3 +3945,181 @@ void DisplaySelectMenu() {
+@@ -3945,3 +3945,183 @@ void DisplaySelectMenu() {
    saved_module_for_menu = main_module_index;
    main_module_index = 14;
  }
@@ -2381,7 +2435,7 @@ index c1bb129..3efccf0 100644
 +// cab[12]: mazmorra, pisos, sótanos, tiene mapa, tiene brújula, piso de Link, celda de Link, x e y de Link en
 +// la sala (0-511), piso del jefe, celda del jefe, 0. Celda = fila * 5 + columna (rejilla de 5x5 por piso).
 +// salas: 5 bloques de 8 pisos x 25 celdas: sala (0xf = nada), cuartos que existen, cuartos vistos (bits 0-3),
-+// cofres cerrados, cofre grande cerrado. Devuelve 0 si Link no está en una mazmorra con mapa.
++// cofres cerrados, y de ellos: bit 0 el cofre grande, bit 1 alguno con una llave (peque�a 0x24 o grande 0x32). Devuelve 0 si Link no está en una mazmorra con mapa.
 +static const uint16 kCerditaCofres[6] = { 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000 };
 +static const uint8 kCerditaCuartos[4] = { 8, 4, 2, 1 };
 +int CerditaMapa_Mazmorra(int *cab, uint8 *salas) {
@@ -2424,8 +2478,10 @@ index c1bb129..3efccf0 100644
 +        uint16 cr = kDungeonRoomChests[e] | kDungeonRoomChests[e + 1] << 8;
 +        if ((cr & 0x7fff) != v) continue;
 +        if (cc < 6 && !(save_dung_info[v] & kCerditaCofres[cc])) {
++          uint8 item = kDungeonRoomChests[e + 2];
 +          cof[c]++;
-+          if (cr & 0x8000) gran[c] = 1;
++          if (cr & 0x8000) gran[c] |= 1;
++          if (item == 0x24 || item == 0x32) gran[c] |= 2;
 +        }
 +        cc++;
 +      }
