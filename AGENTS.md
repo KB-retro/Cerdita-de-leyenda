@@ -46,7 +46,7 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   «Ventana» del menú del juego pasa a pantalla completa en Android (SDL enseñaba reloj y batería).
 - Shaders propios (MIT) en `shaders/` (líneas de escaneo, escalado nítido tipo FSR —código propio, no el de AMD—, LCD, pixel art suave, color de tele,
   tele de tubo `crt/` —curva, haz que engorda con el brillo, máscara RGB, estilo CRT-Geom pero código propio: el de RetroArch es GPL—,
-  «Acuarela» `fsuave/` —los pasos de ../foursword con valores más suaves + último paso propio con un toque suave del color de tele
+  «Cerebro's Special» `fsuave/` —los pasos de ../foursword con valores más suaves + último paso propio con un toque suave del color de tele
   (FSS_SAT…, fijo) y líneas de escaneo suaves; la intensidad solo cambia pinceladas, sombras y líneas—):
   Gradle los copia con los de Zelda3 HD; en el parche, `kShaders` de hd_menu.c y Opciones.java los listan.
   Textos del menú que salían en italiano: traducidos en kTrEs (parche).

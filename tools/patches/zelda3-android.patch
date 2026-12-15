@@ -226,7 +226,7 @@ index fdc6fa1..9e77bc0 100644
    }
    return wx >= x0 && wx < x1 && wy >= y0 && wy < y1;
 diff --git a/src/hd_menu.c b/src/hd_menu.c
-index d2b8fb4..6b240c3 100644
+index d2b8fb4..aee4de8 100644
 --- a/src/hd_menu.c
 +++ b/src/hd_menu.c
 @@ -82,6 +82,11 @@ static bool g_menu_modern; // menu col font del testo moderno
@@ -266,7 +266,7 @@ index d2b8fb4..6b240c3 100644
 +    { "Pixel art morbido", "Pixel art suave" },
 +    { "Colore da TV", "Color de tele" },
 +    { "Tubo CRT curvo", "Tele de tubo (CRT)" },
-+    { "Acquerello", "Acuarela" },
++    { "Cerebro's Special", "Cerebro's Special" },
 +    { "Immagine", "Imagen" },
 +    { "Scala intera (pixel esatti)", "Escalado entero (p\xc3\xadxeles exactos)" },
 +    { "Contatore FPS", "Contador de FPS" },
@@ -307,7 +307,7 @@ index d2b8fb4..6b240c3 100644
 +    { "Pixel art morbido", "Smooth pixel art" },
 +    { "Colore da TV", "TV colour" },
 +    { "Tubo CRT curvo", "Curved CRT" },
-+    { "Acquerello", "Watercolour" },
++    { "Cerebro's Special", "Cerebro's Special" },
 +    { "Immagine", "Picture" },
 +    { "Scala intera (pixel esatti)", "Integer scaling (exact pixels)" },
 +    { "Contatore FPS", "FPS counter" },
@@ -360,7 +360,7 @@ index d2b8fb4..6b240c3 100644
    { "Nessuno", "" },
    { "Four Swords", "shaders/foursword/foursword.glslp" },
 +#if defined(__ANDROID__)  // Cerdita de Leyenda (shaders/fsuave): Four Swords softer, TV colour, soft scanlines
-+  { "Acquerello", "shaders/fsuave/fsuave.glslp" },
++  { "Cerebro's Special", "shaders/fsuave/fsuave.glslp" },
 +#endif
 +#if !defined(__ANDROID__)  // Cerdita de Leyenda: not in the APK (it looked ugly)
    { "CRT MIT", "shaders/crt-mit/crt-mit.glslp" },
@@ -2145,7 +2145,7 @@ index c1bb129..a9cee70 100644
 +}
 +#endif
 diff --git a/src/opengl.c b/src/opengl.c
-index 2d30fc8..77ed712 100644
+index 2d30fc8..e9c7c7d 100644
 --- a/src/opengl.c
 +++ b/src/opengl.c
 @@ -9,6 +9,9 @@
@@ -2215,7 +2215,7 @@ index 2d30fc8..77ed712 100644
 +    { "tele", "TELE_GAMMA", { 1.05f, 1.10f, 1.18f } }, { "tele", "TELE_NEGRO", { 0.010f, 0.020f, 0.035f } },
 +    { "crt", "CRT_LINEAS", { 0.35f, 0.55f, 0.75f } }, { "crt", "CRT_MASCARA", { 0.15f, 0.30f, 0.45f } },
 +    { "crt", "CRT_CURVA", { 0.60f, 1.00f, 1.40f } }, { "crt", "CRT_BRILLO", { 1.15f, 1.25f, 1.40f } },
-+    // Acuarela: only the Four Swords look and the scanlines, never its TV colour
++    // Cerebro's Special: only the Four Swords look and the scanlines, never its TV colour
 +    { "fsuave", "FSS_LINEAS", { 0.18f, 0.30f, 0.45f } }, { "fsuave", "FSA_HATCH", { 0.30f, 0.45f, 0.60f } },
 +    { "fsuave", "FSA_SHADOW", { 0.20f, 0.30f, 0.40f } },
 +  };

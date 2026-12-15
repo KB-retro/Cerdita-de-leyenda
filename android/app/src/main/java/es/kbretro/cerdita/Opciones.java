@@ -416,7 +416,7 @@ public class Opciones extends Activity {
                 o.add(si(GR, "EnhancedMode7", "Mode7 mejorado", true));
                 o.add(si(GR, "SharpTriforce", "Trifuerza y cristales en 3D", true));
                 o.add("Shader");
-                o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "Acuarela", "Líneas de escaneo", "Escalado nítido (tipo FSR)",
+                o.add(lista(GR, "Shader", "Shader", new String[] { "Ninguno", "Four Swords", "Cerebro's Special", "Líneas de escaneo", "Escalado nítido (tipo FSR)",
                         "Pantalla LCD", "Pixel art suave", "Color de tele", "Tele de tubo (CRT)" },
                     new String[] { "", "shaders/foursword/foursword.glslp", "shaders/fsuave/fsuave.glslp",
                         "shaders/scanlines/scanlines.glslp", "shaders/nitido/nitido.glslp",

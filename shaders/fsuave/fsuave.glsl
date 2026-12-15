@@ -1,5 +1,5 @@
 /*
- * fsuave.glsl - último paso de «Acuarela» (Cerdita de Leyenda): lleva a la pantalla la imagen ya
+ * fsuave.glsl - último paso de «Cerebro's Special» (Cerdita de Leyenda): lleva a la pantalla la imagen ya
  * pintada (con filtro lineal), le da un toque suave del color de tele de tubo (como tele.glsl: algo más
  * saturado y cálido, gamma de tubo, negro apenas levantado) y líneas de escaneo suaves, una por fila del juego, más
  * flojas en las zonas claras. Con menos de 3 pixeles de pantalla por fila se van apagando (no darían
