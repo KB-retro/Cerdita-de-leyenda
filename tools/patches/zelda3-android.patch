@@ -226,7 +226,7 @@ index 0281e9a..ebeb2f8 100644
  
    glBindFramebuffer(GL_FRAMEBUFFER, previous_framebuffer);
 diff --git a/src/hd_inv.c b/src/hd_inv.c
-index a72a62f..8aa644a 100644
+index a72a62f..28babe9 100644
 --- a/src/hd_inv.c
 +++ b/src/hd_inv.c
 @@ -1079,6 +1079,7 @@ static void DrawQuestPage(float x, float y) {
@@ -237,7 +237,7 @@ index a72a62f..8aa644a 100644
  
  enum {
    kMapColW = 60,      // floors column
-@@ -1262,6 +1263,123 @@ static void MapFloorRange(int *lo, int *hi) {
+@@ -1262,6 +1263,95 @@ static void MapFloorRange(int *lo, int *hi) {
      *hi = *lo;
  }
  
@@ -328,40 +328,12 @@ index a72a62f..8aa644a 100644
 +  }
 +}
 +
-+// The boss on the map of the second screen: a big skull in his room (as the
-+// SNES map's small one, with the compass), still
-+static const char *const kSkullArt[12] = {
-+  "...OOOOOO...",
-+  "..OWWWWWWO..",
-+  ".OWWWWWWWSO.",
-+  "OWWWWWWWWWSO",
-+  "OWKKKWWKKKSO",
-+  "OWKKKWWKKKSO",
-+  "OWWKWWWWKWSO",
-+  ".OWWWKKWWSO.",
-+  "..OWWWWWSO..",
-+  "..OWOWOWOO..",
-+  "..OSWSWSWO..",
-+  "...OOOOOO...",
-+};
-+
-+static void BigSkull(int room_x, int room_y, float ox, float oy) {
-+  int s = g_d.s;
-+  int x0 = (int)floorf(ox * s + 0.5f) + (room_x * 16 + 2) * s, y0 = (int)floorf(oy * s + 0.5f) + (room_y * 16 + 2) * s;
-+  for (int r = 0; r < 12; r++)
-+    for (int k = 0; k < 12; k++) {
-+      char ch = kSkullArt[r][k];
-+      uint32 col = ch == 'O' ? 0x18181c : ch == 'W' ? 0xf4f2ea : ch == 'S' ? 0xb8b6ae : ch == 'K' ? 0x202024 : 0;
-+      if (ch != '.')
-+        Block(x0 + k * s, y0 + r * s, s, col, 1);
-+    }
-+}
 +#endif
 +
  static void DrawMapPage(float x, float y) {
    MapChrLoad();
    CaptureDungeonIcons();
-@@ -1280,24 +1398,39 @@ static void DrawMapPage(float x, float y) {
+@@ -1280,24 +1370,39 @@ static void DrawMapPage(float x, float y) {
    for (int f = hi; f >= lo; f--) {
      float fy = top + (hi - f) * (kFloorH + gap), fx = x + kFloorX;
      bool on = f == g_map_floor;
@@ -412,18 +384,11 @@ index a72a62f..8aa644a 100644
      // Link's room: four corners around it, his spot blinking inside. As on
      // the SNES (DungeonMap_DrawLocationMarker) the corners blink on his
      // floor, white and brown (OBJ palettes 4 and 5) 4 frames each, brown
-@@ -1318,8 +1451,17 @@ static void DrawMapPage(float x, float y) {
+@@ -1318,8 +1423,10 @@ static void DrawMapPage(float x, float y) {
      if (here)
        DrawLinkSpot(ox + lx - 3, oy + ly - 3);  // where the SNES puts the sprite
    }
 -  if (boss && boss_floor == g_map_floor && blink_on)
-+#if defined(__ANDROID__) || defined(CERDITA_RENDER_TOOL)
-+  if (g_mj_panel) {
-+    // second screen: the big skull, still, in the boss room
-+    if (MJ_STILL && boss && boss_floor == g_map_floor)
-+      BigSkull((bx + 4) / 16, (by + 4) / 16, ox, oy);
-+  } else
-+#endif
 +  if (MJ_BLINK && boss && boss_floor == g_map_floor && blink_on)
      DrawSkull(ox + bx + 4, oy + by + 4);
 +  if (!MJ_STILL)
@@ -431,7 +396,7 @@ index a72a62f..8aa644a 100644
    // the dungeon items, where the Quest page has them
    for (int i = 0; i < 3; i++) {
      float sx = x + i * (kSlot + kGap), sy = y + kQDungeonHead + kHeadH;
-@@ -1505,6 +1647,98 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
+@@ -1505,6 +1612,98 @@ static void DrawMenu(uint8 *pixels, int pitch, int width, int height, int scale,
    SideArrow(px + kPanelW, acy, 1);
  }
  

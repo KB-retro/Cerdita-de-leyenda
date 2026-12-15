@@ -64,8 +64,8 @@ Port Android (arm64) de A Link to the Past sobre Zelda3 HD (arcadematicas/zelda3
   (4:3, 16:9…). Con lo de nuestro mapa: cofres cerrados con la brújula (`MapChests`, diseño pedido por el usuario: un
   cofre de pixel art (11x10) por sala, dorado si queda el cofre grande, plateado si alguno guarda una llave —0x24 pequeña,
   0x32 grande; bit 1 de salas[800]—, de madera si no; con varios, número en una placa oscura de 7x9 con el borde de su color; botón táctil redondo arriba a la derecha (solo con la brújula, como en el juego original) que los enseña u oculta (archivo sin_cofres, `HdInv_MapPanelChests`, g_mj_chests en main.c); datos de
-  CerditaMapa_Mazmorra, también en -DCERDITA_RENDER_TOOL), calavera grande y fija en la sala del jefe (`BigSkull`, en lugar
-  de la pequeña que parpadea; la de la lista de pisos sigue) y piso elegido tocando su botón (los botones vuelven a Java en pisos[41]; el de Link vuelve a
+  CerditaMapa_Mazmorra, también en -DCERDITA_RENDER_TOOL), en la sala del jefe la calavera original
+  de Zelda3 HD, pequeña y parpadeando (pedido por el usuario; la grande y fija ya no está) y piso elegido tocando su botón (los botones vuelven a Java en pisos[41]; el de Link vuelve a
   seguirle).
 - Créditos (Opciones, en este orden, pedido por el usuario): «The Legend of Zelda: A Link to the Past HD Android Edition»
   @Cerebrosolido, Zelda3, Zelda3 HD, Nintendo; sin sección de doble pantalla, solo una línea con el aviso MIT de Dj0-ops al final.
