@@ -300,12 +300,6 @@ public class Juego extends SDLActivity {
             if (deMando) usandoMando(e.getDeviceId());
             return true;
         }
-        // R3 con el mapa en la segunda pantalla: en las mazmorras, nuestro mapa o el del juego
-        if (k == KeyEvent.KEYCODE_BUTTON_THUMBR && mapa != null && mapa.visible()) {
-            if (e.getAction() == KeyEvent.ACTION_UP) mapa.alternarEstilo();
-            if (deMando) usandoMando(e.getDeviceId());
-            return true;
-        }
         if (deMando) usandoMando(e.getDeviceId());
         return super.dispatchKeyEvent(e);
     }
